@@ -29,7 +29,7 @@ struct HomeView: View {
             header
             if model.isOffline {
                 OfflineNote()
-                AlbumShelf(title: "Downloaded", albums: model.downloads.index.albums)
+                AlbumShelf(title: "Downloads", albums: model.downloads.index.albums)
                 if model.downloads.index.albums.isEmpty {
                     ContentUnavailableView("Nothing downloaded", systemImage: "arrow.down.circle",
                                            description: Text("Download albums while you are online to listen here."))

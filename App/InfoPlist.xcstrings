@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risacca connects to the Navidrome server on your home network to play your music."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risacca si connette al server Navidrome sulla tua rete domestica per riprodurre la tua musica."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -29,19 +29,19 @@ extension SubsonicError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidServerURL:
-            "The server address is not valid."
+            String(localized: "The server address is not valid.")
         case .unreachable(let reason):
-            "The server cannot be reached. \(reason)"
+            String(localized: "The server cannot be reached. \(reason)")
         case .http(let status):
-            "The server answered with HTTP \(status)."
+            String(localized: "The server answered with HTTP \(status).")
         case .notSubsonic:
-            "This address does not answer like a Navidrome server."
+            String(localized: "This address does not answer like a Navidrome server.")
         case .wrongCredentials:
-            "Wrong username or password."
+            String(localized: "Wrong username or password.")
         case .notAuthorized:
-            "This account is not allowed to do that."
+            String(localized: "This account is not allowed to do that.")
         case .notFound:
-            "The item no longer exists on the server."
+            String(localized: "The item no longer exists on the server.")
         case .server(_, let message):
             message
         }

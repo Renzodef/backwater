@@ -282,7 +282,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         guard let id = task.taskDescription else { return }
         let file = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
         let cancelled = (error as? URLError)?.code == .cancelled
-        let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? "The server refused the download." : nil)
+        let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? String(localized: "The server refused the download.") : nil)
         Task { @MainActor [weak manager] in manager?.finished(id, temporaryFile: file, error: message) }
     }
 

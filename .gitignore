@@ -12,3 +12,13 @@ xcuserdata/
 *.mobileprovision
 *.provisionprofile
 snapshots/
+*.pem
+*.key
+*.keychain
+*.keychain-db
+ExportOptions.plist
+Signing.xcconfig
+.env
+.env.*
+__pycache__/
+*.log

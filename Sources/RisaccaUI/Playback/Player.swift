@@ -286,7 +286,7 @@ public final class Player {
             return
         }
         guard let item = makeItem(current) else {
-            failure = "This song is not available offline."
+            failure = String(localized: "This song is not available offline.")
             wantsToPlay = false
             trackChanged()
             return
@@ -347,7 +347,7 @@ public final class Player {
     private func itemFailed(_ item: AVPlayerItem?) {
         guard let item, itemIDs[ObjectIdentifier(item)] == queue.current?.id else { return }
         consecutiveFailures += 1
-        failure = "Playback failed for this song."
+        failure = String(localized: "Playback failed for this song.")
         if consecutiveFailures < 3, queue.advance() != nil {
             startCurrent(play: wantsToPlay)
         } else {

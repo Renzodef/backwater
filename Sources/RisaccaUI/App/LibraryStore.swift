@@ -327,7 +327,7 @@ public final class LibraryStore {
 
     private func mutate(_ change: (SubsonicClient) async throws -> Void) async -> Bool {
         guard let client, !isOffline() else {
-            notice = "Playlists can be changed when the server is reachable."
+            notice = String(localized: "Playlists can be changed when the server is reachable.")
             return false
         }
         do {

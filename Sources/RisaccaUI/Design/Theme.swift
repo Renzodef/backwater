@@ -150,8 +150,8 @@ public struct CapsuleActionStyle: ButtonStyle {
                 if kind == .filled {
                     Capsule().fill(Theme.ink)
                 } else {
-                    Capsule().fill(Theme.surface)
-                        .overlay(Capsule().stroke(Theme.hairline, style: StrokeStyle(lineWidth: 1, lineJoin: .round)))
+                    Capsule().fill(Theme.hairline)
+                    Capsule().inset(by: 1).fill(Theme.surface)
                 }
             }
             .contentShape(.capsule)
