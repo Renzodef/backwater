@@ -1,3 +1,5 @@
+<img src="docs/preview/icon.png" width="96" alt="Risacca icon">
+
 # Risacca
 
 A quiet, elegant music player for your own [Navidrome](https://www.navidrome.org) server.
