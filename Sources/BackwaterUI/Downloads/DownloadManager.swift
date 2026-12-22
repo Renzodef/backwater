@@ -26,7 +26,7 @@ public struct DownloadSource: Sendable {
 @MainActor
 @Observable
 public final class DownloadManager {
-    public private(set) var index = DownloadIndex()
+    public private(set) var index = DownloadIndex() { didSet { sortedLists = nil } }
     public private(set) var progress: [String: Double] = [:]
     public private(set) var failed: Set<String> = []
 
@@ -36,6 +36,36 @@ public final class DownloadManager {
     @ObservationIgnored public var pinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var unpinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var backgroundCompletion: (() -> Void)?
+
+    /// The index as lists. Sorting them takes a while and the screens ask often, so they are kept until it changes.
+    struct Lists {
+        var albums: [Album]
+        var artists: [Artist]
+        var songs: [Song]
+        var songIDs: Set<String>
+        var albumIDs: Set<String>
+        var artistIDs: Set<String>
+
+        init(_ index: DownloadIndex) {
+            albums = index.albums
+            artists = index.artists
+            songs = index.allSongs
+            songIDs = Set(index.songs.keys)
+            albumIDs = Set(albums.map(\.id))
+            artistIDs = Set(artists.map(\.id))
+        }
+    }
+
+    @ObservationIgnored private var sortedLists: Lists?
+
+    var lists: Lists {
+        // Reading the index is what makes a screen follow it.
+        let index = index
+        if let sortedLists { return sortedLists }
+        let fresh = Lists(index)
+        sortedLists = fresh
+        return fresh
+    }
 
     @ObservationIgnored private let paths: AppPaths
     @ObservationIgnored private let indexStore: JSONFileStore<DownloadIndex>

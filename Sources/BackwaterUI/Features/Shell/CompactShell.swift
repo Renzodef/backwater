@@ -5,7 +5,6 @@ struct CompactShell: View {
     let namespace: Namespace.ID
 
     @Environment(Router.self) private var router
-    @State private var isKeyboardVisible = false
 
     init(namespace: Namespace.ID) {
         self.namespace = namespace
@@ -13,47 +12,18 @@ struct CompactShell: View {
 
     var body: some View {
         @Bindable var router = router
-        ZStack {
-            TabStack(tab: .home, path: $router.homePath) { HomeView() }
-            TabStack(tab: .library, path: $router.libraryPath) { LibraryView() }
-            TabStack(tab: .search, path: $router.searchPath) { SearchView() }
+        NavigationStack(path: $router.path) {
+            LibraryView().routeDestinations()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !isKeyboardVisible {
-                Dock(namespace: namespace)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            Dock(namespace: namespace)
         }
-        .animation(Theme.Motion.settle, value: isKeyboardVisible)
-        #if os(iOS)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isKeyboardVisible = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            isKeyboardVisible = false
-        }
-        #endif
+        // Only the search field rises with the keyboard. Naming a playlist leaves the page where it is.
+        .ignoresSafeArea(.keyboard, edges: router.isSearchFocused ? [] : .bottom)
     }
 }
 
-private struct TabStack<Root: View>: View {
-    let tab: AppTab
-    @Binding var path: [Route]
-    @ViewBuilder var root: Root
-
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let isActive = router.tab == tab
-        NavigationStack(path: $path) {
-            root.routeDestinations()
-        }
-        .opacity(isActive ? 1 : 0)
-        .allowsHitTesting(isActive)
-        .accessibilityHidden(!isActive)
-    }
-}
-
+/// The player and the search field in one card, on every page.
 struct Dock: View {
     let namespace: Namespace.ID
 
@@ -61,52 +31,29 @@ struct Dock: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        let hasSong = model.player.currentSong != nil
-        VStack(spacing: 0) {
-            if hasSong {
-                MiniPlayer(namespace: namespace)
+        let isTyping = router.isSearchFocused
+        let showsPlayer = model.player.currentSong != nil && !isTyping
+        VStack(spacing: Theme.Space.medium) {
+            if isTyping {
+                FilterStrip()
                     .transition(.opacity)
-                MiniProgress(clock: model.player.clock)
-                    .padding(.horizontal, Theme.Space.standard)
             }
-            HStack(spacing: 0) {
-                ForEach(AppTab.allCases, id: \.self) { tab in
-                    DockTab(tab: tab, isSelected: router.tab == tab) { router.select(tab) }
+            VStack(spacing: 0) {
+                if showsPlayer {
+                    MiniPlayer(namespace: namespace)
+                        .transition(.opacity)
+                    MiniProgress(clock: model.player.clock)
+                        .padding(.horizontal, Theme.Space.standard)
                 }
+                SearchField()
             }
-            .frame(height: 50)
+            .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
+            .padding(.horizontal, Theme.Space.medium)
         }
-        .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
-        .padding(.horizontal, Theme.Space.medium)
-        .padding(.bottom, Theme.Space.tight)
-        .animation(Theme.Motion.settle, value: hasSong)
-    }
-}
-
-private struct DockTab: View {
-    let tab: AppTab
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Text(tab.title)
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(1.6)
-                    .foregroundStyle(isSelected ? Theme.ink : Theme.inkSoft)
-                Circle()
-                    .fill(Theme.accent)
-                    .frame(width: 4, height: 4)
-                    .opacity(isSelected ? 1 : 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressableStyle(scale: 0.94))
-        .animation(Theme.Motion.quick, value: isSelected)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .padding(.top, Theme.Space.small)
+        .padding(.bottom, isTyping ? Theme.Space.small : Theme.Space.tight)
+        .animation(Theme.Motion.settle, value: showsPlayer)
+        .animation(Theme.Motion.settle, value: isTyping)
     }
 }
 

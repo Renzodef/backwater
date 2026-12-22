@@ -42,7 +42,8 @@ public final class Preferences {
     public var albumSort: SortChoice<AlbumSortKey> { didSet { store(albumSort, "albumSort") } }
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
     public var songSort: SortChoice<SongSortKey> { didSet { store(songSort, "songSort") } }
-    public var albumsAsList: Bool { didSet { defaults.set(albumsAsList, forKey: "albumsAsList") } }
+    public var coverSize: CoverSize { didSet { defaults.set(coverSize.rawValue, forKey: "coverSize") } }
+    public var home: HomeLayout { didSet { store(home, "homeLayout") } }
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
     public var leveling: VolumeLeveling { didSet { defaults.set(leveling.rawValue, forKey: "leveling") } }
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
@@ -64,8 +65,10 @@ public final class Preferences {
         scrobble = defaults.object(forKey: "scrobble") as? Bool ?? true
         albumSort = Self.load(defaults, "albumSort") ?? SortChoice(key: .dateAdded, ascending: false)
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
-        songSort = Self.load(defaults, "songSort") ?? SortChoice(key: .dateAdded, ascending: false)
-        albumsAsList = defaults.bool(forKey: "albumsAsList")
+        songSort = Self.load(defaults, "songSort") ?? SortChoice(key: .title, ascending: true)
+        // Before build 6 the only choice was between a list and a grid.
+        coverSize = CoverSize(rawValue: defaults.string(forKey: "coverSize") ?? "") ?? (defaults.bool(forKey: "albumsAsList") ? .list : .medium)
+        home = Self.load(defaults, "homeLayout") ?? HomeLayout()
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
         leveling = VolumeLeveling(rawValue: defaults.string(forKey: "leveling") ?? "") ?? .off
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard

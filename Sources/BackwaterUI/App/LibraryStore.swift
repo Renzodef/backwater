@@ -10,7 +10,13 @@ public final class LibraryStore {
     public internal(set) var recentlyAdded: [Album] = []
     public internal(set) var recentlyPlayed: [Album] = []
     public internal(set) var mostPlayed: [Album] = []
-    public internal(set) var discover: [Album] = []
+    /// Every song. Empty until the list of songs has been opened once.
+    public internal(set) var songs: [Song] = []
+    /// How many songs have arrived while the list is being read. Nil when it is not.
+    public private(set) var songsArrived: Int?
+    public private(set) var songsFailed = false
+    /// True from opening the list until it is complete, also while the stored copy is being read.
+    public private(set) var isReadingSongs = false
     public internal(set) var playlists: [Playlist] = []
     public internal(set) var starred = Starred()
     public private(set) var starredSongs: Set<String> = []
@@ -43,6 +49,8 @@ public final class LibraryStore {
     @ObservationIgnored private var keptLyricsGeneration = 0
     @ObservationIgnored private var homeTask: Task<Bool, Never>?
     @ObservationIgnored private var libraryTask: Task<Bool, Never>?
+    @ObservationIgnored private var songsTask: Task<Void, Never>?
+    @ObservationIgnored private var songsKey: SongsKey?
 
     public init(paths: AppPaths) {
         cache = DiskCache(directory: paths.apiCache)
@@ -57,7 +65,9 @@ public final class LibraryStore {
         recentlyAdded = []
         recentlyPlayed = []
         mostPlayed = []
-        discover = []
+        songs = []
+        songsKey = nil
+        songsFailed = false
         playlists = []
         setStarred(Starred())
         hasLoadedHome = false
@@ -94,6 +104,7 @@ public final class LibraryStore {
     func cancelLoading() {
         homeTask?.cancel()
         libraryTask?.cancel()
+        songsTask?.cancel()
         flushTask?.cancel()
     }
 
@@ -106,16 +117,15 @@ public final class LibraryStore {
         return nil
     }
 
-    /// `keepsDiscover` leaves the random shelf alone, so it does not change under the reader's eyes.
     @discardableResult
-    public func refreshHome(quietly: Bool = false, keepsDiscover: Bool = false) async -> Bool {
+    public func refreshHome(quietly: Bool = false) async -> Bool {
         if let result = await running({ homeTask }) { return result }
-        let task = Task { await loadHome(quietly: quietly, keepsDiscover: keepsDiscover) }
+        let task = Task { await loadHome(quietly: quietly) }
         homeTask = task
         return await task.value
     }
 
-    private func loadHome(quietly: Bool, keepsDiscover: Bool) async -> Bool {
+    private func loadHome(quietly: Bool) async -> Bool {
         isLoadingHome = true
         defer {
             isLoadingHome = false
@@ -129,9 +139,6 @@ public final class LibraryStore {
                 return try await $0.albums(.recent, size: 18)
             } }
             group.addTask { await self.load("home.frequent", quietly: quietly, apply: { self.mostPlayed = $0 }) { try await $0.albums(.frequent, size: 18) } }
-            if !keepsDiscover || discover.isEmpty {
-                group.addTask { await self.load("home.random", quietly: quietly, apply: { self.discover = $0 }) { try await $0.albums(.random, size: 18) } }
-            }
             group.addTask { await self.refreshStarred(quietly: quietly) }
             group.addTask { await self.refreshPlaylists(quietly: quietly) }
             return await group.reduce(true) { $0 && $1 }
@@ -157,6 +164,97 @@ public final class LibraryStore {
             group.addTask { await self.load("albums", quietly: quietly, apply: { self.albums = $0 }) { try await $0.allAlbums() } }
             return await group.reduce(true) { $0 && $1 }
         }
+    }
+
+    /// Tells whether the stored list of songs still belongs to the albums that are shown.
+    private struct SongsKey: Codable, Equatable, Sendable {
+        var albums: Int
+        var songs: Int
+        var newest: Date?
+        /// When an album was last played, on any device, at the time the songs were read.
+        var played: Date?
+
+        func hasSameMusic(as other: SongsKey?) -> Bool {
+            other.map { albums == $0.albums && songs == $0.songs && newest == $0.newest } == true
+        }
+    }
+
+    private struct StoredSongs: Codable, Sendable {
+        var key: SongsKey
+        var songs: [Song]
+    }
+
+    /// Reads every song, which takes a while, so it only happens when the list is opened and the library has changed.
+    public func loadSongs(again: Bool = false) async {
+        while let current = songsTask {
+            await current.value
+            if !current.isCancelled { return }
+        }
+        guard !Task.isCancelled else { return }
+        let task = Task { await readSongs(again: again) }
+        songsTask = task
+        await task.value
+    }
+
+    /// Shows the list kept on the device, without asking the server.
+    func restoreSongs() async {
+        guard songs.isEmpty, let stored = await cache.value(StoredSongs.self, for: Self.songsName), songs.isEmpty else { return }
+        songs = stored.songs
+        songsKey = stored.key
+    }
+
+    private static let songsName = "songs"
+
+    private func readSongs(again: Bool) async {
+        isReadingSongs = true
+        defer {
+            songsTask = nil
+            songsArrived = nil
+            isReadingSongs = false
+        }
+        await restoreSongs()
+        guard let client, !isOffline(), !albums.isEmpty else { return }
+        let key = SongsKey(albums: albums.count, songs: albums.reduce(0) { $0 + ($1.songCount ?? 0) }, newest: albums.compactMap(\.created).max(),
+                           played: albums.compactMap(\.played).max())
+        guard again || key != songsKey else { return }
+        if !again, key.hasSameMusic(as: songsKey), await updatePlays(to: key, from: client) { return }
+        songsFailed = false
+        songsArrived = 0
+        do {
+            let fresh = try await client.allSongs { count in await self.countSongs(count) }
+            guard client.baseURL == self.client?.baseURL, client.credentials == self.client?.credentials else { return }
+            songs = fresh
+            songsKey = key
+            await cache.store(StoredSongs(key: key, songs: fresh), for: Self.songsName)
+        } catch {
+            songsFailed = !Task.isCancelled
+        }
+    }
+
+    /// After listening only a few albums have other play counts, and asking for those is much quicker than reading everything.
+    private func updatePlays(to key: SongsKey, from client: SubsonicClient) async -> Bool {
+        let since = songsKey?.played ?? .distantPast
+        let played = albums.filter { ($0.played ?? .distantPast) > since }
+        guard played.count <= 40 else { return false }
+        var fresh: [String: Song] = [:]
+        for start in stride(from: 0, to: played.count, by: 4) {
+            let details = await withTaskGroup(of: AlbumDetail?.self) { group in
+                for album in played[start..<min(start + 4, played.count)] { group.addTask { try? await client.album(id: album.id) } }
+                return await group.reduce(into: []) { $0.append($1) }
+            }
+            // The stored list is still good. The next time it is opened there is another chance.
+            guard !Task.isCancelled, !details.contains(where: { $0 == nil }) else { return true }
+            for song in details.compactMap({ $0 }).flatMap(\.songs) { fresh[song.id] = song }
+        }
+        guard client.baseURL == self.client?.baseURL, client.credentials == self.client?.credentials else { return true }
+        songs = songs.map { fresh[$0.id] ?? $0 }
+        songsKey = key
+        await cache.store(StoredSongs(key: key, songs: songs), for: Self.songsName)
+        return true
+    }
+
+    private func countSongs(_ count: Int) {
+        if songsArrived != nil { songsArrived = count }
     }
 
     @discardableResult

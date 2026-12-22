@@ -122,6 +122,7 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
     public var playCount: Int?
     public var starred: Date?
     public var created: Date?
+    public var played: Date?
     public var replayGain: ReplayGain?
 
     public init(id: String, title: String, album: String? = nil, albumId: String? = nil,
@@ -130,7 +131,7 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
                 coverArt: String? = nil, duration: Int? = nil, bitRate: Int? = nil,
                 suffix: String? = nil, contentType: String? = nil, size: Int64? = nil,
                 playCount: Int? = nil, starred: Date? = nil, created: Date? = nil,
-                replayGain: ReplayGain? = nil) {
+                played: Date? = nil, replayGain: ReplayGain? = nil) {
         self.id = id
         self.title = title
         self.album = album
@@ -150,6 +151,7 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
         self.playCount = playCount
         self.starred = starred
         self.created = created
+        self.played = played
         self.replayGain = replayGain
     }
 }

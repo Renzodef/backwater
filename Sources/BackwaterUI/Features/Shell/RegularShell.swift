@@ -6,17 +6,35 @@ struct RegularShell: View {
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var browser = router.browser
         NavigationSplitView {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
         } detail: {
-            NavigationStack(path: $router.detailPath) {
-                detailRoot.routeDestinations()
+            NavigationStack(path: $router.path) {
+                Group {
+                    if case .playlist(let playlist) = router.sidebar {
+                        PlaylistDetailView(playlist: playlist).id(playlist.id)
+                    } else {
+                        LibraryView()
+                    }
+                }
+                .routeDestinations()
             }
         }
+        .searchable(text: $browser.query, placement: .toolbar, prompt: Text("Search your music"))
+        .searchFocused($isSearchFocused)
+        .onChange(of: browser.needle) { _, needle in
+            if !needle.isEmpty { router.beginSearch() } else if browser.isSearching { router.cancelSearch() }
+        }
+        // A phone-sized window may have left a search open that has no text.
+        .onAppear { router.searchFieldLeft() }
+        .onChange(of: isSearchFocused) { _, focused in router.isSearchFocused = focused }
+        .onChange(of: router.isSearchFocused) { _, focused in isSearchFocused = focused }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.player.currentSong != nil {
                 PlayerBar(namespace: namespace)
@@ -24,16 +42,6 @@ struct RegularShell: View {
             }
         }
         .animation(Theme.Motion.settle, value: model.player.currentSong == nil)
-        .onChange(of: router.sidebar) { _, _ in router.detailPath.removeAll() }
-    }
-
-    @ViewBuilder private var detailRoot: some View {
-        switch router.sidebar ?? .home {
-        case .home: HomeView()
-        case .search: SearchView()
-        case .section(let section): LibrarySectionView(section: section)
-        case .playlist(let playlist): PlaylistDetailView(playlist: playlist).id(playlist.id)
-        }
     }
 }
 
@@ -42,16 +50,15 @@ private struct Sidebar: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        @Bindable var router = router
-        List(selection: $router.sidebar) {
-            Section {
-                Label("Home", systemImage: "house").tag(SidebarItem.home)
-                Label("Search", systemImage: "magnifyingglass").tag(SidebarItem.search)
-            }
+        List(selection: Binding { router.sidebar } set: { if let item = $0 { router.choose(item) } }) {
             Section("Library") {
-                ForEach(LibrarySection.allCases, id: \.self) { section in
-                    Label(section.title, systemImage: section.symbol).tag(SidebarItem.section(section))
+                ForEach(model.preferences.home.shownKinds, id: \.self) { kind in
+                    Label(kind.title, systemImage: kind.symbol).tag(SidebarItem.kind(kind))
                 }
+            }
+            Section {
+                Label("Favorites", systemImage: "heart").tag(SidebarItem.favorites)
+                Label("Downloads", systemImage: "arrow.down.circle").tag(SidebarItem.downloads)
             }
             if !model.library.playlists.isEmpty, !model.isOffline {
                 Section("Playlists") {

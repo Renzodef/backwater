@@ -61,7 +61,7 @@ extension AppModel {
             needsAnotherSync = false
             if counts { lastSyncAttempt = Date() }
             library.hasServerStars = false
-            async let home = library.refreshHome(quietly: quietly, keepsDiscover: trigger == .automatic)
+            async let home = library.refreshHome(quietly: quietly)
             async let all = library.refreshLibrary(quietly: quietly)
             let results = await (home, all)
             succeeded = results.0 && results.1

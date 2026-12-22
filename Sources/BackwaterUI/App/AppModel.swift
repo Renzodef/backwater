@@ -75,48 +75,51 @@ public final class AppModel {
     public var isWaitingForWiFi: Bool { isOnExpensiveNetwork && !preferences.downloadOverCellular }
     public var isUsingLocalAddress: Bool { activeURL != nil && activeURL == profile?.localURL }
 
-    public var visibleAlbums: [Album] { isOffline ? downloads.index.albums : library.albums }
-    public var visibleArtists: [Artist] { isOffline ? downloads.index.artists : library.artists }
+    public var visibleAlbums: [Album] { isOffline ? downloads.lists.albums : library.albums }
+    public var visibleArtists: [Artist] { isOffline ? downloads.lists.artists : library.artists }
 
+    /// The player and the library may still be finishing something when the model goes, so nothing here counts on it.
     private func wire() {
-        library.isOffline = { [unowned self] in isOffline }
-        library.onSongChanged = { [unowned self] in player.songUpdated($0) }
-        library.offlinePlaylist = { [unowned self] in downloads.index.playlistDetail(id: $0) }
-        library.onStarsChanged = { [unowned self] in
-            Task { await updateFavoriteDownloads(removing: false) }
+        library.isOffline = { [weak self] in self?.isOffline ?? true }
+        library.onSongChanged = { [weak self] in self?.player.songUpdated($0) }
+        library.offlinePlaylist = { [weak self] in self?.downloads.index.playlistDetail(id: $0) }
+        library.onStarsChanged = { [weak self] in
+            Task { await self?.updateFavoriteDownloads(removing: false) }
         }
-        library.onSongsLoaded = { [unowned self] in downloads.adoptReplayGain(from: $0) }
-        player.hooks.volume = { [unowned self] in preferences.leveling.volume(for: $0) }
-        player.hooks.lyricsOffset = { [unowned self] in preferences.lyricsOffset }
-        player.hooks.url = { [unowned self] song in
+        library.onSongsLoaded = { [weak self] in self?.downloads.adoptReplayGain(from: $0) }
+        player.hooks.volume = { [weak self] in self?.preferences.leveling.volume(for: $0) ?? 1 }
+        player.hooks.lyricsOffset = { [weak self] in self?.preferences.lyricsOffset ?? 0 }
+        player.hooks.url = { [weak self] song in
+            guard let self else { return nil }
             if let local = downloads.localURL(for: song) { return local }
             guard let client, !isOffline else { return nil }
             return client.streamURL(for: song, quality: streamQuality)
         }
-        player.hooks.prepareRetry = { [unowned self] song in await checkConversion(of: song) }
-        player.hooks.lyrics = { [unowned self] in await library.lyrics(for: $0) }
-        player.hooks.artwork = { [unowned self] song in
-            guard let id = song.coverArt else { return nil }
+        player.hooks.prepareRetry = { [weak self] song in await self?.checkConversion(of: song) }
+        player.hooks.lyrics = { [weak self] in await self?.library.lyrics(for: $0) }
+        player.hooks.artwork = { [weak self] song in
+            guard let self, let id = song.coverArt else { return nil }
             return await artwork.artwork(id: id, size: .large)
         }
-        player.hooks.report = { [unowned self] song, submission in
-            guard preferences.scrobble else { return }
+        player.hooks.report = { [weak self] song, submission in
+            guard let self, preferences.scrobble else { return }
             library.report(song: song, submission: submission)
         }
         player.hooks.persist = { [queueStore] snapshot in
             Task { try? await queueStore.save(snapshot) }
         }
-        player.hooks.isStarred = { [unowned self] in library.starredSongs.contains($0.id) }
-        player.hooks.setStarred = { [unowned self] song, value in
+        player.hooks.isStarred = { [weak self] in self?.library.starredSongs.contains($0.id) ?? false }
+        player.hooks.setStarred = { [weak self] song, value in
+            guard let self else { return }
             if library.starredSongs.contains(song.id) != value { library.toggleStar(song: song) }
         }
-        downloads.requestBuilder = { [unowned self] song in
-            guard let client, !isOffline else { return nil }
+        downloads.requestBuilder = { [weak self] song in
+            guard let self, let client, !isOffline else { return nil }
             let quality = available(preferences.downloadQuality)
             return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
                                   isConverted: client.converts(song, quality: quality))
         }
-        downloads.onConversionRefused = { [unowned self] in preferences.conversionRefused = Date() }
+        downloads.onConversionRefused = { [weak self] in self?.preferences.conversionRefused = Date() }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
     }
@@ -342,6 +345,7 @@ public final class AppModel {
         serverInfo = nil
         preferences.offlineMode = false
         preferences.lastSync = nil
+        preferences.home.forgetPins()
         lastSyncFailed = false
         syncFailures = 0
         isSignInRefused = false

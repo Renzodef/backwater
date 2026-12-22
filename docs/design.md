@@ -22,12 +22,21 @@ louder than the music.
 
 ## Structure
 
-- **Phone.** Three text tabs (Home, Library, Search) in a floating dock that
-  also holds the mini player. The dock steps aside while the keyboard is up.
-- **iPad and Mac.** A sidebar, a detail column and a player bar along the bottom.
-- **Actions live with the title.** Sort, filter and edit buttons sit next to
-  the page heading, not in a system toolbar.
-- **Plain fields.** Filter and search are hairline fields inside the page.
+- **One screen, no tabs.** Home, Library and Search used to be three places for
+  the same albums. Now what you pinned sits on top, the library right below it,
+  and the search field under your thumb in the dock with the mini player.
+- **Zoom instead of pages.** The same albums go from two large covers to a wall
+  of them. Large covers read as one grid. Small ones are divided by month, year
+  or letter, because without names you need to know where you are.
+- **Filters instead of folders.** Favorites, downloads and unheard albums are
+  ways to look at the library, so they combine with each other, with the order,
+  with search and with **Surprise me**.
+- **Yours to arrange.** The rows on top, their order and the parts of the
+  library can all be changed. The first version is short on purpose.
+- **Always another way.** Everything a pinch or a long press does is also in a
+  menu, for VoiceOver, for a mouse, and for hands that do not pinch.
+- **iPad and Mac.** The same screen beside a sidebar, with a player bar along the
+  bottom.
 - **The player is always dark** and takes its colours from the artwork.
 
 ## Accessibility

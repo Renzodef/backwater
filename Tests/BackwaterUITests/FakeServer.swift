@@ -14,6 +14,11 @@ final class FakeServer: @unchecked Sendable {
         var token: String?
         var songSeconds = 2.0
         var isDown = false
+        /// Songs in the library, for the pages of the whole list.
+        var songCount = 4
+        /// Albums played on some device, by the time of the last play.
+        var played: [String: String] = [:]
+        var extraArtist = false
         /// Seconds to wait before answering, by endpoint.
         var delays: [String: Double] = [:]
         /// Like a server without ffmpeg: a converted song is answered with an error.
@@ -103,7 +108,9 @@ final class FakeServer: @unchecked Sendable {
     }
 
     private func album(_ id: String) -> [String: Any] {
-        ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)", "songCount": 2]
+        var album: [String: Any] = ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)", "songCount": 2]
+        if let played = lock.withLock({ state.played[id] }) { album["played"] = played }
+        return album
     }
 
     private func answer(_ endpoint: String, _ query: [String: String], _ state: State) -> (String, Data) {
@@ -119,9 +126,20 @@ final class FakeServer: @unchecked Sendable {
         case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))
         case "getArtists": return json(["artists": ["index": [["name": "A", "artist": [["id": "ar1", "name": "Artist", "albumCount": 2]]]]]])
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
-        case "getAlbum": return json(["album": album(id).merging(["song": ["1", "2"].map { song(id + $0, seconds: state.songSeconds) }]) { $1 }])
+        case "getAlbum": return json(["album": album(id).merging(["song": ["1", "2"].map { number in
+                song(id + number, seconds: state.songSeconds).merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
+            }]) { $1 }])
         case "getStarred2":
-            return json(["starred2": ["song": state.starredSongs.sorted().map { song($0) }, "album": state.starredAlbums.sorted().map(album)]])
+            return json(["starred2": ["song": state.starredSongs.sorted().map { song($0) }, "album": state.starredAlbums.sorted().map(album),
+                                         "artist": state.extraArtist ? [["id": "guest", "name": "Guest"]] : []]])
+        case "search3":
+            guard query["query"] == "" else {
+                let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains(query["query"]!.lowercased()) }
+                return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
+            }
+            let start = Int(query["songOffset"] ?? "") ?? 0
+            let end = min(state.songCount, start + (Int(query["songCount"] ?? "") ?? 0))
+            return json(["searchResult3": ["song": start < end ? (start..<end).map { song($0 < 2 ? "a1\($0 + 1)" : "a2-\($0)") } : []]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
         case "star":
             update {

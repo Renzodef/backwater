@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor
 enum Snapshots {
     static var output = URL(fileURLWithPath: "snapshots")
+    /// Names to render, given as `--only=01,03`. Several copies of the tool can share the work.
+    static var only: [String] = []
 
     static func main() async {
         let arguments = CommandLine.arguments.dropFirst()
@@ -14,6 +16,7 @@ enum Snapshots {
             output = URL(fileURLWithPath: path)
         }
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        only = arguments.first { $0.hasPrefix("--only=") }?.dropFirst(7).split(separator: ",").map(String.init) ?? []
         let application = NSApplication.shared
         application.setActivationPolicy(.prohibited)
 
@@ -21,7 +24,7 @@ enum Snapshots {
             await live()
         } else {
             if !arguments.contains("--karaoke") { await catalogue() }
-            await karaoke()
+            if only.isEmpty { await karaoke() }
         }
     }
 
@@ -50,18 +53,26 @@ enum Snapshots {
         let artist = BackwaterPreview.artists[1]
         let playlist = BackwaterPreview.playlists[0]
 
-        await shot("01-home-light", phone, dark: false) { _ in }
-        await shot("02-home-dark", phone, dark: true) { _ in }
-        await shot("03-library", phone, dark: false) { $0.tab = .library }
-        await shot("04-albums", phone, dark: false) { $0.tab = .library; $0.libraryPath = [.section(.albums)] }
-        await shot("05-artists", phone, dark: true) { $0.tab = .library; $0.libraryPath = [.section(.artists)] }
-        await shot("06-album", phone, dark: false) { $0.homePath = [.album(album)] }
-        await shot("07-album-dark", phone, dark: true) { $0.homePath = [.album(album)] }
-        await shot("08-artist", phone, dark: false) { $0.homePath = [.artist(artist)] }
-        await shot("09-playlists", phone, dark: false) { $0.tab = .library; $0.libraryPath = [.section(.playlists)] }
-        await shot("10-playlist", phone, dark: true) { $0.tab = .library; $0.libraryPath = [.playlist(playlist)] }
-        await shot("11-favorites", phone, dark: false) { $0.tab = .library; $0.libraryPath = [.section(.favorites)] }
-        await shot("12-search", phone, dark: false) { $0.tab = .search }
+        await shot("01-main-light", phone, dark: false) { _ in }
+        await shot("02-main-dark", phone, dark: true) { _ in }
+        await shot("03-wall", phone, dark: false, prepare: { $0.preferences.coverSize = .wall }) { _ in }
+        await shot("04-large", phone, dark: true, prepare: { $0.preferences.coverSize = .large }) { _ in }
+        await shot("05-artists", phone, dark: true) { $0.show(.artists) }
+        await shot("06-album", phone, dark: false) { $0.path = [.album(album)] }
+        await shot("07-album-dark", phone, dark: true) { $0.path = [.album(album)] }
+        await shot("08-artist", phone, dark: false) { $0.path = [.artist(artist)] }
+        await shot("09-playlists", phone, dark: false) { $0.show(.playlists) }
+        await shot("10-playlist", phone, dark: true) { $0.path = [.playlist(playlist)] }
+        await shot("11-songs", phone, dark: false) { $0.show(.songs) }
+        await shot("12-search", phone, dark: false) { $0.requestSearch(); $0.browser.query = "ma" }
+        await shot("21-filters", phone, dark: false) { $0.show(.songs); $0.toggle(.favorites) }
+        await shot("22-all-rows", phone, dark: true, prepare: { model in
+            HomeRow.allCases.forEach { model.preferences.home.setShown($0, true) }
+        }) { _ in }
+        await shot("23-list", phone, dark: false, prepare: { $0.preferences.coverSize = .list }) { _ in }
+        await shot("25-scrolled", phone, dark: false, prepare: { $0.preferences.coverSize = .wall }) { $0.startOffset = 700 }
+        await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch(); $0.toggle(.neverPlayed) }
+        await shot("24-customize", CGSize(width: 460, height: 900), dark: false, content: .customize) { _ in }
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
@@ -76,8 +87,8 @@ enum Snapshots {
 
         await shot("30-mac-home", desktop, dark: false, layout: .regular) { _ in }
         await shot("31-mac-home-dark", desktop, dark: true, layout: .regular) { _ in }
-        await shot("32-mac-album", desktop, dark: false, layout: .regular) { $0.detailPath = [.album(album)] }
-        await shot("33-mac-albums", desktop, dark: true, layout: .regular) { $0.sidebar = .section(.albums) }
+        await shot("32-mac-album", desktop, dark: false, layout: .regular) { $0.path = [.album(album)] }
+        await shot("33-mac-downloads", desktop, dark: true, layout: .regular) { $0.choose(.downloads) }
         await shot("34-mac-now-playing", desktop, dark: false, layout: .regular) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
     }
 
@@ -85,11 +96,14 @@ enum Snapshots {
         case root
         case settings
         case account
+        case customize
     }
 
     static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false,
                      content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
+        guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
         let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true)
+        if !signedOut { BackwaterPreview.furnish(model) }
         prepare(model)
         let router = Router()
         router.layout = layout
@@ -100,6 +114,8 @@ enum Snapshots {
             view = AnyView(BackwaterRootView(model: model, layout: layout, router: router))
         case .settings:
             view = AnyView(SettingsView().environment(model).environment(router).tint(Theme.accent))
+        case .customize:
+            view = AnyView(CustomizeView().environment(model).environment(router))
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
         }
@@ -148,6 +164,8 @@ enum Snapshots {
         await model.library.refreshHome()
         await model.library.refreshLibrary()
         print("albums: \(model.library.albums.count), artists: \(model.library.artists.count), recent: \(model.library.recentlyAdded.count)")
+        await model.library.loadSongs()
+        print("songs: \(model.library.songs.count), failed: \(model.library.songsFailed)")
         let router = Router()
         let home = BackwaterRootView(model: model, layout: .compact, router: router)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 50) }
@@ -158,7 +176,7 @@ enum Snapshots {
         await render(home, size: phone, dark: false, name: "50-live-home", settle: .seconds(6))
         if let album = model.library.recentlyAdded.first {
             let detailRouter = Router()
-            detailRouter.homePath = [.album(album)]
+            detailRouter.path = [.album(album)]
             let detail = BackwaterRootView(model: model, layout: .compact, router: detailRouter)
                 .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 50) }
                 .frame(width: phone.width, height: phone.height)

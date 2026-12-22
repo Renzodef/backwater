@@ -21,6 +21,26 @@
         }
       }
     },
+    "%@, %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
+    "%@s": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anni %@"
+          }
+        }
+      }
+    },
     "%lld albums": {
       "localizations": {
         "en": {
@@ -101,6 +121,46 @@
         }
       }
     },
+    "%lld downloads in progress": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld download in progress"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloads in progress"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld download in corso"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld download in corso"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld minutes": {
       "localizations": {
         "it": {
@@ -137,13 +197,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld brano"
+                  "value": "%lld canzone"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld brani"
+                  "value": "%lld canzoni"
                 }
               }
             }
@@ -177,13 +237,53 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Verrà aggiunto %lld brano."
+                  "value": "Verrà aggiunta %lld canzone."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Verranno aggiunti %lld brani."
+                  "value": "Verranno aggiunte %lld canzoni."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs, %@": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld song, %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld songs, %2$@"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld canzone, %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld canzoni, %2$@"
                 }
               }
             }
@@ -207,26 +307,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi un indirizzo di rete domestica"
-          }
-        }
-      }
-    },
-    "Add an album to your favorites from its menu.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi un album ai preferiti dal suo menu."
-          }
-        }
-      }
-    },
-    "Add an artist to your favorites from their page.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi un artista ai preferiti dalla sua pagina."
           }
         }
       }
@@ -311,6 +391,16 @@
         }
       }
     },
+    "Album order": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine degli album"
+          }
+        }
+      }
+    },
     "Album unavailable": {
       "localizations": {
         "it": {
@@ -321,12 +411,32 @@
         }
       }
     },
+    "Album, %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album, %@"
+          }
+        }
+      }
+    },
     "Albums": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Album"
+          }
+        }
+      }
+    },
+    "Albums you have not heard for months": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album che non senti da mesi"
           }
         }
       }
@@ -393,22 +503,52 @@
         }
       }
     },
+    "Artist, %lld albums": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Artist, %lld album"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Artist, %lld albums"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Artista, %lld album"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Artista, %lld album"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Artists": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Artisti"
-          }
-        }
-      }
-    },
-    "Artists, albums, songs": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artisti, album, brani"
           }
         }
       }
@@ -428,7 +568,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "A fine brano"
+            "value": "A fine canzone"
           }
         }
       }
@@ -468,7 +608,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per brano"
+            "value": "Per canzone"
           }
         }
       }
@@ -513,6 +653,16 @@
         }
       }
     },
+    "Clear filters": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Togli i filtri"
+          }
+        }
+      }
+    },
     "Clear library data": {
       "localizations": {
         "it": {
@@ -529,6 +679,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiudi"
+          }
+        }
+      }
+    },
+    "Close search": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi la ricerca"
           }
         }
       }
@@ -573,6 +733,16 @@
         }
       }
     },
+    "Cover size": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione delle copertine"
+          }
+        }
+      }
+    },
     "Covers": {
       "localizations": {
         "it": {
@@ -589,6 +759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crea"
+          }
+        }
+      }
+    },
+    "Customize": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizza"
           }
         }
       }
@@ -659,16 +839,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disco %lld"
-          }
-        }
-      }
-    },
-    "Discover": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scopri"
           }
         }
       }
@@ -763,16 +933,6 @@
         }
       }
     },
-    "Downloaded playlists appear here.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le playlist scaricate compaiono qui."
-          }
-        }
-      }
-    },
     "Downloading": {
       "localizations": {
         "it": {
@@ -803,6 +963,16 @@
         }
       }
     },
+    "Drag to change the order.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina per cambiare l’ordine."
+          }
+        }
+      }
+    },
     "Duration": {
       "localizations": {
         "it": {
@@ -828,7 +998,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fine del brano"
+            "value": "Fine della canzone"
           }
         }
       }
@@ -848,7 +1018,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il volume uniforme legge i tag ReplayGain dei file e abbassa la musica più forte. I brani senza tag vengono abbassati di un valore tipico."
+            "value": "Il volume uniforme legge i tag ReplayGain dei file e abbassa la musica più forte. Le canzoni senza tag vengono abbassate di un valore tipico."
           }
         }
       }
@@ -863,22 +1033,12 @@
         }
       }
     },
-    "Favorite artists": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artisti preferiti"
-          }
-        }
-      }
-    },
     "Favorite songs: %lld. Favorite albums: %lld. Make sure there is enough space.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brani preferiti: %lld. Album preferiti: %lld. Controlla di avere abbastanza spazio."
+            "value": "Canzoni preferite: %lld. Album preferiti: %lld. Controlla di avere abbastanza spazio."
           }
         }
       }
@@ -893,22 +1053,12 @@
         }
       }
     },
-    "Filter albums": {
+    "Filters": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filtra album"
-          }
-        }
-      }
-    },
-    "Filter artists": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filtra artisti"
+            "value": "Filtri"
           }
         }
       }
@@ -933,42 +1083,22 @@
         }
       }
     },
-    "Good afternoon": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buon pomeriggio"
-          }
-        }
-      }
-    },
-    "Good evening": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buonasera"
-          }
-        }
-      }
-    },
-    "Good morning": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buongiorno"
-          }
-        }
-      }
-    },
     "High (320 kbps)": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Alta (320 kbps)"
+          }
+        }
+      }
+    },
+    "Hold an album, an artist or a playlist, then choose Pin.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tieni premuto un album, un artista o una playlist e scegli Fissa."
           }
         }
       }
@@ -1029,16 +1159,6 @@
         }
       }
     },
-    "In progress": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In corso"
-          }
-        }
-      }
-    },
     "In time": {
       "localizations": {
         "it": {
@@ -1064,7 +1184,17 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riprendi l'ascolto"
+            "value": "Ripresi di recente"
+          }
+        }
+      }
+    },
+    "Jump to": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai a"
           }
         }
       }
@@ -1075,6 +1205,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grande"
+          }
+        }
+      }
+    },
+    "Large covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertine grandi"
           }
         }
       }
@@ -1095,16 +1235,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ultima sincronizzazione"
-          }
-        }
-      }
-    },
-    "Latest arrival": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ultimo arrivo"
           }
         }
       }
@@ -1149,6 +1279,16 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elenco"
+          }
+        }
+      }
+    },
     "Low (128 kbps)": {
       "localizations": {
         "it": {
@@ -1175,6 +1315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Media (192 kbps)"
+          }
+        }
+      }
+    },
+    "Medium covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertine medie"
           }
         }
       }
@@ -1229,6 +1379,16 @@
         }
       }
     },
+    "Never played": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mai ascoltati"
+          }
+        }
+      }
+    },
     "New password": {
       "localizations": {
         "it": {
@@ -1279,32 +1439,12 @@
         }
       }
     },
-    "No favorite albums": {
+    "No favorites here": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessun album preferito"
-          }
-        }
-      }
-    },
-    "No favorite artists": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun artista preferito"
-          }
-        }
-      }
-    },
-    "No favorite songs": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun brano preferito"
+            "value": "Nessun preferito qui"
           }
         }
       }
@@ -1370,7 +1510,17 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ancora nessun brano"
+            "value": "Ancora nessuna canzone"
+          }
+        }
+      }
+    },
+    "Not heard lately": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ascoltati da mesi"
           }
         }
       }
@@ -1391,6 +1541,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessun download."
+          }
+        }
+      }
+    },
+    "Nothing matches these filters": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niente con questi filtri"
           }
         }
       }
@@ -1420,7 +1580,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coda vuota. Usa «Riproduci dopo» su un brano."
+            "value": "Coda vuota. Usa «Riproduci dopo» su una canzone."
           }
         }
       }
@@ -1477,16 +1637,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattivato"
-          }
-        }
-      }
-    },
-    "Offline": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Offline"
           }
         }
       }
@@ -1551,6 +1701,16 @@
         }
       }
     },
+    "On top, before the library": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In alto, prima della libreria"
+          }
+        }
+      }
+    },
     "One": {
       "localizations": {
         "it": {
@@ -1587,6 +1747,16 @@
         }
       }
     },
+    "Opens on": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si apre su"
+          }
+        }
+      }
+    },
     "Opens the player": {
       "localizations": {
         "it": {
@@ -1607,6 +1777,16 @@
         }
       }
     },
+    "Order, filters and cover size": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine, filtri e dimensione delle copertine"
+          }
+        }
+      }
+    },
     "Original": {
       "localizations": {
         "it": {
@@ -1623,6 +1803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Originale riproduce il file così com'è sul server. I formati che il dispositivo non legge vengono convertiti automaticamente."
+          }
+        }
+      }
+    },
+    "Parts of the library": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parti della libreria"
           }
         }
       }
@@ -1657,12 +1847,42 @@
         }
       }
     },
+    "Pin": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fissa"
+          }
+        }
+      }
+    },
+    "Pinned": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fissati"
+          }
+        }
+      }
+    },
     "Play": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Riproduci"
+          }
+        }
+      }
+    },
+    "Play %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci %@"
           }
         }
       }
@@ -1702,7 +1922,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduzione del brano non riuscita."
+            "value": "Riproduzione della canzone non riuscita."
           }
         }
       }
@@ -1737,6 +1957,46 @@
         }
       }
     },
+    "Playlist, %lld songs": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Playlist, %lld song"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Playlist, %lld songs"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Playlist, %lld canzone"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Playlist, %lld canzoni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Playlists": {
       "localizations": {
         "it": {
@@ -1763,6 +2023,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le playlist stanno sul tuo server Navidrome, così le vedi su ogni dispositivo."
+          }
+        }
+      }
+    },
+    "Plays a random album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce un album a caso"
+          }
+        }
+      }
+    },
+    "Plays a random artist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce un artista a caso"
+          }
+        }
+      }
+    },
+    "Plays a random playlist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce una playlist a caso"
+          }
+        }
+      }
+    },
+    "Plays these songs in random order": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce queste canzoni in ordine casuale"
           }
         }
       }
@@ -1827,12 +2127,32 @@
         }
       }
     },
+    "Reading your songs. This happens once, then they stay on this device.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leggo le tue canzoni. Succede una volta sola, poi restano su questo dispositivo."
+          }
+        }
+      }
+    },
     "Recently added": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Aggiunti di recente"
+          }
+        }
+      }
+    },
+    "Rediscover": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da riscoprire"
           }
         }
       }
@@ -1917,6 +2237,16 @@
         }
       }
     },
+    "Removes this filter": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toglie questo filtro"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "it": {
@@ -1988,7 +2318,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Di’ un artista, un album o un brano"
+            "value": "Di’ un artista, un album o una canzone"
           }
         }
       }
@@ -1999,6 +2329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerca"
+          }
+        }
+      }
+    },
+    "Search your music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nella tua musica"
           }
         }
       }
@@ -2015,16 +2355,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ricerca in corso…"
-          }
-        }
-      }
-    },
-    "See all": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vedi tutti"
           }
         }
       }
@@ -2085,26 +2415,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Impostazioni"
-          }
-        }
-      }
-    },
-    "Show as grid": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra come griglia"
-          }
-        }
-      }
-    },
-    "Show as list": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra come elenco"
           }
         }
       }
@@ -2199,6 +2509,16 @@
         }
       }
     },
+    "Small covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertine piccole"
+          }
+        }
+      }
+    },
     "Some covers could not be refreshed.": {
       "localizations": {
         "it": {
@@ -2209,22 +2529,42 @@
         }
       }
     },
+    "Song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canzone"
+          }
+        }
+      }
+    },
+    "Song, %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canzone, %@"
+          }
+        }
+      }
+    },
     "Songs": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brani"
+            "value": "Canzoni"
           }
         }
       }
     },
-    "Sort": {
+    "Songs unavailable": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ordina"
+            "value": "Canzoni non disponibili"
           }
         }
       }
@@ -2275,6 +2615,16 @@
         }
       }
     },
+    "Surprise me": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorprendimi"
+          }
+        }
+      }
+    },
     "Sync now": {
       "localizations": {
         "it": {
@@ -2295,12 +2645,12 @@
         }
       }
     },
-    "Tap the heart on a song to keep it here.": {
+    "Tap the heart on what you like to keep it here.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tocca il cuore su un brano per tenerlo qui."
+            "value": "Tocca il cuore su ciò che ti piace per ritrovarlo qui."
           }
         }
       }
@@ -2311,6 +2661,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dimensione testo"
+          }
+        }
+      }
+    },
+    "The %@s": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anni %@"
+          }
+        }
+      }
+    },
+    "The albums you played last": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli ultimi album ascoltati"
           }
         }
       }
@@ -2341,6 +2711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "L’ultima sincronizzazione non è riuscita."
+          }
+        }
+      }
+    },
+    "The list of songs did not arrive from the server.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’elenco delle canzoni non è arrivato dal server."
           }
         }
       }
@@ -2440,7 +2820,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo brano non è disponibile offline."
+            "value": "Questa canzone non è disponibile offline."
           }
         }
       }
@@ -2517,6 +2897,26 @@
         }
       }
     },
+    "Unknown date": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data sconosciuta"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non fissare più"
+          }
+        }
+      }
+    },
     "Unreachable": {
       "localizations": {
         "it": {
@@ -2542,7 +2942,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa «Aggiungi a playlist» su un brano o un album."
+            "value": "Usa «Aggiungi a playlist» su una canzone o un album."
           }
         }
       }
@@ -2629,12 +3029,42 @@
         }
       }
     },
+    "Wall of covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muro di copertine"
+          }
+        }
+      }
+    },
+    "What you choose": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quello che scegli tu"
+          }
+        }
+      }
+    },
+    "What you pinned is not on this device.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quello che hai fissato non è su questo dispositivo."
+          }
+        }
+      }
+    },
     "With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con «Scarica i preferiti» il cuore su un brano o un album lo scarica anche. Senza il cuore viene rimosso alla sincronizzazione successiva, a meno che non l’abbia scaricato tu."
+            "value": "Con «Scarica i preferiti» il cuore su una canzone o un album fa anche partire il download. Senza il cuore il download viene rimosso alla sincronizzazione successiva, a meno che non sia stato avviato da te."
           }
         }
       }
@@ -2669,6 +3099,16 @@
         }
       }
     },
+    "Your favorites of all time": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi preferiti di sempre"
+          }
+        }
+      }
+    },
     "Your library is empty": {
       "localizations": {
         "it": {
@@ -2699,22 +3139,188 @@
         }
       }
     },
-    "Your server has no artists yet.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il server non ha ancora artisti."
-          }
-        }
-      }
-    },
     "Your server has no lyrics for this song.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il server non ha il testo di questo brano."
+            "value": "Il server non ha il testo di questa canzone."
+          }
+        }
+      }
+    },
+    "by album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per album"
+          }
+        }
+      }
+    },
+    "by artist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per artista"
+          }
+        }
+      }
+    },
+    "by name": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per nome"
+          }
+        }
+      }
+    },
+    "by title": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "per titolo"
+          }
+        }
+      }
+    },
+    "fewest albums": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima chi ha meno album"
+          }
+        }
+      }
+    },
+    "filter.downloaded": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scaricati"
+          }
+        }
+      }
+    },
+    "first arrivals": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "primi arrivi"
+          }
+        }
+      }
+    },
+    "last played": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ascoltati di recente"
+          }
+        }
+      }
+    },
+    "latest arrivals": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ultimi arrivi"
+          }
+        }
+      }
+    },
+    "least played": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "meno ascoltati"
+          }
+        }
+      }
+    },
+    "longest first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima le più lunghe"
+          }
+        }
+      }
+    },
+    "longest unheard": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fermi da più tempo"
+          }
+        }
+      }
+    },
+    "most albums": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima chi ha più album"
+          }
+        }
+      }
+    },
+    "most played": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "più ascoltati"
+          }
+        }
+      }
+    },
+    "newest first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima i più recenti"
+          }
+        }
+      }
+    },
+    "oldest first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima i più vecchi"
+          }
+        }
+      }
+    },
+    "shortest first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "prima le più brevi"
           }
         }
       }

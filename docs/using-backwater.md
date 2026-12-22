@@ -2,42 +2,81 @@
 
 ## Finding your way
 
-On an iPhone there are three tabs in the dock at the bottom of the screen:
-**Home**, **Library** and **Search**. The dock also holds the mini player.
-Tap the mini player to open the full player.
+Backwater has one main screen. From top to bottom it holds:
 
-On an iPad and on a Mac there is a sidebar on the left and a player bar along
-the bottom.
+- what you pinned,
+- your library, as **Albums**, **Artists**, **Songs** or **Playlists**,
+- a dock with the mini player and the search field.
 
-## Home
+Tap one of the four titles to change what you see. Tap the mini player to open
+the full player.
 
-Home shows the latest album you added, followed by shelves:
+On an iPad and on a Mac the same screen sits beside a sidebar, with a player bar
+along the bottom and the search field in the toolbar.
 
-- **Jump back in**: albums you played recently.
-- **Recently added**: the newest albums on the server.
-- **Most played**: the albums you play most.
-- **Discover**: a random pick from your library.
+## The top of the screen
 
-Tap **See all** on a shelf to open the whole list.
+Hold an album, an artist or a playlist and choose **Pin** to keep it at the top.
+Artist and playlist pages also have a pin button. Hold a pin to take
+it away.
+
+Tap the sliders at the top right to open **Customize**. There you can:
+
+- show more rows above the library: **Jump back in** for the albums you played
+  last, **Rediscover** for albums you have not heard for months, and
+  **Most played**,
+- change the order of the rows, or hide them all,
+- choose which parts of the library you see, and which one opens first,
+- set the album order and the cover size,
+- sort or remove your pins.
+
+Pins and layout stay on the device. Signing out removes the pins.
 
 ## Library
 
-The Library tab lists **Artists**, **Albums**, **Playlists**, **Favorites**
-and **Downloads**.
+### Cover size
 
-### Sorting and filtering
+Pinch the albums to change their size. Fingers apart gives fewer, larger covers.
+Fingers together ends in a wall of covers, divided by month, year or letter,
+depending on the order. The place you were looking at stays in view.
 
-Each list has a sort button next to its title.
+The line below the titles, such as "182, latest arrivals", is a menu. It has the
+same sizes, plus a plain list, for when you prefer not to pinch or use a mouse.
+
+### Order
+
+The same menu sets the order. Backwater remembers your choice.
 
 | List | Sort by |
 | --- | --- |
 | Albums | Title, artist, year, date added, play count, last played |
 | Artists | Name, number of albums |
-| Favorite songs | Title, artist, album, duration, date added, play count |
+| Songs | Title, artist, album, duration, date added, play count |
 
-The same menu sets the order, ascending or descending. Backwater remembers
-your choice. Albums can be shown as a grid or as a list. Artists and
-albums have a filter field at the top of the list.
+In a long list a scale appears at the right edge when you scroll. Drag along it
+to jump to a year or a letter.
+
+The first time you open **Songs**, Backwater reads the whole list from your
+server. Then it stays on the device and is read again only when albums are added
+or removed. Play counts follow after each sync. If you edited tags, pull the list
+down to read it again.
+
+### Filters
+
+Filters are in the same menu, and above the search field when you tap it:
+
+- **Favorites** and **Downloaded**,
+- **Never played** and **Not heard lately**,
+- decades and the genres you have most of.
+
+Two decades or two genres show both. Other filters narrow each other down.
+Active filters stay visible above the list. Tap one to remove it.
+
+### Surprise me
+
+**Surprise me** plays a random album among the ones you are looking at, so with
+the 1990s filter it stays in the 1990s. In Artists and Playlists it plays a
+random artist or playlist. In Songs it shuffles the list, up to 500 songs.
 
 ### Favorites
 
@@ -47,15 +86,20 @@ while offline, the change is sent when the server is reachable again.
 
 ### Playlists
 
-Create a playlist from the Playlists screen, or choose **Add to playlist…**
-from the menu of any song or album. Inside a playlist, tap **Edit** to reorder
-or remove songs. Playlists are stored on the server and can only be changed
-while it is reachable.
+Create a playlist with the plus button in Playlists, or choose **Add to
+playlist…** from the menu of any song or album. Inside a playlist, tap **Edit**
+to reorder or remove songs. Playlists are stored on the server and can only be
+changed while it is reachable.
 
 ## Search
 
-Search looks through artists, albums and songs on the server as you type. When
-the server is out of reach it searches what is on the device.
+The search field is always at the bottom of the screen on an iPhone. On an iPad
+and a Mac it is in the toolbar, and ⌘F goes to it.
+
+Results appear as you type, in one list, best matches first. Backwater looks on
+the device at once and adds what your server finds a moment later. Accents do
+not matter. Filters also apply to the results. Tap a result to open it, or its
+play button to hear it.
 
 On iPhone and iPad, tap the microphone to say what you want instead. The music
 pauses while Backwater listens.
@@ -89,9 +133,10 @@ play counts and any scrobbling set up in Navidrome keep working.
 Tap the download button on an album or a playlist, or choose **Download** from
 a song menu. Downloads continue while the app is in the background.
 
-The **Downloads** screen shows how much space they use, what is in progress and
-anything that failed, with a button to retry. **Remove all** deletes every
-download from the device. The music stays on your server.
+Choose the **Downloaded** filter to see them. The top of the list shows how much
+space they use, and **Remove all** deletes every download from the device. The
+music stays on your server. Downloads in progress, and any that failed, are shown
+above the library with a button to retry.
 
 Turn on **Download favorites** in Settings to keep them on the device: a heart
 on a song or an album also downloads it. When you take the heart away, the
@@ -107,7 +152,7 @@ Downloaded files are kept out of device backups.
 ### Offline
 
 When the server cannot be reached, Backwater shows only what is on the device
-and says so at the top of Home. You can also turn on **Offline mode** in
+and says so at the top of the screen. You can also turn on **Offline mode** in
 Settings to stay on downloads on purpose, for example to save mobile data.
 
 ## Settings
@@ -163,8 +208,9 @@ Downloads that failed are tried again when you open the app.
 
 ## On the Mac
 
-The Mac app has the same screens in a window with a sidebar. The **Playback**
-menu has keyboard shortcuts:
+The Mac app has the same screen in a window with a sidebar for the library,
+favorites, downloads and your playlists. The **Playback** menu has keyboard
+shortcuts:
 
 | Action | Shortcut |
 | --- | --- |
@@ -173,3 +219,4 @@ menu has keyboard shortcuts:
 | Previous | ⌘← |
 | Shuffle | ⇧⌘S |
 | Repeat | ⇧⌘R |
+| Search | ⌘F |

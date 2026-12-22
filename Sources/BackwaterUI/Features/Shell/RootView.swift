@@ -12,7 +12,7 @@ public struct BackwaterRootView: View {
     public init(model: AppModel, layout: LayoutMode? = nil, router: Router? = nil) {
         self.model = model
         forcedLayout = layout
-        self.router = router ?? Router()
+        self.router = router ?? Router(kind: model.preferences.home.opening)
     }
 
     private var layout: LayoutMode {
@@ -55,6 +55,9 @@ public struct BackwaterRootView: View {
         .preferredColorScheme(scheme)
         .task { await model.start() }
         .onChange(of: layout, initial: true) { _, value in router.layout = value }
+        .onChange(of: model.phase) { _, phase in
+            if phase == .signedOut { router.reset(kind: model.preferences.home.opening) }
+        }
         .onChange(of: scenePhase) { _, value in
             if value == .active { model.appBecameActive() }
         }
@@ -108,7 +111,18 @@ struct ShellHost: View {
                 .environment(model)
                 .environment(router)
         }
+        .sheet(isPresented: $router.isCustomizePresented) {
+            CustomizeView()
+                .environment(model)
+                .environment(router)
+        }
         .overlay(alignment: .top) { NoticeBanner() }
+        .background {
+            Button("Search") { router.requestSearch() }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -163,23 +177,8 @@ extension View {
             case .album(let album): AlbumDetailView(album: album)
             case .artist(let artist): ArtistDetailView(artist: artist)
             case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
-            case .section(let section): LibrarySectionView(section: section)
-            case .shelf(let shelf): ShelfView(shelf: shelf)
+            case .shelf(let row): ShelfView(row: row)
             }
-        }
-    }
-}
-
-struct LibrarySectionView: View {
-    let section: LibrarySection
-
-    var body: some View {
-        switch section {
-        case .artists: ArtistsView()
-        case .albums: AlbumsView()
-        case .playlists: PlaylistsView()
-        case .favorites: FavoritesView()
-        case .downloads: DownloadsView()
         }
     }
 }

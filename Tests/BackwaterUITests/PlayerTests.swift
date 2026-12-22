@@ -137,4 +137,19 @@ import Testing
         #expect(model.player.lyricIndex == 1)
         model.player.stop()
     }
+
+    @Test func finishesQuietlyWhenTheModelIsGone() async throws {
+        let server = try await FakeServer()
+        server.update { $0.delays["getLyricsBySongId"] = 0.4; $0.delays["getCoverArt"] = 0.4 }
+        var model: AppModel? = try await signedIn(server)
+        let player = try #require(model?.player)
+        weak let gone = model
+        player.play([Song(id: "a11", title: "Song", albumId: "a1", coverArt: "cover-a1", suffix: "wav")])
+        model = nil
+        #expect(await eventually { gone == nil })
+        try await Task.sleep(for: .seconds(0.6))
+        player.hooks.setStarred(Song(id: "a11", title: "Song"), true)
+        #expect(player.hooks.url(Song(id: "a11", title: "Song")) == nil)
+        player.stop()
+    }
 }

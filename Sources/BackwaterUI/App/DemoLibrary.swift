@@ -77,6 +77,21 @@ enum DemoLibrary {
         }
     }
 
+    /// Invented records that make the library as large as a real one.
+    static let archive: [Album] = {
+        let first = ["Quiet", "Northern", "Paper", "Amber", "Hollow", "Second", "Silver", "Lento", "Bianco", "Distant", "Velvet", "Sotto", "Early", "Winter"]
+        let second = ["Harbour", "Rooms", "Machines", "Giardino", "Signals", "Letters", "Orchard", "Mare", "Engines", "Lanterns", "Weather", "Tides", "Corridors"]
+        let genres = ["Ambient", "Folk", "Jazz", "Doom Metal", "Post-Rock"]
+        return (0..<168).map { index in
+            let artist = artists[(index * 7) % artists.count]
+            return Album(id: "archive-\(index)", name: "\(first[index % first.count]) \(second[(index * 5) % second.count])", artist: artist.name, artistId: artist.id,
+                         coverArt: "demo:archive-\(index)", songCount: 9, playCount: index % 4 == 0 ? 0 : index % 17,
+                         created: reference.addingTimeInterval(-Double(46 + index * 5) * 86_400),
+                         played: index % 4 == 0 ? nil : reference.addingTimeInterval(-Double(20 + (index * 13) % 400) * 86_400),
+                         year: 1988 + (index * 11) % 37, genre: genres[index % genres.count])
+        }
+    }()
+
     static let playlists: [Playlist] = [
         Playlist(id: "playlist-0", name: "Strada di notte", songCount: 18, duration: 4380, coverArt: "demo:playlist-0"),
         Playlist(id: "playlist-1", name: "Slow mornings", songCount: 24, duration: 5640, coverArt: "demo:playlist-1"),
@@ -108,7 +123,7 @@ enum DemoLibrary {
         library.recentlyAdded = Array(albums.prefix(10))
         library.recentlyPlayed = Array(albums.sorted(by: SortChoice(key: .lastPlayed, ascending: false)).prefix(8))
         library.mostPlayed = Array(albums.sorted(by: SortChoice(key: .playCount, ascending: false)).prefix(8))
-        library.discover = Array(albums.reversed().prefix(8))
+        library.songs = albums.flatMap { songs(for: $0) }
         library.playlists = playlists
         for album in albums {
             library.seed("album.\(album.id)", AlbumDetail(album: album, songs: songs(for: album)))

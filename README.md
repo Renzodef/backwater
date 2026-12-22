@@ -21,19 +21,22 @@ follows you into the car. It is one native app for every Apple screen you own,
 with no account, no analytics and no service in the middle.
 
 <p align="center">
-  <img src="docs/assets/screenshots/overview.png" width="880" alt="Four iPhone screens: the home page, an album in dark mode, the player and synced lyrics">
+  <img src="docs/assets/screenshots/overview.png" width="880" alt="Four iPhone screens: the library with pinned music on top, an album in dark mode, the player and synced lyrics">
 </p>
 <p align="center">
-  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: the library index, the artist list, an artist page and search">
+  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: a wall of covers divided by month, search results, songs filtered by favorites and an artist page">
 </p>
 <p align="center"><sub>An invented catalogue, generated for the documentation. <a href="docs/screenshots.md">More screenshots</a>.</sub></p>
 
 - **Your server, two ways in.** Connect over HTTPS from anywhere and add a
   second address for your home network. Backwater tries the home address first,
   so playback stays on your own network when you are there.
-- **A library you can read.** Artists, albums, playlists and favorites, with
-  shelves for recently added, recently played and most played music. Sort by
-  title, artist, year, date added, play count or last played.
+- **One screen, no tabs.** What you pinned on top, your albums, artists, songs
+  and playlists right below, and search always at the bottom. Pinch to go from a
+  few large covers to a wall of them, divided by month.
+- **Filters that combine.** Favorites, downloaded, never played, a decade, a
+  genre. They work with search, with every order, and with **Surprise me**, which
+  plays a random album among the ones you are looking at.
 - **Playback that keeps going.** Background audio, lock screen and Control
   Center controls, AirPlay, a queue you can reorder, shuffle, repeat, even
   volume and a sleep timer.
@@ -87,7 +90,7 @@ No server at hand? Tap **Try the public demo server** on the first screen.
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Connecting to your server, the home network address, the demo server, signing out |
-| [Using Backwater](docs/using-backwater.md) | Library, sorting, favorites, playlists, the player, lyrics, downloads, settings, the Mac app |
+| [Using Backwater](docs/using-backwater.md) | Pins, the library, zoom, filters, search, playlists, the player, lyrics, downloads, settings, the Mac app |
 | [CarPlay](docs/carplay.md) | What you get in the car, the Apple entitlement, and why lyrics are a build option |
 | [Development](docs/development.md) | Project layout, building, tests, the screenshot tool, translations, build settings |
 | [Design notes](docs/design.md) | The visual language and the reasons behind it |

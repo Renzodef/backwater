@@ -54,12 +54,18 @@ public enum LibrarySort {
 
     private static let ligatures = ["æ": "ae", "œ": "oe", "ß": "ss", "ø": "o", "đ": "d", "ł": "l", "þ": "th"]
 
-    public static func sortKey(_ name: String) -> String {
+    /// Without case and accents.
+    static func fold(_ name: String) -> String {
         var folded = name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .trimmingCharacters(in: .whitespaces)
         for (ligature, replacement) in ligatures where folded.contains(ligature) {
             folded = folded.replacingOccurrences(of: ligature, with: replacement)
         }
+        return folded
+    }
+
+    public static func sortKey(_ name: String) -> String {
+        let folded = fold(name)
         for article in leadingArticles where folded.hasPrefix(article) && folded.count > article.count {
             return String(folded.dropFirst(article.count))
         }

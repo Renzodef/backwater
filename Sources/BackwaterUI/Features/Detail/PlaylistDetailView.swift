@@ -52,6 +52,9 @@ struct PlaylistDetailView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .screenTitle(verbatim: name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { PinButton(pin: Pin(playlist), showsState: true) }
+        }
         .refreshable { await load() }
         .task(id: playlist.id) { await load() }
         #if os(iOS)
