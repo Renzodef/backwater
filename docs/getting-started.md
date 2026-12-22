@@ -1,0 +1,62 @@
+# Getting started
+
+## What you need
+
+- An iPhone or iPad with iOS 26, or a Mac with macOS 26.
+- A [Navidrome](https://www.navidrome.org) server you can reach from the device.
+- Your Navidrome username and password.
+
+Backwater is not on the App Store yet. Build it from source as described in the
+[README](../README.md#quick-start).
+
+## Connecting
+
+The first screen asks for your server and your account.
+
+| Field | What to type |
+| --- | --- |
+| Server address | The address you use to reach Navidrome from outside your home, for example `https://music.example.com`. |
+| Home network address | Optional. Tap **Add a home network address** to show it. The address of the same server inside your home network, for example `192.168.1.20:4533`. |
+| Username | Your Navidrome username. |
+| Password | Your Navidrome password. |
+
+Tap **Connect**. Backwater checks the address, signs in and loads your library.
+
+You can leave out the scheme. The server address is then treated as HTTPS and
+the home network address as HTTP.
+
+### Why two addresses
+
+Many people reach their server through a public address when they are out and
+through a local address at home. With both filled in, Backwater tries the home
+address first each time the network changes, and falls back to the public one
+after a couple of seconds. At home the music never leaves your network. Away
+from home you do not have to change anything.
+
+If you only have one address, fill in the first field and leave the second empty.
+
+### Plain HTTP
+
+iOS and macOS allow plain HTTP only for addresses on the local network. A
+server on the internet must use HTTPS.
+
+The first time Backwater talks to a local address, the system asks for
+permission to find devices on your local network. Allow it, or the home
+address will not work.
+
+## The demo server
+
+Tap **Try the public demo server** to sign in to the demo that the Navidrome
+project runs for everyone. It is a good way to look around. It is shared and
+reset regularly, so playlists and favorites you make there do not last.
+
+## Your password
+
+Backwater does not store your password. When you sign in it derives a salted
+token, which is what the Subsonic API uses, and keeps that token in the system
+keychain. Signing out deletes it.
+
+## Signing out
+
+Open **Settings** and choose **Sign out**. Downloads on the device are removed.
+Nothing changes on your server.

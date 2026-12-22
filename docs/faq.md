@@ -1,0 +1,81 @@
+# FAQ
+
+### What is Backwater?
+
+A music player for the music on your own [Navidrome](https://www.navidrome.org)
+server. It runs on iPhone, iPad, Mac and CarPlay.
+
+### Why is it called Backwater?
+
+A backwater is a stretch of still water beside a river, out of reach of the
+main stream. Your library sits on your own server, away from the big streaming
+services, and it is quiet there.
+
+### Is it on the App Store?
+
+Not yet. For now you build it from source. See the
+[README](../README.md#quick-start).
+
+### Which servers does it work with?
+
+Navidrome. Backwater uses the Subsonic API with the OpenSubsonic extensions.
+Other servers that implement them may work, but only Navidrome is tested.
+
+### Which system versions do I need?
+
+iOS 26, iPadOS 26 or macOS 26.
+
+### Does Backwater collect anything?
+
+No. It talks only to the server you type in. There is no analytics, no account
+and no third-party service.
+
+### Is my password stored?
+
+No. Backwater keeps a salted token in the system keychain, which is what the
+Subsonic API uses to sign in. Signing out deletes it.
+
+### Where are playlists and favorites stored?
+
+On your server. Favorites are Navidrome's starred items. Other clients see the
+same playlists and the same hearts.
+
+### Can I use it without a connection?
+
+Yes, for the music you downloaded. See
+[Downloads](using-backwater.md#downloads).
+
+### Why are some lyrics not synced?
+
+Lyrics scroll with the song only when your server has timings for them.
+Backwater shows what Navidrome returns: timed lyrics line by line, plain lyrics
+as text, and nothing when the server has none.
+
+### The home network address does not connect. Why?
+
+- Allow the local network permission when the system asks. You can change it
+  later in the system settings for Backwater.
+- Check that the address includes the port, for example `192.168.1.20:4533`.
+- Plain HTTP only works for local addresses. A server on the internet needs HTTPS.
+
+### Why does Backwater not appear on CarPlay?
+
+CarPlay audio apps need an entitlement from Apple. See [CarPlay](carplay.md).
+
+### Can I see lyrics on CarPlay?
+
+Only in a build you make for yourself. Apple does not allow lyrics on the car
+screen, so that screen is a build option. See
+[Lyrics in the car](carplay.md#lyrics-in-the-car).
+
+### Seeking does not work on mobile data. Why?
+
+On mobile data Backwater asks the server for MP3 at a lower bitrate by default.
+Some servers cannot seek inside a stream they are converting. Set the quality
+on mobile data to **Original** in Settings to avoid conversion.
+
+### How do I report a problem?
+
+Open an [issue](https://github.com/Renzodef/backwater/issues). Say which device
+and system version you use and what you did before the problem appeared. Do not
+include your server address or password.

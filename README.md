@@ -1,104 +1,129 @@
-<img src="docs/preview/icon.png" width="96" alt="Risacca icon">
+<p align="center">
+  <img src="docs/assets/icon.png" width="112" alt="Backwater icon: four wave lines on a dark square, one of them sea green">
+</p>
 
-# Risacca
+<h1 align="center">Backwater</h1>
 
-A quiet, elegant music player for your own [Navidrome](https://www.navidrome.org) server.
-One codebase for iPhone, iPad, Mac and CarPlay.
+<p align="center">
+  <strong>A quiet music player for your own Navidrome server, on iPhone, iPad, Mac and CarPlay.</strong>
+</p>
 
-![Home, album, now playing and lyrics](docs/preview/overview.png)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Renzodef/backwater" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/platforms-iOS%2026%20%C2%B7%20iPadOS%2026%20%C2%B7%20macOS%2026-informational" alt="Platforms: iOS 26, iPadOS 26, macOS 26">
+  <img src="https://img.shields.io/badge/server-Navidrome-0f6e62" alt="Server: Navidrome">
+</p>
 
-![Library, artists, artist page and search](docs/preview/library.png)
+Backwater plays the music you keep on a [Navidrome](https://www.navidrome.org)
+server. It browses your artists and albums, plays in the background, shows
+lyrics line by line, keeps albums on the device for when you are offline, and
+follows you into the car. It is one native app for every Apple screen you own,
+with no account, no analytics and no service in the middle.
 
-The screenshots use an invented catalogue that ships with the snapshot tool.
+<p align="center">
+  <img src="docs/assets/screenshots/overview.png" width="880" alt="Four iPhone screens: the home page, an album in dark mode, the player and synced lyrics">
+</p>
+<p align="center">
+  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: the library index, the artist list, an artist page and search">
+</p>
+<p align="center"><sub>An invented catalogue, generated for the documentation. <a href="docs/screenshots.md">More screenshots</a>.</sub></p>
 
-## What it does
+- **Your server, two ways in.** Connect over HTTPS from anywhere and add a
+  second address for your home network. Backwater tries the home address first,
+  so playback stays on your own network when you are there.
+- **A library you can read.** Artists, albums, playlists and favorites, with
+  shelves for recently added, recently played and most played music. Sort by
+  title, artist, year, date added, play count or last played.
+- **Playback that keeps going.** Background audio, lock screen and Control
+  Center controls, AirPlay, a queue you can reorder, shuffle and repeat.
+- **Lyrics that follow the song.** Synced lyrics scroll line by line when your
+  server has timings. Tap a line to jump to it.
+- **Offline when you need it.** Download albums, playlists or single songs.
+  When the server is out of reach the app shows what is on the device.
+- **Playlists and favorites live on the server.** Every device and every other
+  Navidrome client sees the same thing.
+- **CarPlay.** Your library, playlists, favorites, downloads, the queue and
+  playback controls on the car screen.
+- **Its own look.** Ink and paper colours, serif titles, one sea-green accent
+  and artwork that tints the page. It does not try to look like another player.
+- **In your language.** English and Italian, following the system language.
 
-- Connects to Navidrome over HTTPS, and to a second address on your home network when you are there.
-- Browses artists and albums, with recently added, recently played, most played and random shelves.
-- Plays in the background with lock screen, Control Center, AirPlay and headphone controls.
-- Shows lyrics, synced line by line when the server has timings. Tap a line to jump there.
-- Downloads albums, playlists and single songs for offline listening, with an offline mode.
-- Sorts albums, artists and songs, and remembers the order you chose.
-- Keeps favorites and playlists on the server, so every device sees the same thing.
-- Runs on CarPlay with the library, playlists, favorites, downloads, the queue and playback controls.
-- Speaks English and Italian.
+## Why "Backwater"
 
-## Requirements
+A backwater is a stretch of still water beside a river, out of reach of the
+main stream. Your library is the same: it sits on your own server, away from
+the big streaming services, and it is quiet there. The name also says what the
+app tries to be, which is calm, and a little out of the way.
 
-- iOS 26, iPadOS 26 or macOS 26
-- Xcode 27 or later to build
-- A Navidrome server (any OpenSubsonic server should work; only Navidrome is tested)
+## Status
 
-## Build
+Backwater is new. It builds, passes its tests and plays from a real Navidrome
+server, but it has spent little time on real devices and CarPlay has not been
+tried in a car yet. Expect rough edges, and please report what you find.
+
+It is not on the App Store. For now you build it yourself.
+
+## Quick start
+
+You need a Mac with Xcode 27 or later, and a Navidrome server.
 
 ```sh
-git clone https://github.com/Renzodef/risacca.git
-cd risacca
-open Risacca.xcodeproj
+git clone https://github.com/Renzodef/backwater.git
+cd backwater
+open Backwater.xcodeproj
 ```
 
-Pick the `Risacca` scheme, choose an iPhone, iPad or "My Mac", set your own team under
-Signing & Capabilities, and run.
+Choose the `Backwater` scheme, pick your iPhone, iPad or "My Mac", set your own
+team under Signing & Capabilities, and run. On the first screen type the
+address of your server, your username and your password.
 
-From the command line:
+No server at hand? Tap **Try the public demo server** on the first screen.
 
-```sh
-swift test
-xcodebuild -project Risacca.xcodeproj -scheme Risacca -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Risacca.xcodeproj -scheme Risacca -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
-```
+## Documentation
 
-The project file is generated. After adding a build setting, edit `Tools/generate_project.py`
-and run it again. New Swift files under `App/` and `Sources/` are picked up without that step.
-
-## Layout
-
-| Path | Contents |
+| Guide | What it covers |
 | --- | --- |
-| `Sources/RisaccaKit` | Subsonic client, models, lyrics parsing, play queue, sorting, download index. No UI. |
-| `Sources/RisaccaUI` | SwiftUI screens, design system, playback engine, downloads, CarPlay templates. |
-| `Sources/risacca-snapshots` | Renders the screens to PNG files on a Mac, without opening a window. |
-| `App` | The app target: entry point, assets, translations, privacy manifest. |
-| `Config` | Info.plist files and entitlements for iOS and macOS. |
-| `Tests/RisaccaKitTests` | Unit tests for the core. |
+| [Getting started](docs/getting-started.md) | Connecting to your server, the home network address, the demo server, signing out |
+| [Using Backwater](docs/using-backwater.md) | Library, sorting, favorites, playlists, the player, lyrics, downloads, settings, the Mac app |
+| [CarPlay](docs/carplay.md) | What you get in the car, the Apple entitlement, and why lyrics are a build option |
+| [Development](docs/development.md) | Project layout, building, tests, the screenshot tool, translations, build settings |
+| [Design notes](docs/design.md) | The visual language and the reasons behind it |
+| [Screenshots](docs/screenshots.md) | More screens |
+| [FAQ](docs/faq.md) | Common questions |
 
-To render every screen with the invented catalogue:
+## FAQ
 
-```sh
-swift run risacca-snapshots /tmp/risacca-shots
-```
+**Which servers does it work with?**
+Navidrome. Backwater speaks the Subsonic API with the OpenSubsonic extensions,
+so other servers that implement them may work, but only Navidrome is tested.
 
-Add `--live` to sign in to the public Navidrome demo server instead.
+**Does it send anything to anyone?**
+Only to the server you type in. There is no analytics, no account and no
+third-party service. Your password is never stored: the app keeps a salted
+token in the keychain.
 
-## CarPlay
+**Where are my playlists and favorites kept?**
+On your Navidrome server. Backwater keeps no private copy, so other clients
+see the same playlists and the same hearts.
 
-CarPlay audio apps need the `com.apple.developer.carplay-audio` entitlement, which Apple grants
-per developer account. Request it at <https://developer.apple.com/carplay/>, then build with:
+**Why does it not show up in my car?**
+CarPlay audio apps need an entitlement that Apple grants to each developer
+account. See [CarPlay](docs/carplay.md).
 
-```sh
-xcodebuild ... RISACCA_IOS_ENTITLEMENTS=Config/Risacca-iOS-CarPlay.entitlements
-```
+**Can I see lyrics on CarPlay?**
+Only in a build you make for yourself. Apple's CarPlay guidelines do not allow
+lyrics on the car screen, so that screen is behind a build option.
 
-Without the entitlement the app builds and runs, and simply does not appear in the car.
+More in the [FAQ](docs/faq.md).
 
-### Lyrics in the car
+## Contributing
 
-Apple's CarPlay guidelines say an audio app must not show song lyrics on the car screen.
-The lyrics screen for CarPlay is therefore a separate piece (`App/CarPlayLyrics.swift`) behind
-the `CARPLAY_LYRICS` compilation flag. It is on by default for personal builds. Turn it off for
-anything that goes through App Review:
-
-```sh
-xcodebuild ... RISACCA_FEATURE_FLAGS=
-```
-
-Whoever builds with the flag on is responsible for using it safely and within local law.
-
-## Privacy
-
-Risacca talks only to the server you type in. There is no analytics, no account and no
-third-party service. Your password is never stored: the app keeps a salted token in the keychain.
+Bug reports and ideas are welcome in the
+[issues](https://github.com/Renzodef/backwater/issues). If you send a pull
+request, run the checks in [Development](docs/development.md) first and add an
+Italian translation for every new string.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Risacca is not affiliated with Navidrome.
+Backwater is free software released under the [MIT License](LICENSE).
+It is not affiliated with Navidrome.
