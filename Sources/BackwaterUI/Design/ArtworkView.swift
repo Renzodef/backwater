@@ -14,6 +14,8 @@ public struct ArtworkView: View {
     private struct Request: Equatable {
         var id: String?
         var revision: Int
+        /// A cover that could not be loaded is asked for again when the connection is back.
+        var isOffline: Bool
     }
 
     public init(id: String?, size: ArtworkSize = .medium, cornerRadius: CGFloat = Theme.Radius.artwork, isCircle: Bool = false) {
@@ -42,7 +44,7 @@ public struct ArtworkView: View {
             }
             .clipShape(shape)
             .overlay(shape.stroke(Theme.hairline, lineWidth: 0.5))
-            .task(id: Request(id: id, revision: model.artworkRevision)) {
+            .task(id: Request(id: id, revision: model.artworkRevision, isOffline: model.isOffline)) {
                 if loadedID != id { loaded = nil }
                 loadedID = id
                 guard let id else { return }

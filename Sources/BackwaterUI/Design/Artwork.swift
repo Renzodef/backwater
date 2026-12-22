@@ -96,6 +96,11 @@ public actor ArtworkLoader {
     private var writtenSinceTrim: Int64 = 0
     /// Covers whose downloads were removed, so a request that is still running does not write them again.
     private var unpinned: Set<String> = []
+    private var activeFetches = 0
+    private var waitingFetches: [CheckedContinuation<Void, Never>] = []
+    /// Navidrome prepares a few covers at a time and refuses requests beyond a short queue.
+    private static let fetchLimit = 4
+    private static let busyStatuses: Set<Int> = [429, 502, 503, 504]
 
     final class Box {
         let value: LoadedArtwork
@@ -114,6 +119,8 @@ public actor ArtworkLoader {
         let configuration = URLSessionConfiguration.default
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        // A server that does not answer must not hold up the other covers for long.
+        configuration.timeoutIntervalForRequest = 15
         return URLSession(configuration: configuration)
     }
 
@@ -138,6 +145,27 @@ public actor ArtworkLoader {
         if let limit, writtenSinceTrim > limit / 20 { trim() }
     }
 
+    /// Nil when there is no such cover or no connection.
+    private func fetch(_ id: String, _ size: ArtworkSize) async -> Data? {
+        if activeFetches < Self.fetchLimit {
+            activeFetches += 1
+        } else {
+            await withCheckedContinuation { waitingFetches.append($0) }
+        }
+        defer {
+            // The newest request goes first, because its cover is the one on screen.
+            if let next = waitingFetches.popLast() { next.resume() } else { activeFetches -= 1 }
+        }
+        for pause in [0, 1, 2, 4] {
+            if pause > 0 { try? await Task.sleep(for: .seconds(pause)) }
+            guard let url = urlProvider?(id, size.rawValue), let (data, response) = try? await session.data(from: url),
+                  let status = (response as? HTTPURLResponse)?.statusCode else { return nil }
+            if status == 200 { return data }
+            guard Self.busyStatuses.contains(status) else { return nil }
+        }
+        return nil
+    }
+
     public nonisolated func cached(id: String, size: ArtworkSize) -> LoadedArtwork? {
         memory.object(forKey: "\(id)@\(size.rawValue)" as NSString)?.value
     }
@@ -146,10 +174,8 @@ public actor ArtworkLoader {
         let key = "\(id)@\(size.rawValue)"
         if let box = memory.object(forKey: key as NSString) { return box.value }
         if let task = inFlight[key] { return await task.value }
-        let provider = urlProvider
         let cacheFile = cacheDirectory.appending(path: Self.fileName(id, size))
         let pinnedFile = pinnedDirectory.appending(path: Self.fileName(id, .large))
-        let session = session
         let started = epoch
         let task = Task<LoadedArtwork?, Never>.detached(priority: .userInitiated) { [weak self] in
             if id.hasPrefix("demo:") {
@@ -161,10 +187,7 @@ public actor ArtworkLoader {
                     return LoadedArtwork(image: image, palette: .extract(from: image))
                 }
             }
-            guard let url = provider?(id, size.rawValue) else { return nil }
-            guard let (data, response) = try? await session.data(from: url),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  let image = Self.decode(data: data, maxPixel: size.rawValue) else { return nil }
+            guard let data = await self?.fetch(id, size), let image = Self.decode(data: data, maxPixel: size.rawValue) else { return nil }
             try? FileManager.default.createDirectory(at: cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)
             if (try? data.write(to: cacheFile, options: .atomic)) != nil { await self?.wrote(Int64(data.count)) }
             return LoadedArtwork(image: image, palette: .extract(from: image))
@@ -225,9 +248,7 @@ public actor ArtworkLoader {
     }
 
     private func fetchPinned(_ id: String) async -> Bool {
-        guard let url = urlProvider?(id, ArtworkSize.large.rawValue),
-              let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200,
+        guard let data = await fetch(id, .large),
               Self.decode(data: data, maxPixel: ArtworkSize.thumbnail.rawValue) != nil else { return false }
         guard !unpinned.contains(id) else { return true }
         try? FileManager.default.createDirectory(at: pinnedDirectory, withIntermediateDirectories: true)
