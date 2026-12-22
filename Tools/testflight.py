@@ -76,9 +76,17 @@ def builds(config, version=None):
     return api(config, "GET", "/v1/builds?" + urllib.parse.urlencode(query)).get("data", [])
 
 
+def upload_state(config, version):
+    query = urllib.parse.urlencode({"filter[cfBundleVersion]": str(version), "limit": "1"})
+    found = api(config, "GET", f"/v1/apps/{config['app_id']}/buildUploads?{query}").get("data", [])
+    return found[0]["attributes"]["state"] if found else {}
+
+
 def next_build(config):
-    numbers = [int(item["attributes"]["version"]) for item in builds(config) if item["attributes"]["version"].isdigit()]
-    return max(numbers, default=0) + 1
+    uploads = api(config, "GET", f"/v1/apps/{config['app_id']}/buildUploads?limit=200").get("data", [])
+    versions = [item["attributes"]["version"] for item in builds(config)]
+    versions += [item["attributes"].get("cfBundleVersion") or "" for item in uploads]
+    return max((int(version) for version in versions if version.isdigit()), default=0) + 1
 
 
 def run(*command):
@@ -143,9 +151,16 @@ def main():
             build_id, state = found[0]["id"], found[0]["attributes"]["processingState"]
             if state != "PROCESSING":
                 break
+        else:
+            upload = upload_state(config, number)
+            if upload.get("state") == "FAILED":
+                problems = [str(item.get("description") or item.get("code")) for item in upload.get("errors", [])]
+                sys.exit(f"build {number}: Apple rejected the upload\n" + "\n".join(problems))
         time.sleep(30)
+    if state in ("", "PROCESSING"):
+        sys.exit(f"build {number}: uploaded, but Apple is still processing it. Do not upload it again, check TestFlight later")
     if state != "VALID":
-        sys.exit(f"build {number}: processing ended as {state or 'not found'}")
+        sys.exit(f"build {number}: processing ended as {state}")
     if config.get("beta_group_id"):
         api(config, "POST", f"/v1/betaGroups/{config['beta_group_id']}/relationships/builds",
             {"data": [{"type": "builds", "id": build_id}]})
