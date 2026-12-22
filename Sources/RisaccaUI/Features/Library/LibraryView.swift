@@ -230,8 +230,8 @@ struct ArtistsView: View {
         var result: [(title: String, artists: [Artist])] = []
         for artist in artists {
             let title = LibrarySort.sectionTitle(artist.sortName ?? artist.name)
-            if result.last?.title == title {
-                result[result.count - 1].artists.append(artist)
+            if let existing = result.firstIndex(where: { $0.title == title }) {
+                result[existing].artists.append(artist)
             } else {
                 result.append((title, [artist]))
             }

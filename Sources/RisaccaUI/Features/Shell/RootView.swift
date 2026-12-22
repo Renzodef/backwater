@@ -80,10 +80,13 @@ struct ShellHost: View {
         .fullScreenCover(isPresented: $router.isNowPlayingPresented) {
             NowPlayingView()
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: namespace))
+                .modifier(PlaylistPickerPresenter(isActive: true))
+                .overlay(alignment: .top) { NoticeBanner() }
                 .environment(model)
                 .environment(router)
                 .environment(\.layoutMode, layoutMode)
         }
+        .modifier(PlaylistPickerPresenter(isActive: !router.isNowPlayingPresented))
         #else
         .overlay {
             if router.isNowPlayingPresented {
@@ -92,19 +95,29 @@ struct ShellHost: View {
             }
         }
         .animation(Theme.Motion.settle, value: router.isNowPlayingPresented)
+        .modifier(PlaylistPickerPresenter(isActive: true))
         #endif
-        .sheet(isPresented: Binding(get: { router.playlistPickerSongs != nil },
-                                    set: { if !$0 { router.playlistPickerSongs = nil } })) {
-            PlaylistPickerSheet(songs: router.playlistPickerSongs ?? [])
-                .environment(model)
-                .environment(router)
-        }
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsView()
                 .environment(model)
                 .environment(router)
         }
         .overlay(alignment: .top) { NoticeBanner() }
+    }
+}
+
+private struct PlaylistPickerPresenter: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { isActive && router.playlistPickerSongs != nil },
+                                           set: { if !$0 { router.playlistPickerSongs = nil } })) {
+            PlaylistPickerSheet(songs: router.playlistPickerSongs ?? [])
+                .environment(model)
+                .environment(router)
+        }
     }
 }
 
@@ -128,11 +141,12 @@ struct NoticeBanner: View {
                         try? await Task.sleep(for: .seconds(4))
                         guard !Task.isCancelled else { return }
                         model.library.notice = nil
+                        model.player.clearFailure()
                     }
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .animation(Theme.Motion.settle, value: model.library.notice)
+        .animation(Theme.Motion.settle, value: model.library.notice ?? model.player.failure)
     }
 }
 

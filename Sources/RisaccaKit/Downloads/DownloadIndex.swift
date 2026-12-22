@@ -20,8 +20,17 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public private(set) var songs: [String: DownloadedSong] = [:]
     public private(set) var pinnedAlbums: [String: Album] = [:]
     public private(set) var pinnedPlaylists: [String: Playlist] = [:]
+    public private(set) var playlistSongs: [String: [String]] = [:]
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        songs = try container.decodeIfPresent([String: DownloadedSong].self, forKey: .songs) ?? [:]
+        pinnedAlbums = try container.decodeIfPresent([String: Album].self, forKey: .pinnedAlbums) ?? [:]
+        pinnedPlaylists = try container.decodeIfPresent([String: Playlist].self, forKey: .pinnedPlaylists) ?? [:]
+        playlistSongs = try container.decodeIfPresent([String: [String]].self, forKey: .playlistSongs) ?? [:]
+    }
 
     public var totalBytes: Int64 { songs.values.reduce(0) { $0 + $1.bytes } }
 
@@ -44,8 +53,19 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedAlbums[album.id] = album
     }
 
-    public mutating func pin(_ playlist: Playlist) {
+    public mutating func pin(_ playlist: Playlist, songIDs: [String]) {
         pinnedPlaylists[playlist.id] = playlist
+        playlistSongs[playlist.id] = songIDs
+    }
+
+    public func playlistDetail(id: String) -> PlaylistDetail? {
+        guard let playlist = pinnedPlaylists[id], let ids = playlistSongs[id] else { return nil }
+        return PlaylistDetail(playlist: playlist, songs: ids.compactMap { songs[$0]?.song })
+    }
+
+    public func isComplete(playlistID: String) -> Bool {
+        guard let ids = playlistSongs[playlistID] else { return false }
+        return ids.allSatisfy { songs[$0] != nil }
     }
 
     public mutating func unpinAlbum(_ id: String) {
@@ -54,12 +74,14 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
 
     public mutating func unpinPlaylist(_ id: String) {
         pinnedPlaylists.removeValue(forKey: id)
+        playlistSongs.removeValue(forKey: id)
     }
 
     public mutating func removeAll() {
         songs.removeAll()
         pinnedAlbums.removeAll()
         pinnedPlaylists.removeAll()
+        playlistSongs.removeAll()
     }
 
     public var allSongs: [Song] {

@@ -25,6 +25,8 @@ public final class LibraryStore {
     @ObservationIgnored var cache: DiskCache
     @ObservationIgnored var isOffline: () -> Bool = { false }
     @ObservationIgnored var onSongChanged: (Song) -> Void = { _ in }
+    @ObservationIgnored var offlinePlaylist: (String) -> PlaylistDetail? = { _ in nil }
+    @ObservationIgnored private let keptLyrics: DiskCache
     @ObservationIgnored private var pending = PendingActions()
     @ObservationIgnored private let pendingStore: JSONFileStore<PendingActions>
     @ObservationIgnored private var detailCache: [String: AlbumDetail] = [:]
@@ -32,6 +34,7 @@ public final class LibraryStore {
 
     public init(paths: AppPaths) {
         cache = DiskCache(directory: paths.apiCache)
+        keptLyrics = DiskCache(directory: paths.pinnedLyrics)
         pendingStore = JSONFileStore(url: paths.pendingActions)
     }
 
@@ -146,19 +149,32 @@ public final class LibraryStore {
     }
 
     public func playlistDetail(id: String) async throws -> PlaylistDetail {
-        try await detail("playlist.\(id)") { try await $0.playlist(id: id) }
+        do {
+            return try await detail("playlist.\(id)") { try await $0.playlist(id: id) }
+        } catch {
+            if let stored = offlinePlaylist(id) { return stored }
+            throw error
+        }
     }
 
     public func lyrics(for song: Song) async -> Lyrics? {
         let key = "lyrics.\(song.id)"
         if let cached = await cache.value(Lyrics.self, for: key) { return cached }
+        if let kept = await keptLyrics.value(Lyrics.self, for: key) { return kept }
         guard let client, !isOffline(), let lyrics = try? await client.lyrics(songID: song.id) else { return nil }
         await cache.store(lyrics, for: key)
         return lyrics
     }
 
     public func cacheLyrics(for songs: [Song]) async {
-        for song in songs { _ = await lyrics(for: song) }
+        for song in songs {
+            guard let lyrics = await lyrics(for: song) else { continue }
+            await keptLyrics.store(lyrics, for: "lyrics.\(song.id)")
+        }
+    }
+
+    func removeKeptLyrics() async {
+        await keptLyrics.removeAll()
     }
 
     private func detail<Value: Codable & Sendable>(_ key: String, fetch: (SubsonicClient) async throws -> Value) async throws -> Value {

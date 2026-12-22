@@ -132,18 +132,18 @@ struct PlaylistDetailView: View {
     }
 
     @ViewBuilder private var downloadControl: some View {
-        if model.downloads.isDownloaded(playlist: playlist) {
+        if let progress = model.downloads.albumProgress(songs) {
+            ProgressRing(value: progress)
+                .frame(width: 22, height: 22)
+                .frame(width: 48, height: 48)
+                .accessibilityLabel("Downloading")
+        } else if model.downloads.isDownloaded(playlist: playlist), model.downloads.isComplete(songs) {
             Button("Remove download", systemImage: "arrow.down.circle.fill") {
                 model.downloads.remove(playlist: PlaylistDetail(playlist: playlist, songs: songs))
             }
             .buttonStyle(IconButtonStyle(size: 48))
             .font(.title3)
             .foregroundStyle(Theme.accent)
-        } else if let progress = model.downloads.albumProgress(songs) {
-            ProgressRing(value: progress)
-                .frame(width: 22, height: 22)
-                .frame(width: 48, height: 48)
-                .accessibilityLabel("Downloading")
         } else {
             Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }
                 .buttonStyle(IconButtonStyle(size: 48))

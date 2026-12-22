@@ -137,7 +137,7 @@ enum AudioSessionBridge {
             MainActor.assumeIsolated {
                 guard let player else { return }
                 if type == .began {
-                    interrupted = player.isPlaying
+                    interrupted = player.intendsToPlay
                     if interrupted { player.pause() }
                 } else if type == .ended, interrupted, options?.contains(.shouldResume) == true {
                     interrupted = false

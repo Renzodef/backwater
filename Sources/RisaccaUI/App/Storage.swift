@@ -32,6 +32,7 @@ public struct AppPaths: Sendable {
     var downloadJobs: URL { support.appending(path: "downloads/jobs.json") }
     var downloadFiles: URL { support.appending(path: "downloads/files") }
     var pinnedArtwork: URL { support.appending(path: "downloads/artwork") }
+    var pinnedLyrics: URL { support.appending(path: "downloads/lyrics") }
     var apiCache: URL { caches.appending(path: "api") }
     var artworkCache: URL { caches.appending(path: "artwork") }
 }

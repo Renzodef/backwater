@@ -171,11 +171,7 @@ struct AlbumDetailView: View {
     }
 
     @ViewBuilder private var downloadControl: some View {
-        if model.downloads.isDownloaded(album: current) {
-            Button("Remove download", systemImage: "arrow.down.circle.fill") { model.downloads.remove(album: current) }
-                .buttonStyle(IconButtonStyle())
-                .foregroundStyle(Theme.accent)
-        } else if let progress = model.downloads.albumProgress(songs) {
+        if let progress = model.downloads.albumProgress(songs) {
             Button {
                 model.downloads.remove(album: current)
             } label: {
@@ -183,6 +179,10 @@ struct AlbumDetailView: View {
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("Cancel download")
+        } else if model.downloads.isComplete(songs) {
+            Button("Remove download", systemImage: "arrow.down.circle.fill") { model.downloads.remove(album: current) }
+                .buttonStyle(IconButtonStyle())
+                .foregroundStyle(Theme.accent)
         } else {
             Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: current) } }
                 .buttonStyle(IconButtonStyle())

@@ -276,9 +276,11 @@ public struct SubsonicClient: Sendable {
         if let bitRate = quality.maxBitRate {
             query.append(URLQueryItem(name: "maxBitRate", value: String(bitRate)))
             query.append(URLQueryItem(name: "format", value: "mp3"))
+            query.append(URLQueryItem(name: "estimateContentLength", value: "true"))
         } else if needsTranscoding(song) {
             query.append(URLQueryItem(name: "maxBitRate", value: "320"))
             query.append(URLQueryItem(name: "format", value: "mp3"))
+            query.append(URLQueryItem(name: "estimateContentLength", value: "true"))
         } else {
             query.append(URLQueryItem(name: "format", value: "raw"))
         }

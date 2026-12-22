@@ -64,6 +64,8 @@ public final class Player {
     @ObservationIgnored private var wantsToPlay = false
     @ObservationIgnored private var reportedSubmission: UUID?
     @ObservationIgnored private var consecutiveFailures = 0
+    @ObservationIgnored private var retriedItem: UUID?
+    @ObservationIgnored private var statusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     @ObservationIgnored private var trackTask: Task<Void, Never>?
     @ObservationIgnored private var lastPersist = Date.distantPast
     @ObservationIgnored private var pendingSeek: TimeInterval?
@@ -90,6 +92,10 @@ public final class Player {
             let item = note.object as? AVPlayerItem
             MainActor.assumeIsolated { self?.itemFailed(item) }
         })
+        tokens.append(center.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: nil, queue: .main) { [weak self] note in
+            let item = note.object as? AVPlayerItem
+            MainActor.assumeIsolated { self?.itemStalled(item) }
+        })
         AudioSessionBridge.install(player: self)
     }
 
@@ -100,8 +106,22 @@ public final class Player {
         return nil
     }
 
+    var intendsToPlay: Bool { wantsToPlay || isPlaying }
+
     public func activateRemoteControls() {
         nowPlaying.install()
+    }
+
+    public func clearFailure() {
+        failure = nil
+    }
+
+    public func sourcesChanged() {
+        refreshUpcoming()
+        guard wantsToPlay, let item = engine.currentItem, let current = queue.current,
+              itemIDs[ObjectIdentifier(item)] == current.id, engine.timeControlStatus != .playing,
+              isStale(item, for: current) else { return }
+        startCurrent(play: true, at: clock.time)
     }
 
     // MARK: Queue commands
@@ -111,6 +131,7 @@ public final class Player {
         let mode = queue.repeatMode
         queue.replace(with: songs, startAt: index, shuffled: shuffled)
         queue.repeatMode = mode
+        resetFailures()
         startCurrent(play: true)
     }
 
@@ -130,6 +151,7 @@ public final class Player {
 
     public func jump(to id: UUID) {
         guard queue.jump(to: id) != nil else { return }
+        resetFailures()
         startCurrent(play: true)
     }
 
@@ -187,7 +209,8 @@ public final class Player {
 
     public func resume() {
         guard queue.current != nil else { return }
-        if engine.currentItem == nil {
+        resetFailures()
+        if engine.currentItem == nil || engine.currentItem?.status == .failed {
             startCurrent(play: true, at: pendingSeek ?? clock.time)
             return
         }
@@ -206,6 +229,7 @@ public final class Player {
 
     public func next() {
         guard queue.advance() != nil else { return }
+        resetFailures()
         startCurrent(play: true)
     }
 
@@ -213,6 +237,7 @@ public final class Player {
         if clock.time > 3 || queue.history.isEmpty && queue.repeatMode != .all {
             seek(to: 0)
         } else if queue.goBack() != nil {
+            resetFailures()
             startCurrent(play: true)
         }
     }
@@ -234,7 +259,7 @@ public final class Player {
         wantsToPlay = false
         engine.pause()
         engine.removeAllItems()
-        itemIDs.removeAll()
+        forgetItems()
         queue = PlayQueue()
         clock.time = 0
         clock.duration = 0
@@ -269,12 +294,36 @@ public final class Player {
         guard let url = hooks.url(item.song) else { return nil }
         let playerItem = AVPlayerItem(url: url)
         itemIDs[ObjectIdentifier(playerItem)] = item.id
+        statusObservations[ObjectIdentifier(playerItem)] = playerItem.observe(\.status, options: [.new]) { [weak self] observed, _ in
+            guard observed.status == .failed else { return }
+            Task { @MainActor in self?.itemFailed(observed) }
+        }
         return playerItem
+    }
+
+    private func forget(_ item: AVPlayerItem) {
+        itemIDs[ObjectIdentifier(item)] = nil
+        statusObservations[ObjectIdentifier(item)] = nil
+    }
+
+    private func forgetItems() {
+        itemIDs.removeAll()
+        statusObservations.removeAll()
+    }
+
+    private func resetFailures() {
+        consecutiveFailures = 0
+        retriedItem = nil
+    }
+
+    private func isStale(_ item: AVPlayerItem, for queued: QueueItem) -> Bool {
+        guard let old = (item.asset as? AVURLAsset)?.url, !old.isFileURL, let new = hooks.url(queued.song) else { return false }
+        return new.isFileURL || old.scheme != new.scheme || old.host != new.host || old.port != new.port
     }
 
     private func startCurrent(play: Bool, at position: TimeInterval = 0) {
         engine.removeAllItems()
-        itemIDs.removeAll()
+        forgetItems()
         pendingSeek = nil
         reportedSubmission = nil
         clock.time = position
@@ -310,17 +359,24 @@ public final class Player {
               let anchorIndex = items.firstIndex(where: { itemIDs[ObjectIdentifier($0)] == currentID }) else { return }
         for item in items[(anchorIndex + 1)...] {
             engine.remove(item)
-            itemIDs[ObjectIdentifier(item)] = nil
+            forget(item)
         }
         if let upcoming = queue.nextAutomatic, let item = makeItem(upcoming) {
             engine.insert(item, after: items[anchorIndex])
         }
     }
 
+    private func ensureUpcoming() {
+        let items = engine.items()
+        guard let currentID = queue.current?.id,
+              let anchorIndex = items.firstIndex(where: { itemIDs[ObjectIdentifier($0)] == currentID }) else { return }
+        if anchorIndex == items.count - 1 { refreshUpcoming() }
+    }
+
     private func itemEnded(_ item: AVPlayerItem?) {
         guard let item, let id = itemIDs[ObjectIdentifier(item)], id == queue.current?.id else { return }
-        itemIDs[ObjectIdentifier(item)] = nil
-        consecutiveFailures = 0
+        forget(item)
+        resetFailures()
         submitIfNeeded(force: true)
         guard queue.advance(automatic: true) != nil else {
             wantsToPlay = false
@@ -341,25 +397,42 @@ public final class Player {
             startCurrent(play: wantsToPlay)
             return
         }
+        ensureUpcoming()
         trackChanged()
     }
 
     private func itemFailed(_ item: AVPlayerItem?) {
-        guard let item, itemIDs[ObjectIdentifier(item)] == queue.current?.id else { return }
+        guard let item, let id = itemIDs[ObjectIdentifier(item)] else { return }
+        guard id == queue.current?.id else {
+            engine.remove(item)
+            forget(item)
+            return
+        }
+        if retriedItem != id {
+            retriedItem = id
+            startCurrent(play: wantsToPlay, at: clock.time)
+            return
+        }
         consecutiveFailures += 1
-        failure = String(localized: "Playback failed for this song.")
         if consecutiveFailures < 3, queue.advance() != nil {
             startCurrent(play: wantsToPlay)
         } else {
             pause()
         }
+        failure = String(localized: "Playback failed for this song.")
+    }
+
+    private func itemStalled(_ item: AVPlayerItem?) {
+        guard let item, let current = queue.current, itemIDs[ObjectIdentifier(item)] == current.id,
+              isStale(item, for: current) else { return }
+        startCurrent(play: wantsToPlay, at: clock.time)
     }
 
     private func engineItemChanged() {
         guard let current = queue.current, let item = engine.currentItem else { return }
         let id = itemIDs[ObjectIdentifier(item)]
         if id == current.id {
-            if engine.items().count < 2 { refreshUpcoming() }
+            ensureUpcoming()
         } else if let id, id != queue.nextAutomatic?.id {
             startCurrent(play: wantsToPlay)
         }

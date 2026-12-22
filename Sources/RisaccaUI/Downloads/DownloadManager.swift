@@ -48,7 +48,7 @@ public final class DownloadManager {
         jobs = await jobStore.load() ?? [:]
         let session = makeSession()
         let running = await session.allTasks
-        for task in running {
+        for task in running where task.state == .running || task.state == .suspended {
             guard let id = task.taskDescription, let download = task as? URLSessionDownloadTask else { continue }
             tasks[id] = download
             progress[id] = progress[id] ?? 0
@@ -69,7 +69,7 @@ public final class DownloadManager {
             configuration = .default
         }
         configuration.httpMaximumConnectionsPerHost = 3
-        configuration.allowsCellularAccess = allowsCellular
+        configuration.allowsCellularAccess = true
         let created = URLSession(configuration: configuration, delegate: DownloadDelegate(manager: self), delegateQueue: nil)
         session = created
         return created
@@ -93,11 +93,18 @@ public final class DownloadManager {
     }
 
     public func isDownloaded(album: Album) -> Bool {
-        index.pinnedAlbums[album.id] != nil
+        guard let pinned = index.pinnedAlbums[album.id] else { return false }
+        let stored = index.songs(inAlbum: album.id)
+        guard !stored.isEmpty, !stored.contains(where: { progress[$0.id] != nil }) else { return false }
+        return stored.count >= (pinned.songCount ?? album.songCount ?? 1) && !jobs.values.contains { $0.song.albumId == album.id }
     }
 
     public func isDownloaded(playlist: Playlist) -> Bool {
-        index.pinnedPlaylists[playlist.id] != nil
+        index.isComplete(playlistID: playlist.id)
+    }
+
+    public func isComplete(_ songs: [Song]) -> Bool {
+        !songs.isEmpty && songs.allSatisfy { index.contains($0.id) }
     }
 
     public func albumProgress(_ songs: [Song]) -> Double? {
@@ -121,7 +128,9 @@ public final class DownloadManager {
             }
             failed.remove(song.id)
             jobs[song.id] = DownloadJob(song: song, fileExtension: request.fileExtension)
-            let task = session.downloadTask(with: request.url)
+            var urlRequest = URLRequest(url: request.url)
+            urlRequest.allowsCellularAccess = allowsCellular
+            let task = session.downloadTask(with: urlRequest)
             task.taskDescription = song.id
             tasks[song.id] = task
             progress[song.id] = 0
@@ -138,7 +147,7 @@ public final class DownloadManager {
     }
 
     public func download(playlist: PlaylistDetail) {
-        index.pin(playlist.playlist)
+        index.pin(playlist.playlist, songIDs: playlist.songs.map(\.id))
         saveIndex()
         download(playlist.songs)
     }
@@ -180,8 +189,11 @@ public final class DownloadManager {
         for cover in Set(index.songs.values.compactMap(\.song.coverArt)) { unpinArtwork(cover) }
         index.removeAll()
         failed.removeAll()
+        jobs.removeAll()
+        progress.removeAll()
         try? FileManager.default.removeItem(at: paths.downloadFiles)
         saveIndex()
+        saveJobs()
     }
 
     public func retryFailed() {
@@ -197,7 +209,11 @@ public final class DownloadManager {
         progress[songID] = max(value, 0.01)
     }
 
-    fileprivate func finished(_ songID: String, temporaryFile: URL?, error: String?) {
+    fileprivate func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?) {
+        if let current = tasks[songID], current.taskIdentifier != taskIdentifier {
+            if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
+            return
+        }
         tasks[songID] = nil
         progress[songID] = nil
         guard let job = jobs[songID] else {
@@ -221,6 +237,7 @@ public final class DownloadManager {
             let bytes = Int64((try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             index.add(DownloadedSong(song: job.song, fileName: fileName, bytes: bytes))
             jobs[songID] = nil
+            failed.remove(songID)
             if let cover = job.song.coverArt { pinArtwork(cover) }
             saveIndex()
             saveJobs()
@@ -230,8 +247,12 @@ public final class DownloadManager {
     }
 
     fileprivate func backgroundEventsFinished() {
-        backgroundCompletion?()
+        let completion = backgroundCompletion
         backgroundCompletion = nil
+        Task { [saveTask] in
+            await saveTask?.value
+            completion?()
+        }
     }
 
     private func saveIndex() {
@@ -283,7 +304,8 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         let file = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
         let cancelled = (error as? URLError)?.code == .cancelled
         let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? String(localized: "The server refused the download.") : nil)
-        Task { @MainActor [weak manager] in manager?.finished(id, temporaryFile: file, error: message) }
+        let identifier = task.taskIdentifier
+        Task { @MainActor [weak manager] in manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message) }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
         AppModel.shared.downloads.backgroundCompletion = completionHandler
+        Task { await AppModel.shared.start() }
     }
 }
 

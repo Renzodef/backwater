@@ -14,6 +14,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
     public private(set) var interfaceController: CPInterfaceController?
 
     private var isConnected = false
+    private var isNavigating = false
     private let home = CPListTemplate(title: String(localized: "Home"), sections: [])
     private let library = CPListTemplate(title: String(localized: "Library"), sections: [])
     private let playlists = CPListTemplate(title: String(localized: "Playlists"), sections: [])
@@ -61,17 +62,40 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
     }
 
     public func push(_ template: CPTemplate) {
-        guard let interfaceController else { return }
-        Task { _ = try? await interfaceController.pushTemplate(template, animated: true) }
+        Task { await pushNow(template) }
+    }
+
+    private func pushNow(_ template: CPTemplate) async {
+        guard let interfaceController, interfaceController.templates.count < 5 else { return }
+        _ = try? await interfaceController.pushTemplate(template, animated: true)
+    }
+
+    private func navigate(_ completion: @escaping () -> Void, _ work: @escaping @MainActor () async -> Void) {
+        guard !isNavigating else {
+            completion()
+            return
+        }
+        isNavigating = true
+        Task {
+            await work()
+            isNavigating = false
+            completion()
+        }
     }
 
     public func showNowPlaying() {
-        guard let interfaceController, !(interfaceController.topTemplate is CPNowPlayingTemplate) else { return }
+        guard let interfaceController else { return }
+        let nowPlaying = CPNowPlayingTemplate.shared
+        guard interfaceController.topTemplate !== nowPlaying else { return }
         Task {
+            if interfaceController.templates.contains(where: { $0 === nowPlaying }) {
+                _ = try? await interfaceController.pop(to: nowPlaying, animated: true)
+                return
+            }
             if interfaceController.templates.count >= 4 {
                 _ = try? await interfaceController.popToRootTemplate(animated: false)
             }
-            _ = try? await interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: true)
+            _ = try? await interfaceController.pushTemplate(nowPlaying, animated: true)
         }
     }
 
@@ -137,8 +161,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         let item = CPListItem(text: album.name, detailText: album.artist)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
-            self?.showAlbum(album)
-            completion()
+            guard let self else { return completion() }
+            self.navigate(completion) { await self.showAlbum(album) }
         }
         loadImage(album.coverArt, into: item)
         return item
@@ -148,8 +172,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         let item = CPListItem(text: artist.name, detailText: nil)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
-            self?.showArtist(artist)
-            completion()
+            guard let self else { return completion() }
+            self.navigate(completion) { await self.showArtist(artist) }
         }
         return item
     }
@@ -159,8 +183,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         let item = CPListItem(text: playlist.name, detailText: String(localized: "\(count) songs"))
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
-            self?.showPlaylist(playlist)
-            completion()
+            guard let self else { return completion() }
+            self.navigate(completion) { await self.showPlaylist(playlist) }
         }
         loadImage(playlist.coverArt, into: item)
         return item
@@ -216,30 +240,24 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         return template
     }
 
-    private func showAlbum(_ album: Album) {
-        Task {
-            var songs = await model.library.songs(forAlbum: album)
-            if songs.isEmpty { songs = model.downloads.index.songs(inAlbum: album.id) }
-            push(songList(title: album.name, songs: songs, showsArtwork: false))
-        }
+    private func showAlbum(_ album: Album) async {
+        var songs = await model.library.songs(forAlbum: album)
+        if songs.isEmpty { songs = model.downloads.index.songs(inAlbum: album.id) }
+        await pushNow(songList(title: album.name, songs: songs, showsArtwork: false))
     }
 
-    private func showPlaylist(_ playlist: Playlist) {
-        Task {
-            let songs = (try? await model.library.playlistDetail(id: playlist.id))?.songs ?? []
-            push(songList(title: playlist.name, songs: songs, showsArtwork: true))
-        }
+    private func showPlaylist(_ playlist: Playlist) async {
+        let songs = (try? await model.library.playlistDetail(id: playlist.id))?.songs ?? []
+        await pushNow(songList(title: playlist.name, songs: songs, showsArtwork: true))
     }
 
-    private func showArtist(_ artist: Artist) {
-        Task {
-            var albums = model.isOffline ? [] : (try? await model.library.artistDetail(id: artist.id))?.albums ?? []
-            if albums.isEmpty { albums = model.visibleAlbums.filter { $0.artistId == artist.id } }
-            let items = albums.sorted(by: SortChoice(key: .year, ascending: false)).prefix(CPListTemplate.maximumItemCount).map(albumItem)
-            let template = CPListTemplate(title: artist.name, sections: section(nil, Array(items)))
-            template.emptyViewTitleVariants = [String(localized: "No albums")]
-            push(template)
-        }
+    private func showArtist(_ artist: Artist) async {
+        var albums = model.isOffline ? [] : (try? await model.library.artistDetail(id: artist.id))?.albums ?? []
+        if albums.isEmpty { albums = model.visibleAlbums.filter { $0.artistId == artist.id } }
+        let items = albums.sorted(by: SortChoice(key: .year, ascending: false)).prefix(CPListTemplate.maximumItemCount).map(albumItem)
+        let template = CPListTemplate(title: artist.name, sections: section(nil, Array(items)))
+        template.emptyViewTitleVariants = [String(localized: "No albums")]
+        await pushNow(template)
     }
 
     private func indexed<Element>(_ elements: [Element], name: (Element) -> String, item: (Element) -> CPListItem) -> [CPListSection] {
@@ -326,7 +344,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
     public nonisolated func nowPlayingTemplateAlbumArtistButtonTapped(_ nowPlayingTemplate: CPNowPlayingTemplate) {
         Task { @MainActor in
             guard let song = self.model.player.currentSong, let albumID = song.albumId else { return }
-            self.showAlbum(Album(id: albumID, name: song.album ?? "", artist: song.artist, artistId: song.artistId, coverArt: song.coverArt))
+            await self.showAlbum(Album(id: albumID, name: song.album ?? "", artist: song.artist, artistId: song.artistId, coverArt: song.coverArt))
         }
     }
 

@@ -18,6 +18,7 @@ public final class AppModel {
     public private(set) var profile: ServerProfile?
     public private(set) var activeURL: URL?
     public private(set) var isReachable = true
+    @ObservationIgnored private var probeGeneration = 0
     public private(set) var serverInfo: ServerInfo?
     public private(set) var isOnExpensiveNetwork = false
 
@@ -60,6 +61,7 @@ public final class AppModel {
     private func wire() {
         library.isOffline = { [unowned self] in isOffline }
         library.onSongChanged = { [unowned self] in player.songUpdated($0) }
+        library.offlinePlaylist = { [unowned self] in downloads.index.playlistDetail(id: $0) }
         player.hooks.url = { [unowned self] song in
             if let local = downloads.localURL(for: song) { return local }
             guard let client, !isOffline else { return nil }
@@ -112,10 +114,10 @@ public final class AppModel {
         if let snapshot = await queueStore.load() { player.restore(snapshot) }
         phase = .ready
         startMonitoring()
-        await refreshConnection()
+        async let connection: Void = refreshConnection()
         async let home: Void = library.refreshHome()
         async let all: Void = library.refreshLibrary()
-        _ = await (home, all)
+        _ = await (connection, home, all)
     }
 
     private func activate(url: URL, credentials: SubsonicCredentials) async {
@@ -124,6 +126,7 @@ public final class AppModel {
         activeURL = url
         library.client = client
         await artwork.setURLProvider { id, size in client.coverArtURL(id: id, size: size) }
+        player.sourcesChanged()
     }
 
     private func startMonitoring() {
@@ -152,18 +155,24 @@ public final class AppModel {
 
     public func refreshConnection() async {
         guard let profile, let credentials, !isPreview else { return }
+        probeGeneration += 1
+        let generation = probeGeneration
         let wasReachable = isReachable
         for candidate in profile.candidates {
             let probe = SubsonicClient(baseURL: candidate, credentials: credentials)
             let timeout: TimeInterval = candidate == profile.localURL && profile.remoteURL != nil ? 2.5 : 12
-            if let info = try? await probe.ping(timeout: timeout) {
+            let info = try? await probe.ping(timeout: timeout)
+            guard generation == probeGeneration, !Task.isCancelled else { return }
+            if let info {
                 serverInfo = info
-                if candidate != activeURL { await activate(url: candidate, credentials: credentials) }
+                let switched = candidate != activeURL
+                if switched { await activate(url: candidate, credentials: credentials) }
                 isReachable = true
-                if !wasReachable {
+                if !wasReachable || switched {
                     await library.flushPending()
                     await library.refreshHome()
                 }
+                if switched { await library.refreshLibrary() }
                 return
             }
         }
@@ -224,6 +233,7 @@ public final class AppModel {
     public func signOut() async {
         player.stop()
         downloads.removeAll()
+        await library.removeKeptLyrics()
         if let profile { secrets.delete(account: profile.id.uuidString) }
         await profileStore.delete()
         await queueStore.delete()

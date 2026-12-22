@@ -5,6 +5,11 @@ struct CompactShell: View {
     let namespace: Namespace.ID
 
     @Environment(Router.self) private var router
+    @State private var isKeyboardVisible = false
+
+    init(namespace: Namespace.ID) {
+        self.namespace = namespace
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -14,8 +19,20 @@ struct CompactShell: View {
             TabStack(tab: .search, path: $router.searchPath) { SearchView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Dock(namespace: namespace)
+            if !isKeyboardVisible {
+                Dock(namespace: namespace)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(Theme.Motion.settle, value: isKeyboardVisible)
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardVisible = false
+        }
+        #endif
     }
 }
 

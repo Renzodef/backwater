@@ -80,19 +80,19 @@ private func ok(_ body: String) -> String {
 
     @Test func decodesArtistsAcrossIndexes() async throws {
         let transport = StubTransport()
-        transport.stub("getArtists", ok(#""artists":{"ignoredArticles":"The","index":[{"name":"A","artist":[{"id":"a1","name":"Alcest","albumCount":3,"coverArt":"ar-a1"}]},{"name":"B"},{"name":"M","artist":[{"id":"m1","name":"Mgła","albumCount":2}]}]}"#))
+        transport.stub("getArtists", ok(#""artists":{"ignoredArticles":"The","index":[{"name":"A","artist":[{"id":"a1","name":"Ardesia","albumCount":3,"coverArt":"ar-a1"}]},{"name":"B"},{"name":"M","artist":[{"id":"m1","name":"Mgiełka","albumCount":2}]}]}"#))
         let artists = try await makeClient(transport).artists()
-        #expect(artists.map(\.name) == ["Alcest", "Mgła"])
+        #expect(artists.map(\.name) == ["Ardesia", "Mgiełka"])
         #expect(artists[0].albumCount == 3)
     }
 
     @Test func decodesAlbumWithSongsAndNanosecondDates() async throws {
         let transport = StubTransport()
-        transport.stub("getAlbum", ok(#""album":{"id":"al1","name":"Kodama","artist":"Alcest","artistId":"a1","coverArt":"al-al1","songCount":2,"duration":600,"created":"2024-03-10T02:19:35.784818075Z","year":2016,"song":[{"id":"s1","title":"Kodama","album":"Kodama","albumId":"al1","artist":"Alcest","track":1,"discNumber":1,"duration":548,"suffix":"flac","size":61234567,"starred":"2025-01-02T10:00:00Z"},{"id":"s2","title":"Eclosion","track":2,"duration":52,"suffix":"opus"}]}"#))
+        transport.stub("getAlbum", ok(#""album":{"id":"al1","name":"Kelp","artist":"Ardesia","artistId":"a1","coverArt":"al-al1","songCount":2,"duration":600,"created":"2024-03-10T02:19:35.784818075Z","year":2016,"song":[{"id":"s1","title":"Kelp","album":"Kelp","albumId":"al1","artist":"Ardesia","track":1,"discNumber":1,"duration":548,"suffix":"flac","size":61234567,"starred":"2025-01-02T10:00:00Z"},{"id":"s2","title":"Estuary","track":2,"duration":52,"suffix":"opus"}]}"#))
         let detail = try await makeClient(transport).album(id: "al1")
-        #expect(detail.album.name == "Kodama")
+        #expect(detail.album.name == "Kelp")
         #expect(detail.album.created != nil)
-        #expect(detail.songs.map(\.title) == ["Kodama", "Eclosion"])
+        #expect(detail.songs.map(\.title) == ["Kelp", "Estuary"])
         #expect(detail.songs[0].size == 61_234_567)
         #expect(detail.songs[0].starred != nil)
         #expect(transport.query()["id"] == ["al1"])
