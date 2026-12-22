@@ -2,13 +2,15 @@
 import CarPlay
 import Observation
 import BackwaterKit
+import CarPlayGuard
 import UIKit
 
 @MainActor
-public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
+public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CPInterfaceControllerDelegate {
     public typealias ButtonProvider = @MainActor (CarPlayController) -> [CPNowPlayingButton]
 
     public static var nowPlayingButtonProviders: [ButtonProvider] = []
+    public static var disconnectHandlers: [@MainActor (CarPlayController) -> Void] = []
 
     public let model: AppModel
     public private(set) var interfaceController: CPInterfaceController?
@@ -18,6 +20,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
     private let home = CPListTemplate(title: String(localized: "Home"), sections: [])
     private let library = CPListTemplate(title: String(localized: "Library"), sections: [])
     private let playlists = CPListTemplate(title: String(localized: "Playlists"), sections: [])
+    private lazy var search = CarPlaySearch(controller: self)
 
     public init(model: AppModel? = nil) {
         self.model = model ?? .shared
@@ -29,6 +32,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
 
     public func connect(_ interfaceController: CPInterfaceController) {
         self.interfaceController = interfaceController
+        interfaceController.delegate = self
         isConnected = true
         Task { await model.start() }
         let nowPlaying = CPNowPlayingTemplate.shared
@@ -36,7 +40,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         nowPlaying.isUpNextButtonEnabled = true
         nowPlaying.isAlbumArtistButtonEnabled = true
         nowPlaying.upNextTitle = String(localized: "Up next")
-        interfaceController.setRootTemplate(CPTabBarTemplate(templates: [home, library, playlists]), animated: false, completion: nil)
+        interfaceController.setRootTemplate(CPTabBarTemplate(templates: showsSearchTab ? tabs + [search.template] : tabs), animated: false, completion: nil)
         observe { [weak self] in self?.readLibrary() } onChange: { [weak self] in self?.reloadRoot() }
         observe { [weak self] in self?.readNowPlaying() } onChange: { [weak self] in self?.reloadNowPlayingButtons() }
         reloadRoot()
@@ -45,6 +49,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
 
     public func disconnect() {
         isConnected = false
+        search.stop()
+        Self.disconnectHandlers.forEach { $0(self) }
         CPNowPlayingTemplate.shared.remove(self)
         interfaceController = nil
     }
@@ -65,9 +71,55 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         Task { await pushNow(template) }
     }
 
-    private func pushNow(_ template: CPTemplate) async {
-        guard let interfaceController, interfaceController.templates.count < 5 else { return }
-        _ = try? await interfaceController.pushTemplate(template, animated: true)
+    @discardableResult
+    func pushNow(_ template: CPTemplate) async -> Bool {
+        guard let interfaceController, interfaceController.templates.count < 5 else { return false }
+        return (try? await interfaceController.pushTemplate(template, animated: true)) ?? false
+    }
+
+    func popNow() async {
+        _ = try? await interfaceController?.popTemplate(animated: true)
+    }
+
+    enum PushOutcome {
+        case shown
+        case failed
+        case refused
+    }
+
+    /// Like `pushNow`, for templates that CarPlay may refuse for this kind of app.
+    func tryPush(_ template: CPTemplate) async -> PushOutcome {
+        guard let interfaceController, interfaceController.templates.count < 5 else { return .failed }
+        return await withCheckedContinuation { continuation in
+            if !BWPushTemplate(interfaceController, template, { continuation.resume(returning: $0 ? .shown : .failed) }) {
+                continuation.resume(returning: .refused)
+            }
+        }
+    }
+
+    func tryPresent(_ template: CPTemplate) async -> Bool {
+        guard let interfaceController else { return false }
+        return await withCheckedContinuation { continuation in
+            if !BWPresentTemplate(interfaceController, template, { continuation.resume(returning: $0) }) {
+                continuation.resume(returning: false)
+            }
+        }
+    }
+
+    func dismissPresented() async {
+        guard let interfaceController, interfaceController.presentedTemplate != nil else { return }
+        _ = try? await interfaceController.dismissTemplate(animated: true)
+    }
+
+    func alert(_ message: String) async {
+        let close = CPAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in
+            Task { await self?.dismissPresented() }
+        }
+        _ = await tryPresent(CPAlertTemplate(titleVariants: [message], actions: [close]))
+    }
+
+    public func templateDidDisappear(_ template: CPTemplate, animated: Bool) {
+        search.disappeared(template)
     }
 
     private func navigate(_ completion: @escaping () -> Void, _ work: @escaping @MainActor () async -> Void) {
@@ -101,6 +153,13 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
 
     // MARK: Root lists
 
+    private var tabs: [CPListTemplate] { [home, library, playlists] }
+    private var showsSearchTab: Bool { CPTabBarTemplate.maximumTabCount > tabs.count }
+
+    func reloadSearch() {
+        reloadRoot()
+    }
+
     private func readLibrary() {
         _ = model.phase
         _ = model.isOffline
@@ -113,7 +172,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
     private func reloadRoot() {
         guard model.phase == .ready else {
             let message = [String(localized: "Open Backwater on your iPhone to connect to your server.")]
-            for template in [home, library, playlists] {
+            for template in tabs + [search.template] {
                 template.emptyViewTitleVariants = message
                 template.updateSections([])
             }
@@ -130,7 +189,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
                     + section(String(localized: "Recently added"), model.library.recentlyAdded.prefix(limit).map(albumItem))
             )
         }
-        library.updateSections([CPListSection(items: [
+        search.template.updateSections(section(nil, search.rows))
+        library.updateSections([CPListSection(items: (showsSearchTab ? [] : search.rows) + [
             menuItem(String(localized: "Artists"), symbol: "music.microphone") { [weak self] in self?.showArtists() },
             menuItem(String(localized: "Albums"), symbol: "square.stack") { [weak self] in self?.showAlbums() },
             menuItem(String(localized: "Favorites"), symbol: "heart") { [weak self] in self?.showFavorites() },
@@ -141,11 +201,11 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         playlists.updateSections(section(nil, lists.prefix(CPListTemplate.maximumItemCount).map(playlistItem)))
     }
 
-    private func section(_ title: String?, _ items: [CPListItem]) -> [CPListSection] {
+    func section(_ title: String?, _ items: [CPListItem]) -> [CPListSection] {
         items.isEmpty ? [] : [CPListSection(items: items, header: title, sectionIndexTitle: nil)]
     }
 
-    private func menuItem(_ title: String, symbol: String, action: @escaping @MainActor () -> Void) -> CPListItem {
+    func menuItem(_ title: String, symbol: String, action: @escaping @MainActor () -> Void) -> CPListItem {
         let item = CPListItem(text: title, detailText: nil, image: UIImage(systemName: symbol))
         item.accessoryType = .disclosureIndicator
         item.handler = { _, completion in
@@ -157,7 +217,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
 
     // MARK: Items
 
-    private func albumItem(_ album: Album) -> CPListItem {
+    func albumItem(_ album: Album) -> CPListItem {
         let item = CPListItem(text: album.name, detailText: album.artist)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
@@ -168,7 +228,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         return item
     }
 
-    private func artistItem(_ artist: Artist) -> CPListItem {
+    func artistItem(_ artist: Artist) -> CPListItem {
         let item = CPListItem(text: artist.name, detailText: nil)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
@@ -190,7 +250,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
         return item
     }
 
-    private func songItem(_ song: Song, in songs: [Song], showsArtwork: Bool) -> CPListItem {
+    func songItem(_ song: Song, in songs: [Song], showsArtwork: Bool) -> CPListItem {
         let item = CPListItem(text: song.title, detailText: song.artist)
         item.isPlaying = model.player.currentSong?.id == song.id
         item.isEnabled = model.isPlayable(song)
@@ -314,6 +374,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver {
 
     private func readNowPlaying() {
         _ = model.player.currentSong?.id
+        _ = model.player.lyricsState
         _ = model.library.starredSongs
     }
 

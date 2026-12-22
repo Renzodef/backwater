@@ -2,13 +2,14 @@
 
 ## What you get
 
-Backwater appears on the car screen as an audio app with three tabs.
+Backwater appears on the car screen as an audio app with four tabs.
 
 | Tab | Contents |
 | --- | --- |
 | Home | Albums you played recently and albums you added recently. |
 | Library | Artists, Albums, Favorites and Downloads. |
 | Playlists | Your Navidrome playlists. |
+| Search | Voice search, and typing with the CarPlay keyboard. |
 
 Open an album or a playlist to see its songs, with **Play** and **Shuffle** at
 the top. The Now Playing screen has shuffle, repeat and favorite buttons, the
@@ -20,6 +21,21 @@ Sign in on the phone first. CarPlay has no keyboard screen for that.
 
 Lists in the car are shorter than on the phone. CarPlay limits how many rows an
 app may show, and the limit depends on the car.
+
+## Search
+
+**Voice search** pauses the music, listens for a few seconds and opens the
+results. Say an artist, an album or a song, in the language of your iPhone.
+Phrases such as "play Aces High by Iron Maiden" work too. The first time, the
+iPhone asks for the microphone and for speech recognition, so do that before
+you drive. Speech is recognized on the phone when iOS supports it for your
+language. Otherwise iOS sends the audio to Apple.
+
+**Type to search** opens the CarPlay keyboard. Cars may block it while moving.
+
+Apple decides which screens each kind of app may use, and that changes with
+the iOS version. If yours refuses the keyboard, the row goes away. If it
+refuses the voice screen, a plain list takes its place.
 
 ## The entitlement
 
@@ -50,8 +66,18 @@ shown on the car screen. An app that shows them will not pass App Review.
 
 Backwater keeps that screen as a separate piece, `App/CarPlayLyrics.swift`,
 behind the `CARPLAY_LYRICS` compilation flag. When the flag is on, the Now
-Playing screen gets a lyrics button. It opens a short list of lines, with the
-current one first, that moves with the song. Tapping a line jumps to it.
+Playing screen gets two more buttons.
+
+- **Karaoke** (the microphone) replaces the cover with the line being sung, in
+  large type, between the line before and the lines after. It needs synced
+  lyrics, and the button only appears when the song has them. The choice is
+  remembered. While it is on, the lock screen shows the same image, because
+  iOS uses one picture for both. The cover returns when the car disconnects.
+- **Lyrics** (the speech bubble) opens a short list of lines, with the current
+  one first, that moves with the song. Tapping a line jumps to it.
+
+CarPlay does not let an audio app draw its own full screen, so karaoke uses the
+space of the cover.
 
 The flag is on by default, which suits a build you make for yourself. Turn it
 off for anything that goes through App Review:
@@ -66,5 +92,5 @@ build with the flag on, the lyrics are for your passengers.
 
 ## Status
 
-The CarPlay code compiles and has been reviewed, but it has not been run in a
-car or in the CarPlay Simulator yet.
+CarPlay has been used in a real car with build 2. Search, voice search and
+karaoke came later and have not been tried in a car yet.

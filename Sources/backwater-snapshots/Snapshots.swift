@@ -20,7 +20,25 @@ enum Snapshots {
         if arguments.contains("--live") {
             await live()
         } else {
-            await catalogue()
+            if !arguments.contains("--karaoke") { await catalogue() }
+            await karaoke()
+        }
+    }
+
+    static func karaoke() async {
+        let frames: [(String, Lyrics.KaraokeFrame)] = [
+            ("40-karaoke", .init(previous: "I count the lamps from left to right", current: "And every one of them is near",
+                                 upcoming: ["Salt on my hands, salt on the stairs", "A door left open to the tide", "Whatever comes, it finds us there"])),
+            ("41-karaoke-start", .init(upcoming: ["The harbour keeps its breath tonight", "Ropes asleep along the pier"])),
+            ("42-karaoke-long", .init(previous: "A short line before",
+                                      current: "And if the river ever asks me where I went with all the letters that you never sent, I will answer slowly",
+                                      upcoming: ["Unquestionably incomprehensible sentimentalities keep circling over the harbour and never come down again"])),
+        ]
+        for (index, (name, frame)) in frames.enumerated() {
+            let cover = await AppModel.preview(playing: false).artwork.artwork(id: BackwaterPreview.albums[index * 2].coverArt ?? "", size: .large)
+            guard let image = KaraokeCard.render(frame, palette: cover?.palette ?? .neutral) else { continue }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: output.appending(path: name + ".png"))
+            print("wrote \(name).png")
         }
     }
 

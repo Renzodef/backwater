@@ -405,6 +405,17 @@ struct InlineSearchField: View {
         _text = text
     }
 
+    #if os(iOS)
+    private var voice: VoiceSearch?
+    private var onVoice: (() -> Void)?
+
+    init(_ prompt: LocalizedStringKey, text: Binding<String>, voice: VoiceSearch, onVoice: @escaping () -> Void) {
+        self.init(prompt, text: text)
+        self.voice = voice
+        self.onVoice = onVoice
+    }
+    #endif
+
     var body: some View {
         VStack(spacing: Theme.Space.small) {
             HStack(spacing: Theme.Space.medium) {
@@ -429,6 +440,18 @@ struct InlineSearchField: View {
                     .buttonStyle(IconButtonStyle(size: 36))
                     .foregroundStyle(Theme.inkFaint)
                 }
+                #if os(iOS)
+                if let voice, let onVoice {
+                    Button(voice.isListening ? "Stop listening" : "Voice search",
+                           systemImage: voice.isListening ? "waveform" : "microphone") {
+                        isFocused = false
+                        onVoice()
+                    }
+                    .buttonStyle(IconButtonStyle(size: 36))
+                    .foregroundStyle(voice.isListening ? Theme.accent : Theme.inkFaint)
+                    .symbolEffect(.variableColor.iterative, isActive: voice.isListening)
+                }
+                #endif
             }
             .frame(minHeight: 44)
             Hairline()

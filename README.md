@@ -42,8 +42,8 @@ with no account, no analytics and no service in the middle.
   When the server is out of reach the app shows what is on the device.
 - **Playlists and favorites live on the server.** Every device and every other
   Navidrome client sees the same thing.
-- **CarPlay.** Your library, playlists, favorites, downloads, the queue and
-  playback controls on the car screen.
+- **CarPlay.** Your library, playlists, favorites, downloads, the queue,
+  search by voice and playback controls on the car screen.
 - **Its own look.** Ink and paper colours, serif titles, one sea-green accent
   and artwork that tints the page. It does not try to look like another player.
 - **In your language.** English and Italian, following the system language.
@@ -58,8 +58,8 @@ app tries to be, which is calm, and a little out of the way.
 ## Status
 
 Backwater is new. It builds, passes its tests and plays from a real Navidrome
-server, but it has spent little time on real devices and CarPlay has not been
-tried in a car yet. Expect rough edges, and please report what you find.
+server, on an iPhone and in a car with CarPlay, but it has spent little time on
+real devices. Expect rough edges, and please report what you find.
 
 It is not on the App Store. For now you build it yourself.
 

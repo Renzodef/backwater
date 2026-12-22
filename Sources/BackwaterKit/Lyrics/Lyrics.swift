@@ -97,6 +97,33 @@ public struct Lyrics: Codable, Hashable, Sendable {
         return found
     }
 
+    public struct KaraokeFrame: Equatable, Sendable {
+        public var previous: String?
+        public var current: String?
+        public var upcoming: [String]
+
+        public init(previous: String? = nil, current: String? = nil, upcoming: [String] = []) {
+            self.previous = previous
+            self.current = current
+            self.upcoming = upcoming
+        }
+    }
+
+    /// The lines around `index`. `current` is nil before the first line and during an instrumental break.
+    public func karaokeFrame(at index: Int?, upcoming count: Int = 3) -> KaraokeFrame? {
+        guard isSynced else { return nil }
+        func text(_ line: LyricLine) -> String? {
+            let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
+        }
+        guard let index, lines.indices.contains(index) else {
+            return KaraokeFrame(upcoming: Array(lines.compactMap(text).prefix(count)))
+        }
+        return KaraokeFrame(previous: lines[..<index].reversed().lazy.compactMap(text).first,
+                            current: text(lines[index]),
+                            upcoming: Array(lines[(index + 1)...].lazy.compactMap(text).prefix(count)))
+    }
+
     public func window(at time: TimeInterval, count: Int) -> [LyricLine] {
         guard count > 0, !lines.isEmpty else { return [] }
         let visible = lines.filter { !$0.text.isEmpty }

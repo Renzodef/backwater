@@ -11,6 +11,7 @@
 | --- | --- |
 | `Sources/BackwaterKit` | The core: Subsonic client and models, lyrics parsing, the play queue, sorting, the download index. No UI. Swift 6 language mode. |
 | `Sources/BackwaterUI` | SwiftUI screens, the design system, the playback engine, downloads, CarPlay templates. |
+| `Sources/CarPlayGuard` | A small Objective-C target that catches the exception CarPlay raises when it refuses a screen. |
 | `Sources/backwater-snapshots` | A command-line tool that renders the screens to PNG files on a Mac. |
 | `App` | The app target: entry point, app delegate, assets, translations, privacy manifest, CarPlay lyrics. |
 | `Config` | `Info.plist` files and entitlements for iOS and macOS. |

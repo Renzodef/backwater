@@ -55,6 +55,8 @@ public final class Player {
     @ObservationIgnored public var onTrackChange: (() -> Void)?
     @ObservationIgnored public var nowPlayingSubtitleOverride: String? { didSet { nowPlaying.refresh() } }
     @ObservationIgnored public var onLyricLineChange: (() -> Void)?
+    /// Shown instead of the cover on the system's Now Playing screens.
+    @ObservationIgnored public var nowPlayingArtworkOverride: CGImage? { didSet { nowPlaying.refresh() } }
 
     @ObservationIgnored private let engine = AVQueuePlayer()
     @ObservationIgnored private var itemIDs: [ObjectIdentifier: UUID] = [:]

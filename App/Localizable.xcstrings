@@ -301,6 +301,38 @@
         }
       }
     },
+    "Allow the microphone and speech recognition for Backwater in the iPhone settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone and speech recognition for Backwater in the iPhone settings."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti a Backwater il microfono e il riconoscimento vocale nelle impostazioni dell’iPhone."
+          }
+        }
+      }
+    },
+    "Allow the microphone on your iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone on your iPhone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti il microfono sull’iPhone"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "it": {
@@ -347,6 +379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crescente"
+          }
+        }
+      }
+    },
+    "Backwater is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backwater è software libero e open source, rilasciato con licenza MIT. Non è affiliato a Navidrome."
           }
         }
       }
@@ -801,6 +843,22 @@
         }
       }
     },
+    "I didn’t hear anything. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I didn’t hear anything. Try again."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ho sentito nulla. Riprova."
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "it": {
@@ -1041,6 +1099,22 @@
         }
       }
     },
+    "No results for “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No results for “%@”"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun risultato per “%@”"
+          }
+        }
+      }
+    },
     "No songs yet": {
       "localizations": {
         "it": {
@@ -1131,6 +1205,22 @@
         }
       }
     },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "it": {
@@ -1181,6 +1271,16 @@
         }
       }
     },
+    "On Wi-Fi": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con Wi-Fi"
+          }
+        }
+      }
+    },
     "On mobile data": {
       "localizations": {
         "it": {
@@ -1201,16 +1301,6 @@
         }
       }
     },
-    "On Wi-Fi": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con Wi-Fi"
-          }
-        }
-      }
-    },
     "One": {
       "localizations": {
         "it": {
@@ -1227,6 +1317,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apri Backwater su iPhone per connetterti al server."
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Impostazioni"
           }
         }
       }
@@ -1581,12 +1687,18 @@
         }
       }
     },
-    "Backwater is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
+    "Say an artist, an album or a song": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say an artist, an album or a song"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backwater è software libero e open source, rilasciato con licenza MIT. Non è affiliato a Navidrome."
+            "value": "Di’ un artista, un album o un brano"
           }
         }
       }
@@ -1597,6 +1709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cerca"
+          }
+        }
+      }
+    },
+    "Searching…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Searching…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca in corso…"
           }
         }
       }
@@ -1781,6 +1909,22 @@
         }
       }
     },
+    "Stop listening": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop listening"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smetti di ascoltare"
+          }
+        }
+      }
+    },
     "Storage": {
       "localizations": {
         "it": {
@@ -1941,6 +2085,38 @@
         }
       }
     },
+    "Type to search": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type to search"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca con la tastiera"
+          }
+        }
+      }
+    },
+    "Typing is not available on this version of iOS. Use voice search.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typing is not available on this version of iOS. Use voice search."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tastiera non è disponibile in questa versione di iOS. Usa la ricerca vocale."
+          }
+        }
+      }
+    },
     "Unreachable": {
       "localizations": {
         "it": {
@@ -2001,6 +2177,38 @@
         }
       }
     },
+    "Voice search": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice search"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca vocale"
+          }
+        }
+      }
+    },
+    "Voice search is not available right now.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice search is not available right now."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ricerca vocale non è disponibile in questo momento."
+          }
+        }
+      }
+    },
     "Waiting to download": {
       "localizations": {
         "it": {
@@ -2031,22 +2239,22 @@
         }
       }
     },
-    "Your library is empty": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La libreria è vuota"
-          }
-        }
-      }
-    },
     "Your Navidrome library, on every screen you own.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "La tua libreria Navidrome, su ogni tuo schermo."
+          }
+        }
+      }
+    },
+    "Your library is empty": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La libreria è vuota"
           }
         }
       }

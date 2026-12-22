@@ -87,12 +87,12 @@ final class NowPlayingCenter {
         if let override = player.nowPlayingSubtitleOverride {
             info[MPMediaItemPropertyArtist] = override
         }
-        if let artwork = player.artwork {
-            let key = ObjectIdentifier(artwork.image)
+        if let artwork = player.nowPlayingArtworkOverride ?? player.artwork?.image {
+            let key = ObjectIdentifier(artwork)
             if artworkKey != key {
                 artworkKey = key
-                let image = Self.platformImage(artwork.image)
-                artworkItem = MPMediaItemArtwork(boundsSize: CGSize(width: artwork.image.width, height: artwork.image.height)) { _ in image }
+                let image = Self.platformImage(artwork)
+                artworkItem = MPMediaItemArtwork(boundsSize: CGSize(width: artwork.width, height: artwork.height)) { _ in image }
             }
             info[MPMediaItemPropertyArtwork] = artworkItem
         } else {
@@ -129,7 +129,7 @@ enum AudioSessionBridge {
 
     static func install(player: Player) {
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+        configurePlayback()
         let center = NotificationCenter.default
         tokens.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak player] note in
             let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
@@ -137,7 +137,9 @@ enum AudioSessionBridge {
             MainActor.assumeIsolated {
                 guard let player else { return }
                 if type == .began {
-                    interrupted = player.intendsToPlay
+                    interrupted = player.intendsToPlay || resumesAfterListening
+                    resumesAfterListening = false
+                    onListeningInterrupted?()
                     if interrupted { player.pause() }
                 } else if type == .ended, interrupted, options?.contains(.shouldResume) == true {
                     interrupted = false
@@ -148,13 +150,39 @@ enum AudioSessionBridge {
         tokens.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak player] note in
             let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             MainActor.assumeIsolated {
-                if reason == .oldDeviceUnavailable { player?.pause() }
+                if reason == .oldDeviceUnavailable {
+                    resumesAfterListening = false
+                    player?.pause()
+                }
             }
         })
         #endif
     }
 
     private static var interrupted = false
+
+    #if os(iOS)
+    static func configurePlayback() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, policy: .longFormAudio)
+    }
+
+    static func configureListening() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP, .defaultToSpeaker])
+        try session.setActive(true)
+    }
+
+    /// True while voice search has paused the music and should start it again.
+    static var resumesAfterListening = false
+    static var onListeningInterrupted: (() -> Void)?
+
+    static func endListening(keepActive: Bool) {
+        resumesAfterListening = false
+        onListeningInterrupted = nil
+        if !keepActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        configurePlayback()
+    }
+    #endif
 
     static func activate() {
         #if os(iOS)

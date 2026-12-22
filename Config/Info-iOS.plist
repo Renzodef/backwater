@@ -36,6 +36,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Backwater listens only while you use voice search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Backwater turns what you say into a search of your music library.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Backwater connects to the Navidrome server on your home network to play your music.</string>
 	<key>UIApplicationSceneManifest</key>

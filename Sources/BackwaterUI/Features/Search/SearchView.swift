@@ -6,6 +6,10 @@ struct SearchView: View {
     @State private var query = ""
     @State private var results = SearchResults()
     @State private var isSearching = false
+    #if os(iOS)
+    @State private var voice = VoiceSearch()
+    @State private var voiceFailure: VoiceSearch.Failure?
+    #endif
 
     init() {}
 
@@ -15,7 +19,11 @@ struct SearchView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.Space.large) {
                 LargeHeading("Search")
+                #if os(iOS)
+                InlineSearchField("Artists, albums, songs", text: $query, voice: voice) { listen() }
+                #else
                 InlineSearchField("Artists, albums, songs", text: $query)
+                #endif
                 if needle.isEmpty {
                     idle
                 } else if results.isEmpty {
@@ -32,7 +40,32 @@ struct SearchView: View {
         .scrollDismissesKeyboard(.immediately)
         .screenTitle("Search")
         .task(id: needle) { await search() }
+        #if os(iOS)
+        .onChange(of: voice.transcript) { _, text in
+            if !text.isEmpty { query = text }
+        }
+        .onDisappear { voice.cancel() }
+        .alert(voiceFailure?.message ?? "", isPresented: Binding { voiceFailure != nil } set: { if !$0 { voiceFailure = nil } }) {
+            if voiceFailure == .notAllowed, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link("Open Settings", destination: settings)
+            }
+            Button("OK", role: .cancel) {}
+        }
+        #endif
     }
+
+    #if os(iOS)
+    private func listen() {
+        guard !voice.isListening else { return voice.cancel() }
+        Task {
+            do {
+                query = try await voice.listen(hints: model.spokenHints, player: model.player)
+            } catch let failure as VoiceSearch.Failure {
+                voiceFailure = failure
+            } catch {}
+        }
+    }
+    #endif
 
     @ViewBuilder private var idle: some View {
         if model.isOffline {
@@ -102,25 +135,9 @@ struct SearchView: View {
         isSearching = true
         try? await Task.sleep(for: .milliseconds(320))
         guard !Task.isCancelled else { return }
-        var found = SearchResults()
-        if !model.isOffline, let remote = try? await model.library.search(text) {
-            found = remote
-        }
+        let found = await model.search(text)
         guard !Task.isCancelled else { return }
-        if found.isEmpty { found = local(text) }
         results = found
         isSearching = false
-    }
-
-    private func local(_ text: String) -> SearchResults {
-        SearchResults(
-            artists: Array(model.visibleArtists.filter { $0.name.localizedStandardContains(text) }.prefix(12)),
-            albums: Array(model.visibleAlbums.filter {
-                $0.name.localizedStandardContains(text) || ($0.artist ?? "").localizedStandardContains(text)
-            }.prefix(20)),
-            songs: Array(model.downloads.index.allSongs.filter {
-                $0.title.localizedStandardContains(text) || ($0.artist ?? "").localizedStandardContains(text)
-            }.prefix(30))
-        )
     }
 }

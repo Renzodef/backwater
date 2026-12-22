@@ -57,6 +57,9 @@ while it is reachable.
 Search looks through artists, albums and songs on the server as you type. When
 the server is out of reach it searches what is on the device.
 
+On iPhone and iPad, tap the microphone to say what you want instead. The music
+pauses while Backwater listens.
+
 ## The player
 
 The player shows the artwork, a scrubber and the transport controls. Two

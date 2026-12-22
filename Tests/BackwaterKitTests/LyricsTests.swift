@@ -51,4 +51,19 @@ import Testing
         #expect(lyrics.language == "ita")
         #expect(lyrics.lines.map(\.start) == [1, 2])
     }
+
+    @Test func karaokeFrameFollowsTheSong() throws {
+        let lyrics = try #require(Lyrics(lrc: "[00:05.00]a\n[00:08.00]\n[00:10.00]b\n[00:15.00]c\n[00:20.00]d"))
+        #expect(lyrics.karaokeFrame(at: nil, upcoming: 2) == .init(upcoming: ["a", "b"]))
+        #expect(lyrics.karaokeFrame(at: 0, upcoming: 2) == .init(current: "a", upcoming: ["b", "c"]))
+        #expect(lyrics.karaokeFrame(at: 1, upcoming: 2) == .init(previous: "a", upcoming: ["b", "c"]))
+        #expect(lyrics.karaokeFrame(at: 2, upcoming: 2) == .init(previous: "a", current: "b", upcoming: ["c", "d"]))
+        #expect(lyrics.karaokeFrame(at: 4, upcoming: 2) == .init(previous: "c", current: "d"))
+        #expect(lyrics.karaokeFrame(at: 99, upcoming: 1) == .init(upcoming: ["a"]))
+    }
+
+    @Test func karaokeNeedsSyncedLyrics() throws {
+        let lyrics = try #require(Lyrics(lrc: "one\ntwo"))
+        #expect(lyrics.karaokeFrame(at: 0) == nil)
+    }
 }

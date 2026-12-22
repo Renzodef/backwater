@@ -11,9 +11,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "BackwaterKit"),
+        .target(name: "CarPlayGuard"),
         .target(
             name: "BackwaterUI",
-            dependencies: ["BackwaterKit"],
+            dependencies: ["BackwaterKit", .target(name: "CarPlayGuard", condition: .when(platforms: [.iOS]))],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(

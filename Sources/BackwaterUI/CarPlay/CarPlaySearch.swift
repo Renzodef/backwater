@@ -1,0 +1,250 @@
+#if os(iOS)
+import BackwaterKit
+import CarPlay
+import SwiftUI
+import UIKit
+
+/// The Search tab: speak or type, then open a list of results.
+@MainActor
+final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
+    private enum VoiceState: String {
+        case permission
+        case listening
+        case searching
+
+        var title: String {
+            switch self {
+            case .permission: String(localized: "Allow the microphone on your iPhone")
+            case .listening: String(localized: "Say an artist, an album or a song")
+            case .searching: String(localized: "Searching\u{2026}")
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .permission: "iphone"
+            case .listening: "waveform"
+            case .searching: "magnifyingglass"
+            }
+        }
+    }
+
+    private final class RowAction {
+        let run: (any CPSelectableListItem, @escaping () -> Void) -> Void
+        init(_ run: @escaping (any CPSelectableListItem, @escaping () -> Void) -> Void) { self.run = run }
+    }
+
+    /// One voice search, from the tap to the results. It is over as soon as `flow` points elsewhere.
+    private final class VoiceFlow {
+        var screen: CPTemplate?
+    }
+
+    let template = CPListTemplate(title: String(localized: "Search"), sections: [])
+
+    private unowned let controller: CarPlayController
+    private let voice = VoiceSearch()
+    private var flow: VoiceFlow?
+    private var canType = true
+    private var isOpeningKeyboard = false
+    private var typed = ""
+    private var typedResults = SearchResults()
+    private var typing: Task<Void, Never>?
+
+    init(controller: CarPlayController) {
+        self.controller = controller
+        super.init()
+        template.tabImage = UIImage(systemName: "magnifyingglass")
+    }
+
+    var rows: [CPListItem] {
+        var rows = [controller.menuItem(String(localized: "Voice search"), symbol: "microphone") { [weak self] in
+            Task { await self?.listen() }
+        }]
+        if canType {
+            rows.append(controller.menuItem(String(localized: "Type to search"), symbol: "keyboard") { [weak self] in
+                Task { await self?.type() }
+            })
+        }
+        return rows
+    }
+
+    /// The car went away: nothing should keep listening, and music must not start on the phone's speaker.
+    func stop() {
+        flow = nil
+        voice.cancel(resumesPlayback: false)
+        typing?.cancel()
+    }
+
+    func disappeared(_ template: CPTemplate) {
+        guard let screen = flow?.screen, screen === template else { return }
+        flow = nil
+        voice.cancel()
+        (template as? CPListTemplate)?.emptyViewTitleVariants = [VoiceSearch.Failure.nothingHeard.message]
+    }
+
+    // MARK: Voice
+
+    private func listen() async {
+        // The controller goes away when the car disconnects, so hold on to it while waiting.
+        let controller = controller
+        guard flow == nil, !voice.isListening else { return }
+        let flow = VoiceFlow()
+        self.flow = flow
+        let asksPermission = VoiceSearch.needsPermission
+        let screen = voiceScreen(asksPermission: asksPermission)
+        flow.screen = screen
+        var fallback: CPListTemplate?
+        if await !controller.tryPresent(screen) {
+            guard self.flow === flow else { return }
+            // Some iOS versions keep the voice screen for other kinds of app. A plain list does the same job.
+            let list = CPListTemplate(title: String(localized: "Voice search"), sections: [])
+            list.emptyViewTitleVariants = [(asksPermission ? VoiceState.permission : .listening).title]
+            flow.screen = list
+            fallback = list
+            guard await controller.pushNow(list) else {
+                if self.flow === flow { self.flow = nil }
+                return
+            }
+        }
+        func show(_ state: VoiceState) {
+            if let fallback {
+                fallback.emptyViewTitleVariants = [state.title]
+            } else {
+                screen.activateVoiceControlState(withIdentifier: state.rawValue)
+            }
+        }
+        do {
+            if asksPermission {
+                guard await VoiceSearch.requestAccess() else { throw VoiceSearch.Failure.notAllowed }
+                guard self.flow === flow else { return }
+                show(.listening)
+            }
+            guard self.flow === flow else { return }
+            let text = try await voice.listen(hints: controller.model.spokenHints, player: controller.model.player)
+            guard self.flow === flow else { return }
+            show(.searching)
+            let results = await controller.model.search(text)
+            guard self.flow === flow else { return }
+            self.flow = nil
+            if let fallback {
+                fallback.emptyViewTitleVariants = [String(localized: "No results for \u{201C}\(text)\u{201D}")]
+                fallback.updateSections(sections(for: results))
+            } else {
+                await controller.dismissPresented()
+                await controller.pushNow(resultList(for: text, results))
+            }
+        } catch {
+            guard self.flow === flow else { return }
+            self.flow = nil
+            if fallback != nil { await controller.popNow() } else { await controller.dismissPresented() }
+            if let failure = error as? VoiceSearch.Failure { await controller.alert(failure.message) }
+        }
+    }
+
+    private func voiceScreen(asksPermission: Bool) -> CPVoiceControlTemplate {
+        let states: [VoiceState] = asksPermission ? [.permission, .listening, .searching] : [.listening, .searching]
+        let screen = CPVoiceControlTemplate(voiceControlStates: states.map(state))
+        if #available(iOS 26.4, *) {
+            screen.trailingNavigationBarButtons = [CPBarButton(title: String(localized: "Cancel")) { [weak self] _ in
+                self?.cancelListening()
+            }]
+        }
+        return screen
+    }
+
+    private func cancelListening() {
+        let controller = controller
+        flow = nil
+        voice.cancel()
+        Task { await controller.dismissPresented() }
+    }
+
+    private func state(_ state: VoiceState) -> CPVoiceControlState {
+        let isDark = controller.interfaceController?.carTraitCollection.userInterfaceStyle != .light
+        let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .regular)
+        let image = UIImage(systemName: state.symbol, withConfiguration: configuration)?
+            .withTintColor(UIColor(Theme.accent.color(for: isDark ? .dark : .light)), renderingMode: .alwaysOriginal)
+        return CPVoiceControlState(identifier: state.rawValue, titleVariants: [state.title], image: image, repeats: false)
+    }
+
+    // MARK: Typing
+
+    private func type() async {
+        let controller = controller
+        guard !isOpeningKeyboard else { return }
+        isOpeningKeyboard = true
+        defer { isOpeningKeyboard = false }
+        let screen = CPSearchTemplate()
+        screen.delegate = self
+        typed = ""
+        typedResults = SearchResults()
+        guard await controller.tryPush(screen) == .refused else { return }
+        canType = false
+        controller.reloadSearch()
+        await controller.alert(String(localized: "Typing is not available on this version of iOS. Use voice search."))
+    }
+
+    func searchTemplate(_ searchTemplate: CPSearchTemplate, updatedSearchText searchText: String,
+                        completionHandler: @escaping ([CPListItem]) -> Void) {
+        typing?.cancel()
+        let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        typed = text
+        guard !text.isEmpty else {
+            typedResults = SearchResults()
+            completionHandler([])
+            return
+        }
+        let controller = controller
+        typing = Task {
+            try? await Task.sleep(for: .milliseconds(320))
+            guard !Task.isCancelled else { return completionHandler([]) }
+            let results = await controller.model.search(text)
+            guard !Task.isCancelled else { return completionHandler([]) }
+            typedResults = results
+            completionHandler(sections(for: results).flatMap(\.items).compactMap { $0 as? CPListItem }.prefix(12).map { item in
+                // The search screen reports selections to its delegate, not to the row.
+                if let handler = item.handler { item.userInfo = RowAction(handler) }
+                item.handler = nil
+                return item
+            })
+        }
+    }
+
+    func searchTemplate(_ searchTemplate: CPSearchTemplate, selectedResult item: CPListItem, completionHandler: @escaping () -> Void) {
+        guard let action = item.userInfo as? RowAction else { return completionHandler() }
+        action.run(item, completionHandler)
+    }
+
+    func searchTemplateSearchButtonPressed(_ searchTemplate: CPSearchTemplate) {
+        guard !typed.isEmpty else { return }
+        let text = typed
+        let controller = controller
+        Task {
+            await typing?.value
+            await controller.pushNow(resultList(for: text, typedResults))
+        }
+    }
+
+    // MARK: Results
+
+    private func resultList(for text: String, _ results: SearchResults) -> CPListTemplate {
+        let list = CPListTemplate(title: text, sections: sections(for: results))
+        list.emptyViewTitleVariants = [String(localized: "No results for \u{201C}\(text)\u{201D}")]
+        return list
+    }
+
+    private func sections(for results: SearchResults) -> [CPListSection] {
+        let limit = CPListTemplate.maximumItemCount
+        let artists = results.artists.prefix(min(3, limit))
+        let albums = results.albums.prefix(min(5, limit - artists.count))
+        let songs = results.songs.prefix(limit - artists.count - albums.count)
+        return controller.section(String(localized: "Artists"), artists.map { artist in
+            let item = controller.artistItem(artist)
+            item.setDetailText(String(localized: "Artist"))
+            return item
+        })
+            + controller.section(String(localized: "Albums"), albums.map(controller.albumItem))
+            + controller.section(String(localized: "Songs"), songs.map { controller.songItem($0, in: [$0], showsArtwork: true) })
+    }
+}
+#endif
