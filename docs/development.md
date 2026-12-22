@@ -119,6 +119,7 @@ in `BACKWATER_SIGNING_CONFIG`:
 | `profile` | The name of the App Store provisioning profile |
 | `bundle_id` | Optional. Default `app.backwater.music` |
 | `identity` | Optional. Default `Apple Distribution` |
+| `carplay` | Optional. Set it to `true` once Apple has granted the CarPlay audio entitlement and your profile includes it |
 | `beta_group_id` | Optional. A TestFlight group to add the build to. Not needed for a group that receives every build |
 
 The build number is the highest one on App Store Connect plus one, unless you

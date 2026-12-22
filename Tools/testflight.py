@@ -117,7 +117,8 @@ def main():
         f"CURRENT_PROJECT_VERSION={number}", "BACKWATER_SIGN_STYLE=Manual",
         f"BACKWATER_SIGN_IDENTITY={identity}", f"BACKWATER_TEAM={config['team_id']}",
         f"BACKWATER_PROFILE={config['profile']}",
-        "BACKWATER_FEATURE_FLAGS=" + ("CARPLAY_LYRICS" if arguments.carplay_lyrics else ""))
+        "BACKWATER_FEATURE_FLAGS=" + ("CARPLAY_LYRICS" if arguments.carplay_lyrics else ""),
+        *(["BACKWATER_IOS_ENTITLEMENTS=Config/Backwater-iOS-CarPlay.entitlements"] if config.get("carplay") else []))
 
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "destination": "upload", "teamID": config["team_id"],
