@@ -292,7 +292,7 @@ struct DownloadsView: View {
         }
         .screenTitle("Downloads")
         .confirmationDialog("Remove every download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-            Button("Remove all downloads", role: .destructive) { downloads.removeAll() }
+            Button("Remove all downloads", role: .destructive) { Task { await model.removeAllDownloads() } }
         } message: {
             Text("The music stays on your server.")
         }

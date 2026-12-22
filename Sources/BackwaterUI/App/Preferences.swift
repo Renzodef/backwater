@@ -8,9 +8,28 @@ public enum AppearanceChoice: String, CaseIterable, Sendable {
     case dark
 }
 
+public enum LyricsSize: String, CaseIterable, Sendable {
+    case small
+    case standard
+    case large
+    case extraLarge
+}
+
+public enum CoverCacheLimit: Int, CaseIterable, Sendable {
+    case small = 100
+    case medium = 250
+    case standard = 500
+    case large = 1000
+    case unlimited = 0
+
+    public var bytes: Int64? { self == .unlimited ? nil : Int64(rawValue) * 1_000_000 }
+}
+
 @MainActor
 @Observable
 public final class Preferences {
+    public static let lyricsOffsetRange = -3.0...3.0
+
     private let defaults: UserDefaults
 
     public var streamQuality: StreamQuality { didSet { defaults.set(streamQuality.rawValue, forKey: "streamQuality") } }
@@ -24,6 +43,13 @@ public final class Preferences {
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
     public var songSort: SortChoice<SongSortKey> { didSet { store(songSort, "songSort") } }
     public var albumsAsList: Bool { didSet { defaults.set(albumsAsList, forKey: "albumsAsList") } }
+    public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
+    public var leveling: VolumeLeveling { didSet { defaults.set(leveling.rawValue, forKey: "leveling") } }
+    public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
+    /// Seconds. Positive values show the words earlier.
+    public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
+    public var coverLimit: CoverCacheLimit { didSet { defaults.set(coverLimit.rawValue, forKey: "coverLimit") } }
+    public var lastSync: Date? { didSet { defaults.set(lastSync, forKey: "lastSync") } }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -38,6 +64,12 @@ public final class Preferences {
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
         songSort = Self.load(defaults, "songSort") ?? SortChoice(key: .dateAdded, ascending: false)
         albumsAsList = defaults.bool(forKey: "albumsAsList")
+        downloadFavorites = defaults.bool(forKey: "downloadFavorites")
+        leveling = VolumeLeveling(rawValue: defaults.string(forKey: "leveling") ?? "") ?? .off
+        lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
+        lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
+        coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard
+        lastSync = defaults.object(forKey: "lastSync") as? Date
     }
 
     private func store<Value: Encodable>(_ value: Value, _ key: String) {

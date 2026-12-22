@@ -58,6 +58,12 @@ public struct BackwaterRootView: View {
         .onChange(of: scenePhase) { _, value in
             if value == .active { model.appBecameActive() }
         }
+        #if os(iOS)
+        // Sent once the last window is gone, while `scenePhase` speaks for this window only.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            model.appEnteredBackground()
+        }
+        #endif
     }
 }
 

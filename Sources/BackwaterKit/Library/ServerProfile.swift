@@ -34,6 +34,13 @@ public struct PendingActions: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { items.isEmpty }
 
+    public var hasStars: Bool {
+        items.contains {
+            if case .star = $0 { return true }
+            return false
+        }
+    }
+
     public mutating func add(_ action: PendingAction) {
         if case .star(let target, _) = action {
             items.removeAll {

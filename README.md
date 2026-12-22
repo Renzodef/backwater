@@ -35,10 +35,13 @@ with no account, no analytics and no service in the middle.
   shelves for recently added, recently played and most played music. Sort by
   title, artist, year, date added, play count or last played.
 - **Playback that keeps going.** Background audio, lock screen and Control
-  Center controls, AirPlay, a queue you can reorder, shuffle and repeat.
+  Center controls, AirPlay, a queue you can reorder, shuffle, repeat, even
+  volume and a sleep timer.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line when your
-  server has timings. Tap a line to jump to it.
-- **Offline when you need it.** Download albums, playlists or single songs.
+  server has timings. Tap a line to jump to it, and adjust the timing if your
+  headphones or your car run late.
+- **Offline when you need it.** Download albums, playlists or single songs, or
+  keep your favorites on the device automatically.
   When the server is out of reach the app shows what is on the device.
 - **Playlists and favorites live on the server.** Every device and every other
   Navidrome client sees the same thing.

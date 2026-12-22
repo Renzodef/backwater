@@ -90,11 +90,21 @@ public struct NowPlayingView: View {
                 .font(.body.weight(.semibold))
             Spacer()
             VStack(spacing: 2) {
-                Text("Playing from")
-                    .font(.caption2.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(1.4)
-                    .opacity(0.55)
+                Group {
+                    if model.player.sleepTimer == nil {
+                        Text("Playing from")
+                            .textCase(.uppercase)
+                            .tracking(1.4)
+                    } else {
+                        HStack(spacing: Theme.Space.tight) {
+                            Image(systemName: "moon.zzz.fill")
+                                .accessibilityLabel("Sleep timer")
+                            SleepTimerStatus()
+                        }
+                    }
+                }
+                .font(.caption2.weight(.semibold))
+                .opacity(model.player.sleepTimer == nil ? 0.55 : 0.85)
                 Text(verbatim: song.album ?? "")
                     .font(.footnote.weight(.medium))
                     .lineLimit(1)
@@ -102,6 +112,8 @@ public struct NowPlayingView: View {
             .accessibilityElement(children: .combine)
             Spacer()
             Menu {
+                Menu("Sleep timer", systemImage: "moon.zzz") { SleepTimerOptions() }
+                Divider()
                 SongMenuItems(song: song)
             } label: {
                 Label("More", systemImage: "ellipsis")
@@ -210,7 +222,9 @@ struct LyricsPanel: View {
             ContentUnavailableView("No lyrics", systemImage: "text.quote",
                                    description: Text("Your server has no lyrics for this song."))
         case .loaded(let lyrics):
-            LyricsScroll(lyrics: lyrics, currentIndex: model.player.lyricIndex) { model.player.seek(to: $0) }
+            LyricsScroll(lyrics: lyrics, currentIndex: model.player.lyricIndex, size: model.preferences.lyricsSize) {
+                model.player.seek(toLyric: $0)
+            }
         }
     }
 }
@@ -218,6 +232,7 @@ struct LyricsPanel: View {
 struct LyricsScroll: View {
     let lyrics: Lyrics
     let currentIndex: Int?
+    let size: LyricsSize
     let onSeek: (TimeInterval) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -227,7 +242,7 @@ struct LyricsScroll: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(lyrics.lines) { line in
-                        LyricLineView(line: line, phase: phase(of: line), isSynced: lyrics.isSynced, onSeek: onSeek)
+                        LyricLineView(line: line, phase: phase(of: line), isSynced: lyrics.isSynced, size: size, onSeek: onSeek)
                             .id(line.id)
                     }
                 }
@@ -273,7 +288,17 @@ struct LyricLineView: View {
     let line: LyricLine
     let phase: Phase
     let isSynced: Bool
+    let size: LyricsSize
     let onSeek: (TimeInterval) -> Void
+
+    private var style: Font.TextStyle {
+        switch size {
+        case .small: isSynced ? .title3 : .body
+        case .standard: isSynced ? .title2 : .title3
+        case .large: isSynced ? .title : .title2
+        case .extraLarge: isSynced ? .largeTitle : .title
+        }
+    }
 
     private var opacity: Double {
         switch phase {
@@ -303,7 +328,7 @@ struct LyricLineView: View {
 
     private var text: some View {
         Text(verbatim: line.text)
-            .font(.system(isSynced ? .title2 : .title3, design: .serif, weight: .medium))
+            .font(.system(style, design: .serif, weight: .medium))
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(opacity)

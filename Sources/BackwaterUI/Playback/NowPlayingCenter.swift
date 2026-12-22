@@ -143,7 +143,7 @@ enum AudioSessionBridge {
                     if interrupted { player.pause() }
                 } else if type == .ended, interrupted, options?.contains(.shouldResume) == true {
                     interrupted = false
-                    player.resume()
+                    player.resumeAfterInterruption()
                 }
             }
         })

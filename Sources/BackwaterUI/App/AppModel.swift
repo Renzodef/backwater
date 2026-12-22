@@ -15,10 +15,18 @@ public final class AppModel {
     public static let shared = AppModel()
 
     public private(set) var phase: Phase = .launching
-    public private(set) var profile: ServerProfile?
+    public internal(set) var profile: ServerProfile?
     public private(set) var activeURL: URL?
-    public private(set) var isReachable = true
-    @ObservationIgnored private var probeGeneration = 0
+    public internal(set) var isReachable = true
+    /// The server answered, but it no longer accepts the saved password.
+    public internal(set) var isSignInRefused = false
+    public internal(set) var isSyncing = false
+    public internal(set) var lastSyncFailed = false
+    public internal(set) var isRefreshingCovers = false
+    public internal(set) var coverRefreshFailed = false
+    /// Changes when covers must be loaded again.
+    public internal(set) var artworkRevision = 0
+    @ObservationIgnored var probeGeneration = 0
     public private(set) var serverInfo: ServerInfo?
     public private(set) var isOnExpensiveNetwork = false
 
@@ -28,16 +36,26 @@ public final class AppModel {
     public let downloads: DownloadManager
     public let artwork: ArtworkLoader
 
-    @ObservationIgnored private let paths: AppPaths
-    @ObservationIgnored private let secrets: any SecretStore
-    @ObservationIgnored private let profileStore: JSONFileStore<ServerProfile>
+    @ObservationIgnored let paths: AppPaths
+    @ObservationIgnored let secrets: any SecretStore
+    @ObservationIgnored let profileStore: JSONFileStore<ServerProfile>
     @ObservationIgnored private let queueStore: JSONFileStore<PlayerSnapshot>
-    @ObservationIgnored private var credentials: SubsonicCredentials?
+    @ObservationIgnored let favoritesStore: JSONFileStore<FavoriteDownloads>
+    @ObservationIgnored var favoriteDownloads = FavoriteDownloads()
+    @ObservationIgnored var credentials: SubsonicCredentials?
     @ObservationIgnored private var client: SubsonicClient?
+    @ObservationIgnored var syncTask: Task<Bool, Never>?
+    @ObservationIgnored var syncLoop: Task<Void, Never>?
+    @ObservationIgnored var needsAnotherSync = false
+    @ObservationIgnored var lastSyncAttempt = Date.distantPast
+    @ObservationIgnored var syncFailures = 0
+    @ObservationIgnored var isInBackground = false
+    @ObservationIgnored public var isCarPlayConnected = false
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var connectionTask: Task<Void, Never>?
-    @ObservationIgnored private var isPreview = false
+    @ObservationIgnored private var probeTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var isPreview = false
 
     public init(paths: AppPaths = .standard, secrets: any SecretStore = KeychainSecretStore(),
                 defaults: UserDefaults = .standard, backgroundDownloads: Bool = true) {
@@ -49,6 +67,7 @@ public final class AppModel {
         artwork = ArtworkLoader(cacheDirectory: paths.artworkCache, pinnedDirectory: paths.pinnedArtwork)
         profileStore = JSONFileStore(url: paths.profile)
         queueStore = JSONFileStore(url: paths.queue)
+        favoritesStore = JSONFileStore(url: paths.favoriteDownloads)
         wire()
     }
 
@@ -62,6 +81,12 @@ public final class AppModel {
         library.isOffline = { [unowned self] in isOffline }
         library.onSongChanged = { [unowned self] in player.songUpdated($0) }
         library.offlinePlaylist = { [unowned self] in downloads.index.playlistDetail(id: $0) }
+        library.onStarsChanged = { [unowned self] in
+            Task { await updateFavoriteDownloads(removing: false) }
+        }
+        library.onSongsLoaded = { [unowned self] in downloads.adoptReplayGain(from: $0) }
+        player.hooks.volume = { [unowned self] in preferences.leveling.volume(for: $0) }
+        player.hooks.lyricsOffset = { [unowned self] in preferences.lyricsOffset }
         player.hooks.url = { [unowned self] song in
             if let local = downloads.localURL(for: song) { return local }
             guard let client, !isOffline else { return nil }
@@ -101,6 +126,8 @@ public final class AppModel {
         downloads.allowsCellular = preferences.downloadOverCellular
         await downloads.load()
         await library.loadPending()
+        favoriteDownloads = await favoritesStore.load() ?? FavoriteDownloads()
+        await artwork.setLimit(preferences.coverLimit.bytes)
         guard let profile = await profileStore.load(),
               let data = secrets.read(account: profile.id.uuidString),
               let credentials = try? JSONDecoder().decode(SubsonicCredentials.self, from: data),
@@ -114,13 +141,13 @@ public final class AppModel {
         if let snapshot = await queueStore.load() { player.restore(snapshot) }
         phase = .ready
         startMonitoring()
+        startSyncLoop()
         async let connection: Void = refreshConnection()
-        async let home: Void = library.refreshHome()
-        async let all: Void = library.refreshLibrary()
-        _ = await (connection, home, all)
+        async let firstSync: Bool = sync(.launch)
+        _ = await (connection, firstSync)
     }
 
-    private func activate(url: URL, credentials: SubsonicCredentials) async {
+    func activate(url: URL, credentials: SubsonicCredentials) async {
         let client = SubsonicClient(baseURL: url, credentials: credentials)
         self.client = client
         activeURL = url
@@ -150,64 +177,69 @@ public final class AppModel {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             await refreshConnection()
+            if isReachable { await syncIfDue(after: Self.syncAfterReturn) }
         }
     }
 
+    /// Looks for an address that answers. When a newer check replaces this one, its answer is awaited instead.
     public func refreshConnection() async {
-        guard let profile, let credentials, !isPreview else { return }
+        probeTask?.cancel()
+        var awaited = Task { await probe() }
+        probeTask = awaited
+        await awaited.value
+        while let latest = probeTask, latest != awaited {
+            awaited = latest
+            await latest.value
+        }
+    }
+
+    private func probe() async {
+        guard let profile, let credentials, !isPreview, !Task.isCancelled else { return }
         probeGeneration += 1
         let generation = probeGeneration
         let wasReachable = isReachable
+        var isRefused = false
         for candidate in profile.candidates {
             let probe = SubsonicClient(baseURL: candidate, credentials: credentials)
             let timeout: TimeInterval = candidate == profile.localURL && profile.remoteURL != nil ? 2.5 : 12
-            let info = try? await probe.ping(timeout: timeout)
+            var info: ServerInfo?
+            do {
+                info = try await probe.ping(timeout: timeout)
+            } catch SubsonicError.wrongCredentials {
+                isRefused = true
+            } catch {}
             guard generation == probeGeneration, !Task.isCancelled else { return }
             if let info {
                 serverInfo = info
                 let switched = candidate != activeURL
                 if switched { await activate(url: candidate, credentials: credentials) }
                 isReachable = true
-                if !wasReachable || switched {
-                    await library.flushPending()
-                    await library.refreshHome()
-                }
-                if switched { await library.refreshLibrary() }
+                isSignInRefused = false
+                if !wasReachable || switched { await syncAgain() }
                 return
             }
         }
         isReachable = false
+        isSignInRefused = isRefused
     }
 
     public func appBecameActive() {
+        isInBackground = false
         guard phase == .ready else { return }
         scheduleConnectionRefresh()
+    }
+
+    public func appEnteredBackground() {
+        isInBackground = true
     }
 
     // MARK: Account
 
     public func signIn(remote: String, local: String, username: String, password: String) async throws {
-        let remoteURL = SubsonicClient.normalizedBaseURL(from: remote)
-        let localURL = local.trimmingCharacters(in: .whitespaces).isEmpty ? nil : SubsonicClient.normalizedBaseURL(from: localAddress(local))
-        guard remoteURL != nil || localURL != nil else { throw SubsonicError.invalidServerURL }
         let name = username.trimmingCharacters(in: .whitespaces)
+        let profile = try newProfile(remote: remote, local: local, username: name)
         let credentials = SubsonicCredentials(username: name, password: password)
-        var reached: URL?
-        var failure: Error = SubsonicError.invalidServerURL
-        for candidate in [localURL, remoteURL].compactMap({ $0 }) {
-            do {
-                serverInfo = try await SubsonicClient(baseURL: candidate, credentials: credentials)
-                    .ping(timeout: candidate == localURL && remoteURL != nil ? 4 : 15)
-                reached = candidate
-                break
-            } catch SubsonicError.wrongCredentials {
-                throw SubsonicError.wrongCredentials
-            } catch {
-                failure = error
-            }
-        }
-        guard let reached else { throw failure }
-        let profile = ServerProfile(remoteURL: remoteURL, localURL: localURL, username: name)
+        let reached = try await reach(profile, credentials: credentials)
         try await profileStore.save(profile)
         if let data = try? JSONEncoder().encode(credentials) {
             secrets.write(data, account: profile.id.uuidString)
@@ -217,23 +249,51 @@ public final class AppModel {
         await library.reset(cache: DiskCache(directory: paths.apiCache))
         await activate(url: reached, credentials: credentials)
         isReachable = true
+        isSignInRefused = false
         phase = .ready
         startMonitoring()
-        Task {
-            async let home: Void = library.refreshHome()
-            async let all: Void = library.refreshLibrary()
-            _ = await (home, all)
-        }
+        startSyncLoop()
+        Task { await syncAgain(.launch) }
     }
 
-    private func localAddress(_ text: String) -> String {
-        text.contains("://") ? text : "http://" + text.trimmingCharacters(in: .whitespaces)
+    func newProfile(id: UUID = UUID(), remote: String, local: String, username: String) throws -> ServerProfile {
+        func url(_ text: String, scheme: String) throws -> URL? {
+            let text = text.trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { return nil }
+            guard let url = SubsonicClient.normalizedBaseURL(from: text.contains("://") ? text : scheme + text) else {
+                throw SubsonicError.invalidServerURL
+            }
+            return url
+        }
+        let profile = try ServerProfile(id: id, remoteURL: url(remote, scheme: "https://"), localURL: url(local, scheme: "http://"), username: username)
+        guard !profile.candidates.isEmpty else { throw SubsonicError.invalidServerURL }
+        return profile
+    }
+
+    /// The first address that answers and accepts the credentials.
+    func reach(_ profile: ServerProfile, credentials: SubsonicCredentials) async throws -> URL {
+        var failure: Error = SubsonicError.invalidServerURL
+        for candidate in profile.candidates {
+            do {
+                serverInfo = try await SubsonicClient(baseURL: candidate, credentials: credentials)
+                    .ping(timeout: candidate == profile.localURL && profile.remoteURL != nil ? 4 : 15)
+                return candidate
+            } catch SubsonicError.wrongCredentials {
+                throw SubsonicError.wrongCredentials
+            } catch {
+                failure = error
+            }
+        }
+        throw failure
     }
 
     public func signOut() async {
         player.stop()
-        downloads.removeAll()
-        await library.removeKeptLyrics()
+        library.cancelLoading()
+        preferences.downloadFavorites = false
+        favoriteDownloads = FavoriteDownloads()
+        await favoritesStore.delete()
+        await removeAllDownloads()
         if let profile { secrets.delete(account: profile.id.uuidString) }
         await profileStore.delete()
         await queueStore.delete()
@@ -241,6 +301,10 @@ public final class AppModel {
         await artwork.clearCache()
         await artwork.setURLProvider(nil)
         await library.reset(cache: DiskCache(directory: paths.apiCache))
+        await library.forgetPending()
+        // A check that is still running must not bring the old account back.
+        probeTask?.cancel()
+        probeGeneration += 1
         library.client = nil
         client = nil
         credentials = nil
@@ -248,18 +312,11 @@ public final class AppModel {
         activeURL = nil
         serverInfo = nil
         preferences.offlineMode = false
+        preferences.lastSync = nil
+        lastSyncFailed = false
+        syncFailures = 0
+        isSignInRefused = false
         phase = .signedOut
-    }
-
-    public func clearCaches() async {
-        await DiskCache(directory: paths.apiCache).removeAll()
-        await artwork.clearCache()
-    }
-
-    public func cacheSize() async -> Int64 {
-        let api = await DiskCache(directory: paths.apiCache).size()
-        let art = await DiskCache(directory: paths.artworkCache).size()
-        return api + art
     }
 
     // MARK: Playback shortcuts
@@ -298,17 +355,20 @@ public final class AppModel {
 
     public func download(album: Album) async {
         guard let detail = try? await library.albumDetail(id: album.id) else { return }
+        releaseFavorites(songs: detail.songs, albumID: album.id)
         downloads.download(album: detail)
         await library.cacheLyrics(for: detail.songs)
     }
 
     public func download(playlist: Playlist) async {
         guard let detail = try? await library.playlistDetail(id: playlist.id) else { return }
+        releaseFavorites(songs: detail.songs)
         downloads.download(playlist: detail)
         await library.cacheLyrics(for: detail.songs)
     }
 
     public func download(songs: [Song]) async {
+        releaseFavorites(songs: songs)
         downloads.download(songs)
         await library.cacheLyrics(for: songs)
     }

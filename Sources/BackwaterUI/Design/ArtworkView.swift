@@ -9,6 +9,12 @@ public struct ArtworkView: View {
 
     @Environment(AppModel.self) private var model
     @State private var loaded: LoadedArtwork?
+    @State private var loadedID: String?
+
+    private struct Request: Equatable {
+        var id: String?
+        var revision: Int
+    }
 
     public init(id: String?, size: ArtworkSize = .medium, cornerRadius: CGFloat = Theme.Radius.artwork, isCircle: Bool = false) {
         self.id = id
@@ -36,18 +42,15 @@ public struct ArtworkView: View {
             }
             .clipShape(shape)
             .overlay(shape.stroke(Theme.hairline, lineWidth: 0.5))
-            .task(id: id) {
-                guard let id else {
-                    loaded = nil
-                    return
-                }
+            .task(id: Request(id: id, revision: model.artworkRevision)) {
+                if loadedID != id { loaded = nil }
+                loadedID = id
+                guard let id else { return }
                 if let cached = model.artwork.cached(id: id, size: size) {
                     loaded = cached
                     return
                 }
-                loaded = nil
-                let result = await model.artwork.artwork(id: id, size: size)
-                guard !Task.isCancelled else { return }
+                guard let result = await model.artwork.artwork(id: id, size: size), !Task.isCancelled else { return }
                 withAnimation(.easeOut(duration: 0.2)) { loaded = result }
             }
             .accessibilityHidden(true)

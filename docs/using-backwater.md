@@ -74,6 +74,10 @@ buttons at the bottom switch the panel:
 Shuffle and repeat sit beside the transport controls. Repeat cycles through
 off, all and one. The AirPlay button picks a speaker.
 
+**Sleep timer**, in the menu at the top right, pauses the music after a while
+or at the end of the song. The time left is shown at the top of the player, and
+the volume fades out during the last seconds.
+
 Playback continues when the app is in the background. The lock screen, Control
 Center and headphone buttons control it.
 
@@ -89,6 +93,15 @@ The **Downloads** screen shows how much space they use, what is in progress and
 anything that failed, with a button to retry. **Remove all** deletes every
 download from the device. The music stays on your server.
 
+Turn on **Download favorites** in Settings to keep them on the device: a heart
+on a song or an album also downloads it. When you take the heart away, the
+download is removed at the next sync, unless you downloaded it yourself or a
+downloaded playlist needs it. A favorite whose download you remove by hand does
+not come back on its own. Favorite artists are not downloaded.
+
+When you change the server address, everything on the device stays, whatever the
+favorites on the new server are.
+
 Downloaded files are kept out of device backups.
 
 ### Offline
@@ -101,12 +114,42 @@ Settings to stay on downloads on purpose, for example to save mobile data.
 
 | Section | What it does |
 | --- | --- |
-| Server | Shows the address in use, whether it is the home or the remote one, and the server version. Offline mode is here. |
-| Playback | Streaming quality on Wi-Fi and on mobile data, and whether to send play history to the server. |
-| Downloads | Download quality, and whether to download on mobile data. |
+| Server | Shows the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. Offline mode is here. |
+| Library | When the last sync happened, a button to sync now, and the size of the saved library data. |
+| Playback | Streaming quality on Wi-Fi and on mobile data, whether to send play history to the server, even volume and the sleep timer. |
+| Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
+| Downloads | Download quality, whether to download on mobile data, **Download favorites**, and a button to remove every download. |
+| Covers | The size of the cover cache and its limit, a button to get every cover again, and one to clear the cache. |
 | Appearance | Follow the system, or always light or dark. |
-| Storage | Shows the size of the cache and clears it. Downloads are not touched. |
 | About | Version and a link to the source code. |
+
+### Sync
+
+Backwater reads your library when it opens, when you come back to it after five
+minutes, and every 15 minutes while you use it, also in the car. **Sync now**
+does it at once.
+
+A sync shows what your server knows. New files appear after Navidrome has
+scanned them, on the schedule set on the server.
+
+### Covers
+
+**Refresh covers** gets every cover from the server again, including the ones
+stored with your downloads. Use it after you change artwork on the server. If a
+cover cannot be fetched, a download keeps the one it has.
+
+**Clear cover cache** only frees space. Covers come back as you browse, and the
+ones stored with downloads are not touched. When the cache reaches its limit,
+the covers you have not seen for the longest time are removed.
+
+### Even volume
+
+Even volume turns loud music down, so albums play at a similar level. It reads
+the ReplayGain tags in your files, for each song or for the whole album.
+
+Songs without tags are lowered by 8 dB, which is what a typical modern recording
+needs. For an accurate result, add ReplayGain tags to your files. The app cannot
+make a quiet song louder than its file.
 
 ### Quality
 

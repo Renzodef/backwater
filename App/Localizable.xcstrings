@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ s earlier": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s prima"
+          }
+        }
+      }
+    },
+    "%@ s later": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s dopo"
+          }
+        }
+      }
+    },
     "%lld albums": {
       "localizations": {
         "en": {
@@ -77,6 +97,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld minutes": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld minuti"
           }
         }
       }
@@ -261,6 +291,16 @@
         }
       }
     },
+    "Address and password": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indirizzo e password"
+          }
+        }
+      }
+    },
     "Album": {
       "localizations": {
         "it": {
@@ -383,6 +423,16 @@
         }
       }
     },
+    "At the end of the song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fine brano"
+          }
+        }
+      }
+    },
     "Backwater is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
       "localizations": {
         "it": {
@@ -393,12 +443,32 @@
         }
       }
     },
-    "Cache": {
+    "Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cache"
+            "value": "Backwater si sincronizza all’apertura e ogni 15 minuti mentre lo usi. I file nuovi compaiono dopo che il server li ha scansionati."
+          }
+        }
+      }
+    },
+    "By album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per album"
+          }
+        }
+      }
+    },
+    "By song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per brano"
           }
         }
       }
@@ -433,12 +503,22 @@
         }
       }
     },
-    "Clear cache": {
+    "Clear cover cache": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Svuota la cache"
+            "value": "Cancella cache copertine"
+          }
+        }
+      }
+    },
+    "Clear library data": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella dati libreria"
           }
         }
       }
@@ -489,6 +569,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connessione"
+          }
+        }
+      }
+    },
+    "Covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertine"
           }
         }
       }
@@ -633,12 +723,32 @@
         }
       }
     },
+    "Download favorites": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica i preferiti"
+          }
+        }
+      }
+    },
     "Download on mobile data": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Scarica con rete cellulare"
+          }
+        }
+      }
+    },
+    "Download your favorites?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scaricare i preferiti?"
           }
         }
       }
@@ -713,12 +823,62 @@
         }
       }
     },
+    "End of the song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fine del brano"
+          }
+        }
+      }
+    },
+    "Even volume": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume uniforme"
+          }
+        }
+      }
+    },
+    "Even volume reads the ReplayGain tags in your files and turns loud music down. Songs without tags are lowered by a typical amount.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il volume uniforme legge i tag ReplayGain dei file e abbassa la musica più forte. I brani senza tag vengono abbassati di un valore tipico."
+          }
+        }
+      }
+    },
+    "Extra large": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Molto grande"
+          }
+        }
+      }
+    },
     "Favorite artists": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Artisti preferiti"
+          }
+        }
+      }
+    },
+    "Favorite songs: %lld. Favorite albums: %lld. Make sure there is enough space.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brani preferiti: %lld. Album preferiti: %lld. Controlla di avere abbastanza spazio."
           }
         }
       }
@@ -859,12 +1019,32 @@
         }
       }
     },
+    "If the words come too soon or too late, for example over Bluetooth, move them here. It also applies to CarPlay.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se le parole arrivano troppo presto o troppo tardi, per esempio via Bluetooth, spostale qui. Vale anche per CarPlay."
+          }
+        }
+      }
+    },
     "In progress": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "In corso"
+          }
+        }
+      }
+    },
+    "In time": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tempo"
           }
         }
       }
@@ -889,6 +1069,16 @@
         }
       }
     },
+    "Large": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grande"
+          }
+        }
+      }
+    },
     "Last played": {
       "localizations": {
         "it": {
@@ -899,12 +1089,32 @@
         }
       }
     },
+    "Last sync": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultima sincronizzazione"
+          }
+        }
+      }
+    },
     "Latest arrival": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Ultimo arrivo"
+          }
+        }
+      }
+    },
+    "Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia vuota la password per tenere quella attuale. I download restano. Per un altro utente o un altro server, esci prima."
           }
         }
       }
@@ -925,6 +1135,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiaro"
+          }
+        }
+      }
+    },
+    "Limit": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite"
           }
         }
       }
@@ -995,6 +1215,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome"
+          }
+        }
+      }
+    },
+    "Never": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mai"
+          }
+        }
+      }
+    },
+    "New password": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova password"
           }
         }
       }
@@ -1075,6 +1315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessun preferito"
+          }
+        }
+      }
+    },
+    "No limit": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun limite"
           }
         }
       }
@@ -1587,6 +1837,26 @@
         }
       }
     },
+    "Refresh covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna copertine"
+          }
+        }
+      }
+    },
+    "Refreshing gets every cover from your server again, also for your downloads. The oldest covers are removed when the limit is reached.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’aggiornamento riscarica ogni copertina dal server, anche quelle dei download. Raggiunto il limite, le copertine meno recenti vengono rimosse."
+          }
+        }
+      }
+    },
     "Remote": {
       "localizations": {
         "it": {
@@ -1683,6 +1953,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riprova"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva"
+          }
+        }
+      }
+    },
+    "Saved library data": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dati libreria salvati"
           }
         }
       }
@@ -1859,12 +2149,62 @@
         }
       }
     },
+    "Sign-in": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accesso"
+          }
+        }
+      }
+    },
+    "Sign-in refused": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accesso rifiutato"
+          }
+        }
+      }
+    },
     "Similar artists": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Artisti simili"
+          }
+        }
+      }
+    },
+    "Sleep timer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer di spegnimento"
+          }
+        }
+      }
+    },
+    "Small": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piccolo"
+          }
+        }
+      }
+    },
+    "Some covers could not be refreshed.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcune copertine non sono state aggiornate."
           }
         }
       }
@@ -1909,6 +2249,16 @@
         }
       }
     },
+    "Standard": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normale"
+          }
+        }
+      }
+    },
     "Stop listening": {
       "localizations": {
         "en": {
@@ -1925,12 +2275,12 @@
         }
       }
     },
-    "Storage": {
+    "Sync now": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spazio"
+            "value": "Sincronizza ora"
           }
         }
       }
@@ -1955,6 +2305,16 @@
         }
       }
     },
+    "Text size": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione testo"
+          }
+        }
+      }
+    },
     "The home address is tried first, so playback stays on your network when you are there. Your password is never stored: only a salted token is kept in the keychain.": {
       "localizations": {
         "it": {
@@ -1971,6 +2331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "L'elemento non esiste più sul server."
+          }
+        }
+      }
+    },
+    "The last sync did not finish.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’ultima sincronizzazione non è riuscita."
           }
         }
       }
@@ -2011,6 +2381,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server non è raggiungibile. %@"
+          }
+        }
+      }
+    },
+    "The server no longer accepts the saved password. Enter the new one in “Address and password”.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server non accetta più la password salvata. Inserisci quella nuova in «Indirizzo e password»."
           }
         }
       }
@@ -2065,6 +2445,16 @@
         }
       }
     },
+    "Timing": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronia"
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "it": {
@@ -2081,6 +2471,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prova il server demo pubblico"
+          }
+        }
+      }
+    },
+    "Turn off": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva"
           }
         }
       }
@@ -2215,6 +2615,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In attesa di download"
+          }
+        }
+      }
+    },
+    "With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con «Scarica i preferiti» il cuore su un brano o un album lo scarica anche. Senza il cuore viene rimosso alla sincronizzazione successiva, a meno che non l’abbia scaricato tu."
           }
         }
       }

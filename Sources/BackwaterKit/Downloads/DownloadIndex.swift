@@ -68,6 +68,26 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         return ids.allSatisfy { songs[$0] != nil }
     }
 
+    /// True when a downloaded album or playlist still needs this song.
+    public func isKept(songID: String, albumID: String) -> Bool {
+        pinnedAlbums[albumID] != nil || playlistSongs.values.contains { $0.contains(songID) }
+    }
+
+    /// Fills in the loudness data of songs downloaded before it was stored. Returns whether anything changed.
+    public mutating func adoptReplayGain(from fresh: [Song]) -> Bool {
+        var changed = false
+        for song in fresh {
+            guard let gain = song.replayGain, let stored = songs[song.id], stored.song.replayGain != gain else { continue }
+            songs[song.id]?.song.replayGain = gain
+            changed = true
+        }
+        return changed
+    }
+
+    public var coverIDs: Set<String> {
+        Set(songs.values.compactMap(\.song.coverArt)).union(pinnedAlbums.values.compactMap(\.coverArt))
+    }
+
     public mutating func unpinAlbum(_ id: String) {
         pinnedAlbums.removeValue(forKey: id)
     }

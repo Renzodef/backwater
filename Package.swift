@@ -26,5 +26,10 @@ let package = Package(
             name: "BackwaterKitTests",
             dependencies: ["BackwaterKit"]
         ),
+        .testTarget(
+            name: "BackwaterUITests",
+            dependencies: ["BackwaterUI"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
     ]
 )

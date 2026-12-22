@@ -1,0 +1,157 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Network
+import UniformTypeIdentifiers
+
+/// A tiny server on this Mac with one artist, two albums and silent songs, so the app can be tested end to end.
+final class FakeServer: @unchecked Sendable {
+    struct State {
+        var starredSongs: Set<String> = []
+        var starredAlbums: Set<String> = []
+        var coverShade = 0.2
+        var albums = ["a1", "a2"]
+        var token: String?
+        var songSeconds = 2.0
+        var isDown = false
+        /// Seconds to wait before answering, by endpoint.
+        var delays: [String: Double] = [:]
+        /// Endpoints that drop the connection.
+        var broken: Set<String> = []
+        var requests: [String: Int] = [:]
+    }
+
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "fake-server")
+    private let lock = NSLock()
+    private var state = State()
+
+    var url: String { "http://127.0.0.1:\(listener.port!.rawValue)" }
+
+    init() async throws {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try NWListener(using: parameters)
+        listener.newConnectionHandler = { [weak self] in self?.serve($0) }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            listener.stateUpdateHandler = { [listener] state in
+                switch state {
+                case .ready:
+                    listener.stateUpdateHandler = nil
+                    continuation.resume()
+                case .failed(let error):
+                    listener.stateUpdateHandler = nil
+                    continuation.resume(throwing: error)
+                default: break
+                }
+            }
+            listener.start(queue: queue)
+        }
+    }
+
+    deinit { listener.cancel() }
+
+    func update(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
+    func count(_ endpoint: String) -> Int { lock.withLock { state.requests[endpoint] ?? 0 } }
+
+    private func serve(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
+            guard let self, let data, let lines = String(data: data, encoding: .utf8)?.components(separatedBy: "\r\n"), let line = lines.first,
+                  let target = line.split(separator: " ").dropFirst().first,
+                  let parts = URLComponents(string: String(target)) else { return connection.cancel() }
+            let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { first, _ in first }
+            let endpoint = parts.path.replacingOccurrences(of: "/rest/", with: "")
+            let snapshot = lock.withLock {
+                self.state.requests[endpoint, default: 0] += 1
+                return self.state
+            }
+            if snapshot.isDown || snapshot.broken.contains(endpoint) { return connection.cancel() }
+            var (type, body) = answer(endpoint, query, snapshot)
+            var status = "200 OK"
+            // The system player only streams from servers that can send parts of a file.
+            if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
+               let start = range.first.flatMap({ Int($0) }), start < body.count {
+                let end = min(range.count > 1 ? Int(range[1]) ?? body.count - 1 : body.count - 1, body.count - 1)
+                status = "206 Partial Content\r\nContent-Range: bytes \(start)-\(end)/\(body.count)"
+                body = body.subdata(in: start..<(end + 1))
+            }
+            let head = "HTTP/1.1 \(status)\r\nAccept-Ranges: bytes\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+            queue.asyncAfter(deadline: .now() + (snapshot.delays[endpoint] ?? 0)) {
+                connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+    }
+
+    private func song(_ id: String, seconds: Double = 2) -> [String: Any] {
+        ["id": id, "title": "Song \(id)", "albumId": String(id.prefix(2)), "artistId": "ar1", "artist": "Artist", "coverArt": "cover-\(id.prefix(2))",
+         "duration": Int(seconds), "suffix": "wav", "replayGain": ["trackGain": -6.0, "albumGain": -6.0]]
+    }
+
+    private func album(_ id: String) -> [String: Any] {
+        ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)", "songCount": 2]
+    }
+
+    private func answer(_ endpoint: String, _ query: [String: String], _ state: State) -> (String, Data) {
+        if let token = state.token, query["t"] != token {
+            return json(["status": "failed", "error": ["code": 40, "message": "Wrong username or password"]])
+        }
+        let id = query["id"] ?? ""
+        switch endpoint {
+        case "stream", "download": return ("audio/wav", Self.silence(seconds: state.songSeconds))
+        case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))
+        case "getArtists": return json(["artists": ["index": [["name": "A", "artist": [["id": "ar1", "name": "Artist", "albumCount": 2]]]]]])
+        case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
+        case "getAlbum": return json(["album": album(id).merging(["song": ["1", "2"].map { song(id + $0, seconds: state.songSeconds) }]) { $1 }])
+        case "getStarred2":
+            return json(["starred2": ["song": state.starredSongs.sorted().map { song($0) }, "album": state.starredAlbums.sorted().map(album)]])
+        case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
+        case "star":
+            update {
+                if let id = query["id"] { $0.starredSongs.insert(id) }
+                if let id = query["albumId"] { $0.starredAlbums.insert(id) }
+            }
+        case "unstar":
+            update {
+                if let id = query["id"] { $0.starredSongs.remove(id) }
+                if let id = query["albumId"] { $0.starredAlbums.remove(id) }
+            }
+        case "getLyricsBySongId":
+            return json(["lyricsList": ["structuredLyrics": [["lang": "en", "synced": true, "line": [
+                ["start": 0, "value": "First"], ["start": 1000, "value": "Second"],
+            ]]]]])
+        default: break
+        }
+        return json([:])
+    }
+
+    private func json(_ body: [String: Any]) -> (String, Data) {
+        let response = ["status": "ok", "version": "1.16.1", "type": "navidrome", "serverVersion": "test", "openSubsonic": true].merging(body) { $1 }
+        return ("application/json", (try? JSONSerialization.data(withJSONObject: ["subsonic-response": response])) ?? Data())
+    }
+
+    private static func silence(seconds: Double) -> Data {
+        let samples = Int(8000 * seconds)
+        var data = Data("RIFF".utf8)
+        func append<Value: FixedWidthInteger>(_ value: Value) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        append(UInt32(36 + samples * 2))
+        data.append(Data("WAVEfmt ".utf8))
+        append(UInt32(16)); append(UInt16(1)); append(UInt16(1)); append(UInt32(8000)); append(UInt32(16_000)); append(UInt16(2)); append(UInt16(16))
+        data.append(Data("data".utf8))
+        append(UInt32(samples * 2))
+        data.append(Data(count: samples * 2))
+        return data
+    }
+
+    private static func cover(shade: Double) -> Data {
+        let context = CGContext(data: nil, width: 32, height: 32, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(srgbRed: shade, green: shade, blue: shade, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        let data = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+        CGImageDestinationFinalize(destination)
+        return data as Data
+    }
+}

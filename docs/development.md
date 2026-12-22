@@ -16,6 +16,7 @@
 | `App` | The app target: entry point, app delegate, assets, translations, privacy manifest, CarPlay lyrics. |
 | `Config` | `Info.plist` files and entitlements for iOS and macOS. |
 | `Tests/BackwaterKitTests` | Unit tests for the core, written with Swift Testing. |
+| `Tests/BackwaterUITests` | Tests of the whole app model against a small server that runs inside the test. |
 | `Tools` | `generate_project.py`, `make_icon.swift` and `testflight.py`. |
 
 The app target is a thin shell. Logic belongs in `BackwaterKit`, where it can

@@ -1,0 +1,127 @@
+import BackwaterKit
+import Foundation
+import Testing
+@testable import BackwaterUI
+
+@MainActor
+@Suite(.serialized) struct PlayerTests: AppModelTesting {
+    private func downloadedSongs(_ model: AppModel) async throws -> [Song] {
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { model.downloads.index.count == 2 })
+        return model.downloads.index.songs(inAlbum: "a1").sorted { $0.id < $1.id }
+    }
+
+    @Test func sleepTimerStopsAtTheEndOfTheSong() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let songs = try await downloadedSongs(model)
+        model.player.play(songs)
+        #expect(await eventually { model.player.isPlaying })
+        model.player.setSleepTimer(.endOfSong)
+        #expect(await eventually { model.player.currentSong?.id == "a12" })
+        try await Task.sleep(for: .milliseconds(700))
+        #expect(!model.player.isPlaying)
+        #expect(model.player.clock.time < 0.3)
+        #expect(model.player.sleepTimer == nil)
+        model.player.resume()
+        #expect(await eventually { model.player.isPlaying && model.player.clock.time > 0.2 })
+        model.player.stop()
+    }
+
+    @Test func sleepTimerPausesAtTheChosenTime() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        let songs = try await downloadedSongs(model)
+        model.player.play(songs)
+        #expect(await eventually { model.player.isPlaying })
+        model.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1)))
+        #expect(await eventually { !model.player.isPlaying })
+        #expect(model.player.sleepTimer == nil)
+        #expect(model.player.currentSong?.id == "a11")
+
+        // A timer that runs out while paused does not stop what is played next.
+        model.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 0.2)))
+        try await Task.sleep(for: .milliseconds(400))
+        model.player.resume()
+        #expect(model.player.sleepTimer == nil)
+        #expect(await eventually { model.player.isPlaying })
+        model.player.stop()
+    }
+
+    @Test func sleepTimerThatRunsOutDuringACallKeepsTheMusicOff() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        model.player.play(try await downloadedSongs(model))
+        #expect(await eventually { model.player.isPlaying })
+        model.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 0.2)))
+        model.player.pause()
+        try await Task.sleep(for: .milliseconds(400))
+        model.player.resumeAfterInterruption()
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(!model.player.isPlaying)
+        #expect(model.player.sleepTimer == nil)
+
+        // Without an expired timer the music comes back.
+        model.player.resumeAfterInterruption()
+        #expect(await eventually { model.player.isPlaying })
+        model.player.stop()
+    }
+
+    @Test func continuesFromTheNewAddressWhenTheOldOneHangs() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        new.update { $0.songSeconds = 8 }
+        let model = try await signedIn(old)
+        let songs = try await model.library.albumDetail(id: "a1").songs
+        old.update { $0.delays["stream"] = 30 }
+        model.player.play(songs)
+        #expect(await eventually { old.count("stream") > 0 })
+        try await model.updateAccount(remote: new.url, local: "", password: "")
+        #expect(await eventually { model.player.isPlaying })
+        model.player.stop()
+    }
+
+    @Test func sleepTimerThatRunsOutWhileLoadingKeepsTheMusicOff() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        new.update { $0.songSeconds = 8 }
+        let model = try await signedIn(old)
+        let songs = try await model.library.albumDetail(id: "a1").songs
+        old.update { $0.delays["stream"] = 30 }
+        model.player.play(songs)
+        #expect(await eventually { old.count("stream") > 0 })
+        model.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 0.2)))
+        try await Task.sleep(for: .milliseconds(400))
+        // The new address starts the song again, but the timer has run out.
+        try await model.updateAccount(remote: new.url, local: "", password: "")
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(!model.player.isPlaying)
+        #expect(model.player.clock.time < 0.1)
+        #expect(model.player.sleepTimer == nil)
+        model.player.resume()
+        #expect(await eventually { model.player.isPlaying })
+        model.player.stop()
+    }
+
+    @Test func movesLyricsByTheChosenOffset() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        let songs = try await downloadedSongs(model)
+        model.player.play(songs)
+        #expect(await eventually { model.player.lyrics != nil && model.player.clock.duration > 0 })
+        model.player.pause()
+        model.player.seek(to: 0.5)
+        #expect(model.player.lyricIndex == 0)
+        model.preferences.lyricsOffset = 1
+        model.player.lyricsTimingChanged()
+        #expect(model.player.lyricIndex == 1)
+        model.preferences.lyricsOffset = -1
+        model.player.seek(toLyric: 1)
+        #expect(abs(model.player.clock.time - 2) < 0.01)
+        #expect(model.player.lyricIndex == 1)
+        model.player.stop()
+    }
+}

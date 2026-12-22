@@ -91,21 +91,51 @@ public actor ArtworkLoader {
     private var urlProvider: URLProvider?
     private nonisolated(unsafe) let memory = NSCache<NSString, Box>()
     private var inFlight: [String: Task<LoadedArtwork?, Never>] = [:]
+    private var epoch = 0
+    private var limit: Int64?
+    private var writtenSinceTrim: Int64 = 0
+    /// Covers whose downloads were removed, so a request that is still running does not write them again.
+    private var unpinned: Set<String> = []
 
     final class Box {
         let value: LoadedArtwork
         init(_ value: LoadedArtwork) { self.value = value }
     }
 
-    public init(cacheDirectory: URL, pinnedDirectory: URL, session: URLSession = .shared) {
+    public init(cacheDirectory: URL, pinnedDirectory: URL, session: URLSession? = nil) {
         self.cacheDirectory = cacheDirectory
         self.pinnedDirectory = pinnedDirectory
-        self.session = session
+        self.session = session ?? Self.makeSession()
         memory.totalCostLimit = 96 * 1024 * 1024
+    }
+
+    /// Covers have their own cache with a limit, so the system must not keep a second copy.
+    private static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
     }
 
     public func setURLProvider(_ provider: URLProvider?) {
         urlProvider = provider
+    }
+
+    /// Nil means no limit. Covers of downloaded music are kept apart and do not count.
+    public func setLimit(_ limit: Int64?) {
+        self.limit = limit
+        trim()
+    }
+
+    private func trim() {
+        writtenSinceTrim = 0
+        guard let limit else { return }
+        CacheTrimmer.trim(cacheDirectory, limit: limit)
+    }
+
+    private func wrote(_ bytes: Int64) {
+        writtenSinceTrim += bytes
+        if let limit, writtenSinceTrim > limit / 20 { trim() }
     }
 
     public nonisolated func cached(id: String, size: ArtworkSize) -> LoadedArtwork? {
@@ -120,12 +150,14 @@ public actor ArtworkLoader {
         let cacheFile = cacheDirectory.appending(path: Self.fileName(id, size))
         let pinnedFile = pinnedDirectory.appending(path: Self.fileName(id, .large))
         let session = session
-        let task = Task<LoadedArtwork?, Never>.detached(priority: .userInitiated) {
+        let started = epoch
+        let task = Task<LoadedArtwork?, Never>.detached(priority: .userInitiated) { [weak self] in
             if id.hasPrefix("demo:") {
                 return ProceduralCover.render(seed: id, side: min(size.rawValue, 600)).map { LoadedArtwork(image: $0, palette: .extract(from: $0)) }
             }
             for file in [cacheFile, pinnedFile] {
                 if let image = Self.decode(file: file, maxPixel: size.rawValue) {
+                    if file == cacheFile { Self.markUsed(file) }
                     return LoadedArtwork(image: image, palette: .extract(from: image))
                 }
             }
@@ -134,11 +166,12 @@ public actor ArtworkLoader {
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let image = Self.decode(data: data, maxPixel: size.rawValue) else { return nil }
             try? FileManager.default.createDirectory(at: cacheFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: cacheFile, options: .atomic)
+            if (try? data.write(to: cacheFile, options: .atomic)) != nil { await self?.wrote(Int64(data.count)) }
             return LoadedArtwork(image: image, palette: .extract(from: image))
         }
         inFlight[key] = task
         let result = await task.value
+        guard started == epoch else { return result }
         inFlight[key] = nil
         if let result {
             memory.setObject(Box(result), forKey: key as NSString, cost: result.image.bytesPerRow * result.image.height)
@@ -147,6 +180,7 @@ public actor ArtworkLoader {
     }
 
     public func pin(id: String) async {
+        unpinned.remove(id)
         let destination = pinnedDirectory.appending(path: Self.fileName(id, .large))
         guard !FileManager.default.fileExists(atPath: destination.path), !id.hasPrefix("demo:") else { return }
         let source = cacheDirectory.appending(path: Self.fileName(id, .large))
@@ -155,19 +189,55 @@ public actor ArtworkLoader {
             try? FileManager.default.copyItem(at: source, to: destination)
             return
         }
-        guard let url = urlProvider?(id, ArtworkSize.large.rawValue),
-              let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
-        try? data.write(to: destination, options: .atomic)
+        _ = await fetchPinned(id)
     }
 
     public func unpin(id: String) {
+        unpinned.insert(id)
         try? FileManager.default.removeItem(at: pinnedDirectory.appending(path: Self.fileName(id, .large)))
     }
 
     public func clearCache() {
+        epoch += 1
+        inFlight.removeAll()
+        writtenSinceTrim = 0
         memory.removeAllObjects()
         try? FileManager.default.removeItem(at: cacheDirectory)
+    }
+
+    /// Fetches the covers of downloaded music again. A cover that cannot be fetched keeps its old file.
+    /// Returns how many failed.
+    public func refreshPinned(ids: Set<String>) async -> Int {
+        unpinned.subtract(ids)
+        return await withTaskGroup(of: Bool.self) { group in
+            var waiting = ids.filter { !$0.hasPrefix("demo:") }.makeIterator()
+            var failures = 0
+            for _ in 0..<4 {
+                guard let id = waiting.next() else { break }
+                group.addTask { await self.fetchPinned(id) }
+            }
+            while let succeeded = await group.next() {
+                if !succeeded { failures += 1 }
+                if let id = waiting.next() { group.addTask { await self.fetchPinned(id) } }
+            }
+            return failures
+        }
+    }
+
+    private func fetchPinned(_ id: String) async -> Bool {
+        guard let url = urlProvider?(id, ArtworkSize.large.rawValue),
+              let (data, response) = try? await session.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              Self.decode(data: data, maxPixel: ArtworkSize.thumbnail.rawValue) != nil else { return false }
+        guard !unpinned.contains(id) else { return true }
+        try? FileManager.default.createDirectory(at: pinnedDirectory, withIntermediateDirectories: true)
+        return (try? data.write(to: pinnedDirectory.appending(path: Self.fileName(id, .large)), options: .atomic)) != nil
+    }
+
+    private static func markUsed(_ file: URL) {
+        let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        guard date.timeIntervalSinceNow < -86_400 else { return }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: file.path)
     }
 
     static func fileName(_ id: String, _ size: ArtworkSize) -> String {

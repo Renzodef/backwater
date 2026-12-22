@@ -1,0 +1,395 @@
+import BackwaterKit
+import Foundation
+import Testing
+@testable import BackwaterUI
+
+@MainActor
+protocol AppModelTesting {}
+
+extension AppModelTesting {
+    func signedIn(_ server: FakeServer) async throws -> AppModel {
+        let model = AppModel(paths: .temporary(), secrets: MemorySecretStore(),
+                             defaults: UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!, backgroundDownloads: false)
+        model.player.isMuted = true
+        try await model.signIn(remote: server.url, local: "", username: "listener", password: "one")
+        await eventually { model.preferences.lastSync != nil }
+        return model
+    }
+
+    /// Waits for something that happens in the background, up to ten seconds.
+    @discardableResult
+    func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<200 {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return condition()
+    }
+}
+
+@MainActor
+@Suite struct AppModelTests: AppModelTesting {
+    private func shade(_ artwork: LoadedArtwork?) -> Double { artwork?.palette.colors.first?.x ?? -1 }
+
+    @Test func syncsNewAlbumsAndReportsFailures() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        #expect(model.library.albums.count == 2)
+        server.update { $0.albums.append("a3") }
+        #expect(await model.sync(.automatic))
+        #expect(model.library.albums.count == 3)
+
+        // Two calls at the same time share one sync.
+        let before = server.count("getArtists")
+        async let first = model.sync(.automatic)
+        async let second = model.sync(.automatic)
+        _ = await (first, second)
+        #expect(server.count("getArtists") == before + 1)
+
+        let lastSync = model.preferences.lastSync
+        server.update { $0.isDown = true }
+        #expect(await model.sync(.automatic) == false)
+        #expect(model.lastSyncFailed)
+        #expect(model.preferences.lastSync == lastSync)
+        #expect(model.library.albums.count == 3)
+        await model.syncNow()
+        #expect(!model.isReachable)
+
+        server.update { $0.isDown = false }
+        await model.syncNow()
+        #expect(model.isReachable)
+        #expect(!model.lastSyncFailed)
+    }
+
+    @Test func syncsAgainOnlyWhenItIsDue() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let before = server.count("getArtists")
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(server.count("getArtists") == before)
+        model.lastSyncAttempt = Date(timeIntervalSinceNow: -AppModel.syncInterval - 1)
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(server.count("getArtists") == before + 1)
+    }
+
+    @Test func changesThePasswordAndKeepsDownloads() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { model.downloads.index.count == 2 })
+
+        server.update { $0.token = "changed" }
+        await model.refreshConnection()
+        // The network monitor may be checking at the same moment, and then its answer counts.
+        #expect(await eventually { model.isSignInRefused })
+        await #expect(throws: SubsonicError.wrongCredentials) {
+            try await model.updateAccount(remote: server.url, local: "", password: "wrong")
+        }
+        await #expect(throws: SubsonicError.invalidServerURL) {
+            try await model.updateAccount(remote: "", local: "", password: "")
+        }
+
+        server.update { $0.token = nil }
+        try await model.updateAccount(remote: server.url, local: "", password: "two")
+        #expect(!model.isSignInRefused)
+        #expect(model.isReachable)
+        #expect(model.downloads.index.count == 2)
+        let stored = try #require(model.secrets.read(account: model.profile!.id.uuidString))
+        let credentials = try JSONDecoder().decode(SubsonicCredentials.self, from: stored)
+        #expect(credentials == SubsonicCredentials(username: "listener", password: "two", salt: credentials.salt))
+    }
+
+    @Test func keepsFavoritesOnTheDevice() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredSongs = ["a11"] }
+        let model = try await signedIn(server)
+        #expect(model.downloads.index.count == 0)
+        model.setDownloadsFavorites(true)
+        #expect(await eventually { model.downloads.index.contains("a11") })
+
+        model.library.toggleStar(song: Song(id: "a21", title: "Song", albumId: "a2", suffix: "wav"))
+        #expect(await eventually { model.downloads.index.contains("a21") })
+
+        // Without the heart the song goes at the next sync.
+        await eventually { server.count("star") == 1 }
+        server.update { $0.starredSongs = ["a21"] }
+        await model.sync(.automatic)
+        #expect(await eventually { !model.downloads.index.contains("a11") })
+        #expect(model.downloads.index.contains("a21"))
+
+        // What was removed by hand does not come back.
+        await model.removeAllDownloads()
+        await model.sync(.automatic)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(model.downloads.index.count == 0)
+        #expect(model.downloads.activeCount == 0)
+    }
+
+    @Test func refreshesCoversOfTheLibraryAndOfDownloads() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a1", size: .medium)) - 0.2) < 0.05)
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a2", size: .medium)) - 0.2) < 0.05)
+        #expect(await model.storageUse().covers > 0)
+
+        server.update { $0.coverShade = 0.8 }
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a2", size: .medium)) - 0.2) < 0.05)
+        let revision = model.artworkRevision
+        await model.refreshCovers()
+        #expect(!model.coverRefreshFailed)
+        #expect(model.artworkRevision == revision + 1)
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a1", size: .medium)) - 0.8) < 0.05)
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a2", size: .medium)) - 0.8) < 0.05)
+
+        // Without a server, a downloaded cover is still there after clearing the cache.
+        server.update { $0.isDown = true }
+        await model.clearCovers()
+        #expect(abs(shade(await model.artwork.artwork(id: "cover-a1", size: .medium)) - 0.8) < 0.05)
+        #expect(await model.artwork.artwork(id: "cover-a2", size: .medium) == nil)
+    }
+
+    // MARK: Favorites and downloads
+
+    @Test func keepsWhatTheUserDownloadedWhenTheHeartGoes() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let first = Song(id: "a11", title: "Song", albumId: "a1", suffix: "wav")
+        await model.download(songs: [first])
+        #expect(await eventually { model.downloads.index.contains("a11") })
+        model.setDownloadsFavorites(true)
+        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
+        model.library.toggleStar(album: Album(id: "a2", name: "Album a2"))
+        #expect(await eventually { model.downloads.index.count == 4 })
+
+        // The second album is removed and downloaded again by hand.
+        model.downloads.remove(album: Album(id: "a2", name: "Album a2"))
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        #expect(await eventually { model.downloads.index.count == 4 })
+
+        await eventually { server.count("star") == 2 }
+        server.update { $0.starredAlbums = [] }
+        #expect(await model.sync(.automatic))
+        #expect(await eventually { !model.downloads.index.contains("a12") })
+        #expect(Set(model.downloads.index.songs.keys) == ["a11", "a21", "a22"])
+    }
+
+    @Test func aHeartDuringTheSyncDoesNotRemoveTheOthers() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredSongs = ["a11", "a12"] }
+        let model = try await signedIn(server)
+        model.setDownloadsFavorites(true)
+        #expect(await eventually { model.downloads.index.count == 2 })
+
+        // As after a launch without a stored copy: the list is empty until the server answers.
+        model.library.setStarred(Starred())
+        server.update { $0.delays["getStarred2"] = 0.4 }
+        let before = server.count("getStarred2")
+        let sync = Task { await model.sync(.automatic) }
+        await eventually { server.count("getStarred2") > before }
+        model.library.toggleStar(song: Song(id: "a21", title: "Song", albumId: "a2", suffix: "wav"))
+        #expect(await sync.value)
+        #expect(await eventually { model.downloads.index.contains("a21") })
+        #expect(await eventually { model.library.starredSongs == ["a11", "a12", "a21"] })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.downloads.index.count == 3)
+    }
+
+    @Test func removingEverythingStopsFavoritesThatAreStillBeingListed() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredAlbums = ["a1", "a2"] }
+        let model = try await signedIn(server)
+        server.update { $0.delays["getAlbum"] = 0.3 }
+        model.setDownloadsFavorites(true)
+        #expect(await eventually { !model.downloads.index.pinnedAlbums.isEmpty })
+        await model.removeAllDownloads()
+        try await Task.sleep(for: .milliseconds(900))
+        await model.sync(.automatic)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(model.downloads.index.count == 0)
+        #expect(model.downloads.index.pinnedAlbums.isEmpty)
+        #expect(model.downloads.activeCount == 0)
+    }
+
+    @Test func takingTheHeartAwayStopsADownloadThatIsStillWaiting() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.delays = ["stream": 1.5, "download": 1.5] }
+        model.setDownloadsFavorites(true)
+        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { model.downloads.activeCount == 2 })
+        await eventually { server.count("star") == 1 }
+        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
+        await eventually { server.count("unstar") == 1 }
+        #expect(await model.sync(.automatic))
+        #expect(await eventually { model.downloads.activeCount == 0 })
+        try await Task.sleep(for: .milliseconds(1700))
+        #expect(model.downloads.index.count == 0)
+    }
+
+    @Test func movesWaitingDownloadsToTheNewAddress() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        let model = try await signedIn(old)
+        old.update { $0.delays = ["stream": 30, "download": 30] }
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(model.downloads.activeCount == 2)
+        try await model.updateAccount(remote: new.url, local: "", password: "")
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(model.downloads.activeCount == 0)
+        #expect(model.downloads.failed.isEmpty)
+    }
+
+    // MARK: Connection
+
+    @Test func triesAgainSoonAfterAFailure() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.isDown = true }
+        await model.syncNow()
+        #expect(!model.isReachable)
+        server.update {
+            $0.isDown = false
+            $0.albums.append("a3")
+        }
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(!model.isReachable)
+        model.lastSyncAttempt = Date(timeIntervalSinceNow: -AppModel.syncRetry - 1)
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(model.isReachable)
+        #expect(!model.lastSyncFailed)
+        #expect(model.library.albums.count == 3)
+    }
+
+    @Test func offlineModeIsNotAFailedSync() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let attempt = model.lastSyncAttempt
+        model.preferences.offlineMode = true
+        #expect(await model.sync(.launch) == false)
+        #expect(!model.lastSyncFailed)
+        #expect(model.lastSyncAttempt == attempt)
+        let before = server.count("getArtists")
+        model.preferences.offlineMode = false
+        await model.leftOfflineMode()
+        #expect(server.count("getArtists") == before + 1)
+    }
+
+    @Test func showsTheStoredCopyWhilePlaysAreSent() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        model.preferences.offlineMode = true
+        model.library.report(song: Song(id: "a11", title: "Song"), submission: true)
+        model.preferences.offlineMode = false
+        await model.library.reset(cache: model.library.cache)
+        server.update { $0.delays["scrobble"] = 1 }
+        let refresh = Task { await model.library.refreshHome() }
+        await eventually { server.count("scrobble") == 1 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.library.recentlyAdded.count == 2)
+        #expect(model.library.recentlyPlayed.count == 2)
+        #expect(await refresh.value)
+        #expect(server.count("scrobble") == 1)
+    }
+
+    @Test func signingInDoesNotWaitForTheOldServer() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        new.update { $0.albums = ["a1", "a2", "a3"] }
+        let model = try await signedIn(old)
+        old.update { $0.delays = ["getArtists": 30, "getAlbumList2": 30] }
+        let before = old.count("getArtists")
+        let stuck = Task { await model.sync(.automatic) }
+        await eventually { old.count("getArtists") > before }
+        await model.signOut()
+        try await model.signIn(remote: new.url, local: "", username: "listener", password: "one")
+        #expect(await eventually { model.library.albums.count == 3 && model.preferences.lastSync != nil })
+        _ = await stuck.value
+        #expect(!model.lastSyncFailed)
+    }
+
+    @Test func aNewAddressWithoutFavoritesKeepsDownloads() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        old.update { $0.starredSongs = ["a21"]; $0.starredAlbums = ["a1"] }
+        let model = try await signedIn(old)
+        model.setDownloadsFavorites(true)
+        #expect(await eventually { model.downloads.index.count == 3 })
+        try await model.updateAccount(remote: new.url, local: "", password: "")
+        #expect(await eventually { new.count("getStarred2") > 0 && !model.isSyncing && model.library.starredSongs.isEmpty })
+        #expect(await model.sync(.automatic))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.downloads.index.count == 3)
+        #expect(model.downloads.index.pinnedAlbums["a1"] != nil)
+    }
+
+    @Test func aHeartThatWasNotSentYetKeepsItsDownload() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        model.setDownloadsFavorites(true)
+        server.update { $0.broken = ["star"] }
+        model.library.toggleStar(song: Song(id: "a11", title: "Song", albumId: "a1", suffix: "wav"))
+        #expect(await eventually { model.downloads.index.contains("a11") && server.count("star") > 0 })
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(await model.sync(.automatic) == false)
+        #expect(model.library.starredSongs == ["a11"])
+        server.update { $0.broken = [] }
+        #expect(await model.sync(.automatic))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(model.library.starredSongs == ["a11"])
+        #expect(model.downloads.index.contains("a11"))
+    }
+
+    @Test func waitsLongerWhenTheSyncKeepsFailing() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.broken = ["getPlaylists"] }
+        for _ in 0..<3 { #expect(await model.sync(.automatic) == false) }
+        let before = server.count("getPlaylists")
+        model.lastSyncAttempt = Date(timeIntervalSinceNow: -AppModel.syncRetry - 1)
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(server.count("getPlaylists") == before)
+        model.lastSyncAttempt = Date(timeIntervalSinceNow: -AppModel.syncRetry * 4 - 1)
+        server.update { $0.broken = [] }
+        await model.syncIfDue(after: AppModel.syncInterval)
+        #expect(!model.lastSyncFailed)
+        #expect(model.syncFailures == 0)
+    }
+
+    @Test func aNewAddressDoesNotWaitForAStuckRefresh() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        new.update { $0.albums = ["a1", "a2", "a3"] }
+        let model = try await signedIn(old)
+        old.update { $0.delays = ["getArtists": 30, "getAlbumList2": 30] }
+        let before = old.count("getArtists")
+        let refresh = Task { await model.library.refreshLibrary() }
+        await eventually { old.count("getArtists") > before }
+        try await model.updateAccount(remote: new.url, local: "", password: "")
+        #expect(await eventually { model.library.albums.count == 3 && !model.isSyncing })
+        #expect(!model.lastSyncFailed)
+        _ = await refresh.value
+    }
+
+    @Test func theOldAccountLeavesNothingBehind() async throws {
+        let old = try await FakeServer()
+        let new = try await FakeServer()
+        let model = try await signedIn(old)
+        model.preferences.offlineMode = true
+        model.library.report(song: Song(id: "a11", title: "Song"), submission: true)
+        model.preferences.offlineMode = false
+        old.update { $0.delays["ping"] = 1 }
+        let before = old.count("ping")
+        let check = Task { await model.refreshConnection() }
+        await eventually { old.count("ping") > before }
+        await model.signOut()
+        try await model.signIn(remote: new.url, local: "", username: "listener", password: "one")
+        await eventually { model.preferences.lastSync != nil }
+        await check.value
+        try await Task.sleep(for: .milliseconds(1100))
+        #expect(model.activeURL?.absoluteString.hasPrefix(new.url) == true)
+        #expect(model.isReachable)
+        #expect(new.count("scrobble") == 0)
+    }
+}

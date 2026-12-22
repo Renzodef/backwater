@@ -35,6 +35,7 @@ public final class DownloadManager {
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private let sessionIdentifier: String?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var saveJobsTask: Task<Void, Never>?
 
     public init(paths: AppPaths, backgroundIdentifier: String? = nil) {
         self.paths = paths
@@ -184,9 +185,44 @@ public final class DownloadManager {
         remove(songIDs: playlist.songs.map(\.id))
     }
 
+    /// Applies the changes that the list of favorites asks for and returns what is left to download.
+    func apply(_ starred: Starred, to favorites: inout FavoriteDownloads, removing: Bool) -> FavoriteDownloads.Plan {
+        var updated = index
+        let plan = favorites.plan(for: starred, index: &updated, removing: removing)
+        if updated != index {
+            index = updated
+            saveIndex()
+        }
+        if !plan.removedSongs.isEmpty { remove(songIDs: plan.removedSongs) }
+        return plan
+    }
+
+    /// True when the song is neither on the device nor waiting to be downloaded.
+    func isUnknown(_ song: Song) -> Bool {
+        !index.contains(song.id) && jobs[song.id] == nil
+    }
+
+    /// Starts every unfinished download again, because its address or password changed.
+    func restart() {
+        let songs = jobs.values.map(\.song)
+        tasks.values.forEach { $0.cancel() }
+        tasks.removeAll()
+        progress.removeAll()
+        download(songs)
+    }
+
+    func adoptReplayGain(from songs: [Song]) {
+        guard songs.contains(where: { $0.replayGain != nil && index.contains($0.id) }) else { return }
+        var updated = index
+        guard updated.adoptReplayGain(from: songs) else { return }
+        index = updated
+        saveIndex()
+    }
+
     public func removeAll() {
-        for id in Array(tasks.keys) { cancel(songID: id) }
-        for cover in Set(index.songs.values.compactMap(\.song.coverArt)) { unpinArtwork(cover) }
+        tasks.values.forEach { $0.cancel() }
+        tasks.removeAll()
+        for cover in index.coverIDs { unpinArtwork(cover) }
         index.removeAll()
         failed.removeAll()
         jobs.removeAll()
@@ -267,7 +303,10 @@ public final class DownloadManager {
     private func saveJobs() {
         let snapshot = jobs
         let store = jobStore
-        Task { try? await store.save(snapshot) }
+        saveJobsTask = Task { [previous = saveJobsTask] in
+            await previous?.value
+            try? await store.save(snapshot)
+        }
     }
 }
 

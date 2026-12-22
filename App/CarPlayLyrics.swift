@@ -116,7 +116,7 @@ enum CarPlayLyrics {
             }
             let lines: [LyricLine]
             if lyrics.isSynced {
-                lines = lyrics.window(at: player.clock.time, count: lineCount)
+                lines = lyrics.window(at: player.lyricTime, count: lineCount)
             } else {
                 lines = Array(lyrics.lines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
                     .prefix(CPListTemplate.maximumItemCount))
@@ -126,7 +126,7 @@ enum CarPlayLyrics {
                 let item = CPListItem(text: line.text, detailText: nil)
                 item.isPlaying = lyrics.isSynced && line.id == current
                 item.handler = { _, completion in
-                    if let start = line.start { player.seek(to: start) }
+                    if let start = line.start { player.seek(toLyric: start) }
                     completion()
                 }
                 return item

@@ -26,6 +26,11 @@ public enum LyricsState: Equatable, Sendable {
     case missing
 }
 
+public enum SleepTimer: Equatable, Sendable {
+    case at(Date)
+    case endOfSong
+}
+
 @MainActor
 @Observable
 public final class Player {
@@ -37,6 +42,8 @@ public final class Player {
         public var persist: (PlayerSnapshot) -> Void = { _ in }
         public var setStarred: (Song, Bool) -> Void = { _, _ in }
         public var isStarred: (Song) -> Bool = { _ in false }
+        public var volume: (Song) -> Float = { _ in 1 }
+        public var lyricsOffset: () -> TimeInterval = { 0 }
 
         public init() {}
     }
@@ -48,6 +55,7 @@ public final class Player {
     public private(set) var lyricIndex: Int?
     public private(set) var artwork: LoadedArtwork?
     public private(set) var failure: String?
+    public private(set) var sleepTimer: SleepTimer?
     public let clock = PlaybackClock()
 
     @ObservationIgnored public var hooks = Hooks()
@@ -71,6 +79,7 @@ public final class Player {
     @ObservationIgnored private var trackTask: Task<Void, Never>?
     @ObservationIgnored private var lastPersist = Date.distantPast
     @ObservationIgnored private var pendingSeek: TimeInterval?
+    @ObservationIgnored private static let fadeDuration: TimeInterval = 8
     @ObservationIgnored private lazy var nowPlaying = NowPlayingCenter(player: self)
 
     public init() {
@@ -133,28 +142,26 @@ public final class Player {
         let mode = queue.repeatMode
         queue.replace(with: songs, startAt: index, shuffled: shuffled)
         queue.repeatMode = mode
-        resetFailures()
-        startCurrent(play: true)
+        startByCommand()
     }
 
     public func playNext(_ songs: [Song]) {
         let wasEmpty = queue.isEmpty
         queue.playNext(songs)
-        if wasEmpty { startCurrent(play: true) } else { refreshUpcoming() }
+        if wasEmpty { startByCommand() } else { refreshUpcoming() }
         persist(force: true)
     }
 
     public func addToQueue(_ songs: [Song]) {
         let wasEmpty = queue.isEmpty
         queue.append(songs)
-        if wasEmpty { startCurrent(play: true) } else { refreshUpcoming() }
+        if wasEmpty { startByCommand() } else { refreshUpcoming() }
         persist(force: true)
     }
 
     public func jump(to id: UUID) {
         guard queue.jump(to: id) != nil else { return }
-        resetFailures()
-        startCurrent(play: true)
+        startByCommand()
     }
 
     public func remove(_ id: UUID) {
@@ -212,14 +219,25 @@ public final class Player {
     public func resume() {
         guard queue.current != nil else { return }
         resetFailures()
+        dropExpiredSleepTimer()
         if engine.currentItem == nil || engine.currentItem?.status == .failed {
             startCurrent(play: true, at: pendingSeek ?? clock.time)
             return
         }
         wantsToPlay = true
+        applyVolume()
         AudioSessionBridge.activate()
         engine.play()
         nowPlaying.refresh()
+    }
+
+    /// After a call or a voice search. If the sleep timer ran out in the meantime, the music stays off.
+    func resumeAfterInterruption() {
+        if dropExpiredSleepTimer() {
+            nowPlaying.refresh()
+        } else {
+            resume()
+        }
     }
 
     public func pause() {
@@ -231,16 +249,14 @@ public final class Player {
 
     public func next() {
         guard queue.advance() != nil else { return }
-        resetFailures()
-        startCurrent(play: true)
+        startByCommand()
     }
 
     public func previous() {
         if clock.time > 3 || queue.history.isEmpty && queue.repeatMode != .all {
             seek(to: 0)
         } else if queue.goBack() != nil {
-            resetFailures()
-            startCurrent(play: true)
+            startByCommand()
         }
     }
 
@@ -257,11 +273,16 @@ public final class Player {
         }
     }
 
+    /// Jumps to a line of the lyrics, taking the user's timing correction into account.
+    public func seek(toLyric start: TimeInterval) {
+        seek(to: start - hooks.lyricsOffset())
+    }
+
     public func stop() {
         wantsToPlay = false
+        setSleepTimer(nil)
         engine.pause()
-        engine.removeAllItems()
-        forgetItems()
+        clearEngine()
         queue = PlayQueue()
         clock.time = 0
         clock.duration = 0
@@ -290,6 +311,60 @@ public final class Player {
         nowPlaying.refreshModes()
     }
 
+    // MARK: Sleep timer, volume and lyrics timing
+
+    public func setSleepTimer(_ timer: SleepTimer?) {
+        let stoppedAtEnd = sleepTimer == .endOfSong
+        sleepTimer = timer
+        applyVolume()
+        if stoppedAtEnd != (timer == .endOfSong) { refreshUpcoming() }
+    }
+
+    /// A timer that ran out while the music was paused must not stop what the user starts next.
+    @discardableResult
+    private func dropExpiredSleepTimer() -> Bool {
+        guard case .at(let date) = sleepTimer, date <= Date() else { return false }
+        sleepTimer = nil
+        return true
+    }
+
+    private func checkSleepTimer() {
+        guard case .at(let date) = sleepTimer, intendsToPlay else { return }
+        let remaining = date.timeIntervalSinceNow
+        if remaining <= 0 {
+            sleepTimer = nil
+            pause()
+            // The volume comes back with the next `resume`, so nothing is heard after the fade.
+        } else if remaining < Self.fadeDuration {
+            applyVolume()
+        }
+    }
+
+    /// Volume leveling for the current song, lowered during the last seconds of the sleep timer.
+    public func applyVolume() {
+        var volume = currentSong.map(hooks.volume) ?? 1
+        if case .at(let date) = sleepTimer {
+            volume *= Float(min(1, max(0, date.timeIntervalSinceNow / Self.fadeDuration)))
+        }
+        engine.volume = volume
+    }
+
+    /// The position in the lyrics: a little early, so a line is there when it is sung.
+    public var lyricTime: TimeInterval { clock.time + 0.15 + hooks.lyricsOffset() }
+
+    public func lyricsTimingChanged() {
+        updateLyricIndex()
+    }
+
+    public func reloadArtwork() {
+        guard let item = queue.current else { return }
+        Task {
+            guard let fresh = await hooks.artwork(item.song), queue.current?.id == item.id else { return }
+            artwork = fresh
+            nowPlaying.refresh()
+        }
+    }
+
     // MARK: Engine
 
     private func makeItem(_ item: QueueItem) -> AVPlayerItem? {
@@ -304,11 +379,15 @@ public final class Player {
     }
 
     private func forget(_ item: AVPlayerItem) {
+        // A request to a server that does not answer would hold back every later one.
+        item.asset.cancelLoading()
         itemIDs[ObjectIdentifier(item)] = nil
         statusObservations[ObjectIdentifier(item)] = nil
     }
 
-    private func forgetItems() {
+    private func clearEngine() {
+        engine.items().forEach(forget)
+        engine.removeAllItems()
         itemIDs.removeAll()
         statusObservations.removeAll()
     }
@@ -323,9 +402,14 @@ public final class Player {
         return new.isFileURL || old.scheme != new.scheme || old.host != new.host || old.port != new.port
     }
 
+    private func startByCommand() {
+        resetFailures()
+        dropExpiredSleepTimer()
+        startCurrent(play: true)
+    }
+
     private func startCurrent(play: Bool, at position: TimeInterval = 0) {
-        engine.removeAllItems()
-        forgetItems()
+        clearEngine()
         pendingSeek = nil
         reportedSubmission = nil
         clock.time = position
@@ -347,10 +431,16 @@ public final class Player {
             engine.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
         }
         refreshUpcoming()
+        // Commands drop an expired timer before they get here. One that is still set ran out while the song was loading.
+        let play = play && !dropExpiredSleepTimer()
         wantsToPlay = play
+        applyVolume()
         if play {
             AudioSessionBridge.activate()
             engine.play()
+        } else {
+            // The engine may still be waiting to play the item that was replaced.
+            engine.pause()
         }
         trackChanged()
     }
@@ -363,6 +453,7 @@ public final class Player {
             engine.remove(item)
             forget(item)
         }
+        guard sleepTimer != .endOfSong else { return }
         if let upcoming = queue.nextAutomatic, let item = makeItem(upcoming) {
             engine.insert(item, after: items[anchorIndex])
         }
@@ -380,6 +471,12 @@ public final class Player {
         forget(item)
         resetFailures()
         submitIfNeeded(force: true)
+        let stopsHere = sleepTimer == .endOfSong
+        if stopsHere {
+            sleepTimer = nil
+            wantsToPlay = false
+            engine.pause()
+        }
         guard queue.advance(automatic: true) != nil else {
             wantsToPlay = false
             engine.pause()
@@ -389,6 +486,10 @@ public final class Player {
             isPlaying = false
             nowPlaying.refresh()
             persist(force: true)
+            return
+        }
+        if stopsHere {
+            startCurrent(play: false)
             return
         }
         reportedSubmission = nil
@@ -447,6 +548,7 @@ public final class Player {
     }
 
     private func tick(_ seconds: TimeInterval) {
+        checkSleepTimer()
         guard seconds.isFinite, engine.currentItem != nil, pendingSeek == nil || engine.timeControlStatus == .playing else { return }
         pendingSeek = nil
         if let item = engine.currentItem, itemIDs[ObjectIdentifier(item)] != queue.current?.id { return }
@@ -465,7 +567,7 @@ public final class Player {
     }
 
     private func updateLyricIndex() {
-        let index = lyrics?.lineIndex(at: clock.time + 0.15)
+        let index = lyrics?.lineIndex(at: lyricTime)
         if index != lyricIndex {
             lyricIndex = index
             onLyricLineChange?()
@@ -482,6 +584,7 @@ public final class Player {
 
     private func trackChanged() {
         lyricIndex = nil
+        applyVolume()
         if let song = currentSong { hooks.report(song, false) }
         loadTrackExtras()
         nowPlaying.refresh()

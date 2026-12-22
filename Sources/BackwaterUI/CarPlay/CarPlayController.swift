@@ -34,7 +34,11 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         self.interfaceController = interfaceController
         interfaceController.delegate = self
         isConnected = true
-        Task { await model.start() }
+        model.isCarPlayConnected = true
+        Task {
+            await model.start()
+            await model.syncIfDue(after: AppModel.syncAfterReturn)
+        }
         let nowPlaying = CPNowPlayingTemplate.shared
         nowPlaying.add(self)
         nowPlaying.isUpNextButtonEnabled = true
@@ -49,6 +53,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     public func disconnect() {
         isConnected = false
+        model.isCarPlayConnected = false
         search.stop()
         Self.disconnectHandlers.forEach { $0(self) }
         CPNowPlayingTemplate.shared.remove(self)
@@ -167,6 +172,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         _ = model.library.recentlyAdded
         _ = model.library.playlists
         _ = model.downloads.index.count
+        _ = model.artworkRevision
     }
 
     private func reloadRoot() {

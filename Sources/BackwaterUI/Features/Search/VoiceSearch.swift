@@ -76,7 +76,7 @@ public final class VoiceSearch {
             // A call or an unplugged output during the search may have changed this.
             let resumes = AudioSessionBridge.resumesAfterListening
             AudioSessionBridge.endListening(keepActive: resumes)
-            if resumes { player.resume() }
+            if resumes { player.resumeAfterInterruption() }
         }
 
         let request = SFSpeechAudioBufferRecognitionRequest()

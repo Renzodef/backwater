@@ -31,6 +31,18 @@ public final class LibraryStore {
     @ObservationIgnored private let pendingStore: JSONFileStore<PendingActions>
     @ObservationIgnored private var detailCache: [String: AlbumDetail] = [:]
     @ObservationIgnored private var seeded: [String: Any] = [:]
+    @ObservationIgnored var onStarsChanged: () -> Void = {}
+    @ObservationIgnored var onSongsLoaded: ([Song]) -> Void = { _ in }
+    @ObservationIgnored private var shownKeys: Set<String> = []
+    @ObservationIgnored private var starChanges = 0
+    @ObservationIgnored private var starsInFlight = 0
+    /// True once the server's list of favorites is the one shown. An empty or stored list must not remove downloads.
+    @ObservationIgnored var hasServerStars = false
+    @ObservationIgnored private var starsDiscarded = false
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    @ObservationIgnored private var keptLyricsGeneration = 0
+    @ObservationIgnored private var homeTask: Task<Bool, Never>?
+    @ObservationIgnored private var libraryTask: Task<Bool, Never>?
 
     public init(paths: AppPaths) {
         cache = DiskCache(directory: paths.apiCache)
@@ -50,57 +62,130 @@ public final class LibraryStore {
         setStarred(Starred())
         hasLoadedHome = false
         detailCache = [:]
+        shownKeys = []
     }
 
     // MARK: Loading
 
-    private func load<Value: Codable & Sendable>(_ key: String, apply: @MainActor (Value) -> Void,
-                                                 fetch: (SubsonicClient) async throws -> Value) async {
-        if let cached = await cache.value(Value.self, for: key) { apply(cached) }
-        guard let client, !isOffline() else { return }
+    /// Shows the stored copy the first time, then the server's. Returns whether the server answered.
+    private func load<Value: Codable & Sendable>(_ key: String, quietly: Bool, apply: @MainActor (Value) -> Void,
+                                                 isCurrent: @MainActor (_ isFresh: Bool) -> Bool = { _ in true },
+                                                 fetch: (SubsonicClient) async throws -> Value) async -> Bool {
+        if !shownKeys.contains(key) {
+            let cached = await cache.value(Value.self, for: key)
+            if let cached, shownKeys.insert(key).inserted, isCurrent(false) { apply(cached) }
+        }
+        guard let client, !isOffline() else { return false }
         do {
             let fresh = try await fetch(client)
+            guard client.baseURL == self.client?.baseURL, client.credentials == self.client?.credentials else { return false }
+            guard isCurrent(true) else { return true }
+            shownKeys.insert(key)
             apply(fresh)
             await cache.store(fresh, for: key)
+            return true
         } catch let error as SubsonicError where !error.isConnectivity {
-            notice = error.localizedDescription
+            if !quietly { notice = error.localizedDescription }
         } catch {}
+        return false
     }
 
-    public func refreshHome() async {
-        guard !isLoadingHome else { return }
+    /// Ends the requests of a server or address that is no longer used.
+    func cancelLoading() {
+        homeTask?.cancel()
+        libraryTask?.cancel()
+        flushTask?.cancel()
+    }
+
+    /// Waits for a request that is already running. One that was cancelled has no answer, so the caller starts again.
+    private func running<Value>(_ task: () -> Task<Value, Never>?) async -> Value? {
+        while let current = task() {
+            let value = await current.value
+            if !current.isCancelled { return value }
+        }
+        return nil
+    }
+
+    /// `keepsDiscover` leaves the random shelf alone, so it does not change under the reader's eyes.
+    @discardableResult
+    public func refreshHome(quietly: Bool = false, keepsDiscover: Bool = false) async -> Bool {
+        if let result = await running({ homeTask }) { return result }
+        let task = Task { await loadHome(quietly: quietly, keepsDiscover: keepsDiscover) }
+        homeTask = task
+        return await task.value
+    }
+
+    private func loadHome(quietly: Bool, keepsDiscover: Bool) async -> Bool {
         isLoadingHome = true
         defer {
             isLoadingHome = false
             hasLoadedHome = true
+            homeTask = nil
         }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.load("home.newest", apply: { self.recentlyAdded = $0 }) { try await $0.albums(.newest, size: 24) } }
-            group.addTask { await self.load("home.recent", apply: { self.recentlyPlayed = $0 }) { try await $0.albums(.recent, size: 18) } }
-            group.addTask { await self.load("home.frequent", apply: { self.mostPlayed = $0 }) { try await $0.albums(.frequent, size: 18) } }
-            group.addTask { await self.load("home.random", apply: { self.discover = $0 }) { try await $0.albums(.random, size: 18) } }
-            group.addTask { await self.refreshStarred() }
-            group.addTask { await self.refreshPlaylists() }
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await self.load("home.newest", quietly: quietly, apply: { self.recentlyAdded = $0 }) { try await $0.albums(.newest, size: 24) } }
+            group.addTask { await self.load("home.recent", quietly: quietly, apply: { self.recentlyPlayed = $0 }) {
+                await self.flushPending()
+                return try await $0.albums(.recent, size: 18)
+            } }
+            group.addTask { await self.load("home.frequent", quietly: quietly, apply: { self.mostPlayed = $0 }) { try await $0.albums(.frequent, size: 18) } }
+            if !keepsDiscover || discover.isEmpty {
+                group.addTask { await self.load("home.random", quietly: quietly, apply: { self.discover = $0 }) { try await $0.albums(.random, size: 18) } }
+            }
+            group.addTask { await self.refreshStarred(quietly: quietly) }
+            group.addTask { await self.refreshPlaylists(quietly: quietly) }
+            return await group.reduce(true) { $0 && $1 }
         }
-        await flushPending()
     }
 
-    public func refreshLibrary() async {
-        guard !isLoadingLibrary else { return }
+    @discardableResult
+    public func refreshLibrary(quietly: Bool = false) async -> Bool {
+        if let result = await running({ libraryTask }) { return result }
+        let task = Task { await loadLibrary(quietly: quietly) }
+        libraryTask = task
+        return await task.value
+    }
+
+    private func loadLibrary(quietly: Bool) async -> Bool {
         isLoadingLibrary = true
-        defer { isLoadingLibrary = false }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.load("artists", apply: { self.artists = $0 }) { try await $0.artists() } }
-            group.addTask { await self.load("albums", apply: { self.albums = $0 }) { try await $0.allAlbums() } }
+        defer {
+            isLoadingLibrary = false
+            libraryTask = nil
+        }
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await self.load("artists", quietly: quietly, apply: { self.artists = $0 }) { try await $0.artists() } }
+            group.addTask { await self.load("albums", quietly: quietly, apply: { self.albums = $0 }) { try await $0.allAlbums() } }
+            return await group.reduce(true) { $0 && $1 }
         }
     }
 
-    public func refreshStarred() async {
-        await load("starred", apply: { self.setStarred($0) }) { try await $0.starred() }
+    @discardableResult
+    public func refreshStarred(quietly: Bool = false) async -> Bool {
+        var succeeded = false
+        repeat {
+            let changes = starChanges
+            starsDiscarded = false
+            succeeded = await load("starred", quietly: quietly, apply: { self.setStarred($0) }, isCurrent: { isFresh in
+                // A heart touched while the server was answering is newer than the answer.
+                let isCurrent = self.starChanges == changes && self.starsInFlight == 0
+                if isFresh {
+                    self.hasServerStars = isCurrent
+                    self.starsDiscarded = !isCurrent
+                }
+                return isCurrent
+            }) {
+                await self.flushPending()
+                // Without a heart that is still waiting here, the server's list would be out of date.
+                guard !self.pending.hasStars else { throw SubsonicError.unreachable("") }
+                return try await $0.starred()
+            }
+        } while starsDiscarded && starsInFlight == 0
+        return succeeded
     }
 
-    public func refreshPlaylists() async {
-        await load("playlists", apply: { self.playlists = $0 }) { try await $0.playlists() }
+    @discardableResult
+    public func refreshPlaylists(quietly: Bool = false) async -> Bool {
+        await load("playlists", quietly: quietly, apply: { self.playlists = $0 }) { try await $0.playlists() }
     }
 
     func setStarred(_ value: Starred) {
@@ -123,6 +208,7 @@ public final class LibraryStore {
                 let detail = try await client.album(id: id)
                 await cache.store(detail, for: key)
                 detailCache[id] = detail
+                onSongsLoaded(detail.songs)
                 return detail
             } catch let error as SubsonicError where error.isConnectivity {}
         }
@@ -150,7 +236,9 @@ public final class LibraryStore {
 
     public func playlistDetail(id: String) async throws -> PlaylistDetail {
         do {
-            return try await detail("playlist.\(id)") { try await $0.playlist(id: id) }
+            let detail = try await detail("playlist.\(id)") { try await $0.playlist(id: id) }
+            onSongsLoaded(detail.songs)
+            return detail
         } catch {
             if let stored = offlinePlaylist(id) { return stored }
             throw error
@@ -167,13 +255,16 @@ public final class LibraryStore {
     }
 
     public func cacheLyrics(for songs: [Song]) async {
+        let generation = keptLyricsGeneration
         for song in songs {
             guard let lyrics = await lyrics(for: song) else { continue }
+            guard generation == keptLyricsGeneration else { return }
             await keptLyrics.store(lyrics, for: "lyrics.\(song.id)")
         }
     }
 
     func removeKeptLyrics() async {
+        keptLyricsGeneration += 1
         await keptLyrics.removeAll()
     }
 
@@ -248,10 +339,16 @@ public final class LibraryStore {
 
     private func commitStar(_ updated: Starred, _ target: StarTarget, _ value: Bool) {
         setStarred(updated)
+        starChanges += 1
+        starsInFlight += 1
         Task {
             await cache.store(updated, for: "starred")
             await send(.star(target, value))
+            starsInFlight -= 1
+            starChanges += 1
+            if starsDiscarded, starsInFlight == 0 { await refreshStarred(quietly: true) }
         }
+        onStarsChanged()
     }
 
     func report(song: Song, submission: Bool) {
@@ -298,12 +395,30 @@ public final class LibraryStore {
         }
     }
 
+    /// What was not sent belongs to the account that is leaving.
+    func forgetPending() async {
+        flushTask?.cancel()
+        await flushTask?.value
+        pending = PendingActions()
+        await pendingStore.delete()
+    }
+
     func loadPending() async {
         pending = await pendingStore.load() ?? PendingActions()
     }
 
+    /// Sends what was done offline. Whoever needs an up-to-date answer waits for this first.
     public func flushPending() async {
-        guard let client, !isOffline(), !pending.isEmpty else { return }
+        if await running({ flushTask }) != nil { return }
+        guard !pending.isEmpty else { return }
+        let task = Task { await sendPending() }
+        flushTask = task
+        await task.value
+    }
+
+    private func sendPending() async {
+        defer { flushTask = nil }
+        guard let client, !isOffline() else { return }
         while let action = pending.removeFirst() {
             do {
                 try await perform(action, client)

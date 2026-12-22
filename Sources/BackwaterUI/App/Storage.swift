@@ -30,6 +30,7 @@ public struct AppPaths: Sendable {
     var pendingActions: URL { support.appending(path: "pending-actions.json") }
     var downloadIndex: URL { support.appending(path: "downloads/index.json") }
     var downloadJobs: URL { support.appending(path: "downloads/jobs.json") }
+    var favoriteDownloads: URL { support.appending(path: "downloads/favorites.json") }
     var downloadFiles: URL { support.appending(path: "downloads/files") }
     var pinnedArtwork: URL { support.appending(path: "downloads/artwork") }
     var pinnedLyrics: URL { support.appending(path: "downloads/lyrics") }

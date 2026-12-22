@@ -65,7 +65,12 @@ enum Snapshots {
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
-        await shot("16-settings", phone, dark: false, content: .settings) { _ in }
+        await shot("16-settings", CGSize(width: 460, height: 2060), dark: false, content: .settings) { _ in }
+        await shot("19-account", phone, dark: true, content: .account) { _ in }
+        await shot("20-sleep-timer", phone, dark: false, prepare: {
+            $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
+            $0.preferences.lyricsSize = .extraLarge
+        }) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("17-onboarding", phone, dark: false, signedOut: true) { _ in }
         await shot("18-onboarding-dark", phone, dark: true, signedOut: true) { _ in }
 
@@ -79,11 +84,13 @@ enum Snapshots {
     enum Content {
         case root
         case settings
+        case account
     }
 
     static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false,
-                     content: Content = .root, configure: (Router) -> Void) async {
+                     content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
         let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true)
+        prepare(model)
         let router = Router()
         router.layout = layout
         configure(router)
@@ -93,6 +100,8 @@ enum Snapshots {
             view = AnyView(BackwaterRootView(model: model, layout: layout, router: router))
         case .settings:
             view = AnyView(SettingsView().environment(model).environment(router).tint(Theme.accent))
+        case .account:
+            view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
         }
         let framed = view
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: layout == .compact ? 50 : 0) }
