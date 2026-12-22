@@ -1,7 +1,7 @@
 #if os(iOS) && CARPLAY_LYRICS
 import CarPlay
-import RisaccaKit
-import RisaccaUI
+import BackwaterKit
+import BackwaterUI
 import UIKit
 
 @MainActor

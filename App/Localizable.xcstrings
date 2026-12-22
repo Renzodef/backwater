@@ -1221,12 +1221,12 @@
         }
       }
     },
-    "Open Risacca on your iPhone to connect to your server.": {
+    "Open Backwater on your iPhone to connect to your server.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri Risacca su iPhone per connetterti al server."
+            "value": "Apri Backwater su iPhone per connetterti al server."
           }
         }
       }
@@ -1581,12 +1581,12 @@
         }
       }
     },
-    "Risacca is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
+    "Backwater is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Risacca è software libero e open source, rilasciato con licenza MIT. Non è affiliato a Navidrome."
+            "value": "Backwater è software libero e open source, rilasciato con licenza MIT. Non è affiliato a Navidrome."
           }
         }
       }

@@ -1,0 +1,147 @@
+import BackwaterKit
+import SwiftUI
+
+struct RegularShell: View {
+    let namespace: Namespace.ID
+
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        NavigationSplitView {
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
+        } detail: {
+            NavigationStack(path: $router.detailPath) {
+                detailRoot.routeDestinations()
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.player.currentSong != nil {
+                PlayerBar(namespace: namespace)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Theme.Motion.settle, value: model.player.currentSong == nil)
+        .onChange(of: router.sidebar) { _, _ in router.detailPath.removeAll() }
+    }
+
+    @ViewBuilder private var detailRoot: some View {
+        switch router.sidebar ?? .home {
+        case .home: HomeView()
+        case .search: SearchView()
+        case .section(let section): LibrarySectionView(section: section)
+        case .playlist(let playlist): PlaylistDetailView(playlist: playlist).id(playlist.id)
+        }
+    }
+}
+
+private struct Sidebar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        List(selection: $router.sidebar) {
+            Section {
+                Label("Home", systemImage: "house").tag(SidebarItem.home)
+                Label("Search", systemImage: "magnifyingglass").tag(SidebarItem.search)
+            }
+            Section("Library") {
+                ForEach(LibrarySection.allCases, id: \.self) { section in
+                    Label(section.title, systemImage: section.symbol).tag(SidebarItem.section(section))
+                }
+            }
+            if !model.library.playlists.isEmpty, !model.isOffline {
+                Section("Playlists") {
+                    ForEach(model.library.playlists) { playlist in
+                        Label {
+                            Text(verbatim: playlist.name)
+                        } icon: {
+                            Image(systemName: "music.note.list")
+                        }
+                        .tag(SidebarItem.playlist(playlist))
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle(Text(verbatim: "Backwater"))
+        .toolbar {
+            ToolbarItem {
+                Button("Settings", systemImage: "gearshape") { router.isSettingsPresented = true }
+            }
+        }
+    }
+}
+
+struct PlayerBar: View {
+    let namespace: Namespace.ID
+
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let player = model.player
+        if let song = player.currentSong {
+            HStack(spacing: Theme.Space.large) {
+                Button {
+                    router.showNowPlaying()
+                } label: {
+                    HStack(spacing: Theme.Space.medium) {
+                        ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 5)
+                            .frame(width: 48, height: 48)
+                        #if os(iOS)
+                            .matchedTransitionSource(id: "nowPlaying", in: namespace)
+                        #endif
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(song.title)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
+                            Text(song.artist ?? "")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.inkSoft)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(PressableStyle(scale: 0.99))
+                .accessibilityHint("Opens the player")
+
+                VStack(spacing: 0) {
+                    HStack(spacing: Theme.Space.small) {
+                        Button("Previous", systemImage: "backward.fill") { player.previous() }
+                            .buttonStyle(IconButtonStyle(size: 40))
+                        PlayPauseButton(font: .title2, frame: 44)
+                        Button("Next", systemImage: "forward.fill") { player.next() }
+                            .buttonStyle(IconButtonStyle(size: 40))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    Scrubber(clock: player.clock, showsTimes: false) { player.seek(to: $0) }
+                        .frame(height: 14)
+                        .foregroundStyle(Theme.ink)
+                }
+                .frame(maxWidth: 420)
+
+                HStack(spacing: Theme.Space.tight) {
+                    FavoriteButton(song: song)
+                    Button("Lyrics", systemImage: "text.quote") { router.showNowPlaying(.lyrics) }
+                        .buttonStyle(IconButtonStyle(size: 40))
+                    Button("Queue", systemImage: "list.bullet") { router.showNowPlaying(.queue) }
+                        .buttonStyle(IconButtonStyle(size: 40))
+                }
+                .foregroundStyle(Theme.inkSoft)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.horizontal, Theme.Space.screen)
+            .padding(.vertical, Theme.Space.small)
+            .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
+            .padding(.horizontal, Theme.Space.medium)
+            .padding(.bottom, Theme.Space.small)
+        }
+    }
+}

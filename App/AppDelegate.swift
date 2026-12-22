@@ -1,5 +1,5 @@
 #if os(iOS)
-import RisaccaUI
+import BackwaterUI
 import UIKit
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -18,5 +18,5 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-final class CarPlaySceneDelegate: RisaccaCarPlaySceneDelegate {}
+final class CarPlaySceneDelegate: BackwaterCarPlaySceneDelegate {}
 #endif

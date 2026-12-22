@@ -2,28 +2,28 @@
 import PackageDescription
 
 let package = Package(
-    name: "Risacca",
+    name: "Backwater",
     defaultLocalization: "en",
     platforms: [.iOS("26.0"), .macOS("26.0")],
     products: [
-        .library(name: "RisaccaKit", targets: ["RisaccaKit"]),
-        .library(name: "RisaccaUI", targets: ["RisaccaUI"]),
+        .library(name: "BackwaterKit", targets: ["BackwaterKit"]),
+        .library(name: "BackwaterUI", targets: ["BackwaterUI"]),
     ],
     targets: [
-        .target(name: "RisaccaKit"),
+        .target(name: "BackwaterKit"),
         .target(
-            name: "RisaccaUI",
-            dependencies: ["RisaccaKit"],
+            name: "BackwaterUI",
+            dependencies: ["BackwaterKit"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .executableTarget(
-            name: "risacca-snapshots",
-            dependencies: ["RisaccaUI"],
+            name: "backwater-snapshots",
+            dependencies: ["BackwaterUI"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
-            name: "RisaccaKitTests",
-            dependencies: ["RisaccaKit"]
+            name: "BackwaterKitTests",
+            dependencies: ["BackwaterKit"]
         ),
     ]
 )

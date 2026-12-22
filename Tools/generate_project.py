@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Regenerate Risacca.xcodeproj (Python standard library only)."""
+"""Regenerate Backwater.xcodeproj (Python standard library only)."""
 import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAME = "Risacca"
-BUNDLE_ID = "app.risacca.music"
+NAME = "Backwater"
+BUNDLE_ID = "app.backwater.music"
 VERSION = "0.1.0"
-PRODUCTS = ("RisaccaKit", "RisaccaUI")
+PRODUCTS = ("BackwaterKit", "BackwaterUI")
 
 
 def ident(value):
@@ -49,8 +49,8 @@ def main():
             "LOCALIZATION_PREFERS_STRING_CATALOGS": "YES",
             "SWIFT_EMIT_LOC_STRINGS": "YES",
             "SWIFT_VERSION": "5.0",
-            "RISACCA_FEATURE_FLAGS": "CARPLAY_LYRICS",
-            "RISACCA_IOS_ENTITLEMENTS": '"Config/Risacca-iOS.entitlements"',
+            "BACKWATER_FEATURE_FLAGS": "CARPLAY_LYRICS",
+            "BACKWATER_IOS_ENTITLEMENTS": '"Config/Backwater-iOS.entitlements"',
         }
         if config == "Debug":
             project |= {
@@ -58,14 +58,14 @@ def main():
                 "ENABLE_TESTABILITY": "YES",
                 "ONLY_ACTIVE_ARCH": "YES",
                 "SWIFT_OPTIMIZATION_LEVEL": '"-Onone"',
-                "SWIFT_ACTIVE_COMPILATION_CONDITIONS": '"$(inherited) DEBUG $(RISACCA_FEATURE_FLAGS)"',
+                "SWIFT_ACTIVE_COMPILATION_CONDITIONS": '"$(inherited) DEBUG $(BACKWATER_FEATURE_FLAGS)"',
             }
         else:
             project |= {
                 "DEBUG_INFORMATION_FORMAT": '"dwarf-with-dsym"',
                 "SWIFT_COMPILATION_MODE": "wholemodule",
                 "VALIDATE_PRODUCT": "YES",
-                "SWIFT_ACTIVE_COMPILATION_CONDITIONS": '"$(inherited) $(RISACCA_FEATURE_FLAGS)"',
+                "SWIFT_ACTIVE_COMPILATION_CONDITIONS": '"$(inherited) $(BACKWATER_FEATURE_FLAGS)"',
             }
         put("project:" + config, f"isa = XCBuildConfiguration; buildSettings = {{ {settings(project)} }}; name = {config};")
         target = {
@@ -82,8 +82,8 @@ def main():
             "GENERATE_INFOPLIST_FILE": "NO",
             '"INFOPLIST_FILE[sdk=iphone*]"': '"Config/Info-iOS.plist"',
             '"INFOPLIST_FILE[sdk=macosx*]"': '"Config/Info-macOS.plist"',
-            '"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]"': '"$(RISACCA_IOS_ENTITLEMENTS)"',
-            '"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]"': '"Config/Risacca-macOS.entitlements"',
+            '"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]"': '"$(BACKWATER_IOS_ENTITLEMENTS)"',
+            '"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]"': '"Config/Backwater-macOS.entitlements"',
             '"ENABLE_HARDENED_RUNTIME[sdk=macosx*]"': "YES",
             "CODE_SIGN_STYLE": "Automatic",
             "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
@@ -95,7 +95,7 @@ def main():
     for prefix in ("project", "target"):
         put(prefix + "Configs", f"isa = XCConfigurationList; buildConfigurations = ({ident(prefix + ':Debug')},{ident(prefix + ':Release')},); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;")
 
-    exceptions = put("configExceptions", f'isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = ("Info-iOS.plist","Info-macOS.plist","Risacca-iOS.entitlements","Risacca-iOS-CarPlay.entitlements","Risacca-macOS.entitlements",); target = {ident("target")};')
+    exceptions = put("configExceptions", f'isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = ("Info-iOS.plist","Info-macOS.plist","Backwater-iOS.entitlements","Backwater-iOS-CarPlay.entitlements","Backwater-macOS.entitlements",); target = {ident("target")};')
     objects[:] = [line.replace('path = Config; sourceTree = "<group>";', f'exceptions = ({exceptions},); path = Config; sourceTree = "<group>";') for line in objects]
     dependencies = ",".join(ident("dependency:" + product) for product in PRODUCTS)
     put("target", f'''isa = PBXNativeTarget; buildConfigurationList = {ident("targetConfigs")};
