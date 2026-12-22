@@ -28,7 +28,11 @@ audio entitlement, `com.apple.developer.carplay-audio`. You request it from
 Apple at <https://developer.apple.com/carplay/>. Approval is per account and
 can take a while.
 
-Once you have it, build with the CarPlay entitlements file:
+After approval, open your App ID in the Apple Developer site, tick **CarPlay
+Audio App (CarPlay framework)** and save. The App Store Connect API cannot do
+this step. It invalidates your provisioning profiles, so create a new one.
+
+Then build with the CarPlay entitlements file:
 
 ```sh
 xcodebuild -project Backwater.xcodeproj -scheme Backwater \
