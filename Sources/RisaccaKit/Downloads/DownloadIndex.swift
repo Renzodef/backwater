@@ -1,0 +1,116 @@
+import Foundation
+
+public struct DownloadedSong: Codable, Identifiable, Hashable, Sendable {
+    public var song: Song
+    public var fileName: String
+    public var bytes: Int64
+    public var addedAt: Date
+
+    public var id: String { song.id }
+
+    public init(song: Song, fileName: String, bytes: Int64, addedAt: Date = Date()) {
+        self.song = song
+        self.fileName = fileName
+        self.bytes = bytes
+        self.addedAt = addedAt
+    }
+}
+
+public struct DownloadIndex: Codable, Equatable, Sendable {
+    public private(set) var songs: [String: DownloadedSong] = [:]
+    public private(set) var pinnedAlbums: [String: Album] = [:]
+    public private(set) var pinnedPlaylists: [String: Playlist] = [:]
+
+    public init() {}
+
+    public var totalBytes: Int64 { songs.values.reduce(0) { $0 + $1.bytes } }
+
+    public var count: Int { songs.count }
+
+    public func contains(_ songID: String) -> Bool { songs[songID] != nil }
+
+    public func fileName(for songID: String) -> String? { songs[songID]?.fileName }
+
+    public mutating func add(_ entry: DownloadedSong) {
+        songs[entry.id] = entry
+    }
+
+    @discardableResult
+    public mutating func remove(songID: String) -> DownloadedSong? {
+        songs.removeValue(forKey: songID)
+    }
+
+    public mutating func pin(_ album: Album) {
+        pinnedAlbums[album.id] = album
+    }
+
+    public mutating func pin(_ playlist: Playlist) {
+        pinnedPlaylists[playlist.id] = playlist
+    }
+
+    public mutating func unpinAlbum(_ id: String) {
+        pinnedAlbums.removeValue(forKey: id)
+    }
+
+    public mutating func unpinPlaylist(_ id: String) {
+        pinnedPlaylists.removeValue(forKey: id)
+    }
+
+    public mutating func removeAll() {
+        songs.removeAll()
+        pinnedAlbums.removeAll()
+        pinnedPlaylists.removeAll()
+    }
+
+    public var allSongs: [Song] {
+        songs.values.sorted { $0.addedAt > $1.addedAt }.map(\.song)
+    }
+
+    public func songs(inAlbum albumID: String) -> [Song] {
+        songs.values.map(\.song).filter { $0.albumId == albumID }.sorted {
+            (($0.discNumber ?? 1), ($0.track ?? 0), $0.title) < (($1.discNumber ?? 1), ($1.track ?? 0), $1.title)
+        }
+    }
+
+    public var albums: [Album] {
+        let grouped = Dictionary(grouping: songs.values.filter { $0.song.albumId != nil }) { $0.song.albumId! }
+        return grouped.map { id, entries in
+            let first = entries[0].song
+            var album = pinnedAlbums[id] ?? Album(id: id, name: first.album ?? "", artist: first.artist, artistId: first.artistId,
+                                                  coverArt: first.coverArt, year: first.year, genre: first.genre)
+            album.songCount = entries.count
+            album.duration = entries.reduce(0) { $0 + ($1.song.duration ?? 0) }
+            album.created = entries.map(\.addedAt).max()
+            return album
+        }.sorted(by: SortOrder(key: .dateAdded, ascending: false))
+    }
+
+    public var artists: [Artist] {
+        let grouped = Dictionary(grouping: albums.filter { $0.artistId != nil }) { $0.artistId! }
+        return grouped.map { id, albums in
+            Artist(id: id, name: albums[0].artist ?? "", albumCount: albums.count, coverArt: albums[0].coverArt)
+        }.sorted(by: SortOrder(key: .name, ascending: true))
+    }
+}
+
+public actor JSONFileStore<Value: Codable & Sendable> {
+    private let url: URL
+
+    public init(url: URL) {
+        self.url = url
+    }
+
+    public func load() -> Value? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? RisaccaCoding.decoder().decode(Value.self, from: data)
+    }
+
+    public func save(_ value: Value) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try RisaccaCoding.encoder().encode(value).write(to: url, options: .atomic)
+    }
+
+    public func delete() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
