@@ -51,6 +51,10 @@ def main():
             "SWIFT_VERSION": "5.0",
             "BACKWATER_FEATURE_FLAGS": "CARPLAY_LYRICS",
             "BACKWATER_IOS_ENTITLEMENTS": '"Config/Backwater-iOS.entitlements"',
+            "BACKWATER_SIGN_STYLE": "Automatic",
+            "BACKWATER_SIGN_IDENTITY": '"Apple Development"',
+            "BACKWATER_TEAM": '""',
+            "BACKWATER_PROFILE": '""',
         }
         if config == "Debug":
             project |= {
@@ -85,7 +89,10 @@ def main():
             '"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]"': '"$(BACKWATER_IOS_ENTITLEMENTS)"',
             '"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]"': '"Config/Backwater-macOS.entitlements"',
             '"ENABLE_HARDENED_RUNTIME[sdk=macosx*]"': "YES",
-            "CODE_SIGN_STYLE": "Automatic",
+            "CODE_SIGN_STYLE": '"$(BACKWATER_SIGN_STYLE)"',
+            "CODE_SIGN_IDENTITY": '"$(BACKWATER_SIGN_IDENTITY)"',
+            "DEVELOPMENT_TEAM": '"$(BACKWATER_TEAM)"',
+            "PROVISIONING_PROFILE_SPECIFIER": '"$(BACKWATER_PROFILE)"',
             "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
             "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
             '"LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]"': '"$(inherited) @executable_path/Frameworks"',

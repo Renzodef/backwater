@@ -15,7 +15,7 @@
 | `App` | The app target: entry point, app delegate, assets, translations, privacy manifest, CarPlay lyrics. |
 | `Config` | `Info.plist` files and entitlements for iOS and macOS. |
 | `Tests/BackwaterKitTests` | Unit tests for the core, written with Swift Testing. |
-| `Tools` | `generate_project.py` and `make_icon.swift`. |
+| `Tools` | `generate_project.py`, `make_icon.swift` and `testflight.py`. |
 
 The app target is a thin shell. Logic belongs in `BackwaterKit`, where it can
 be tested without a simulator. Views and platform code belong in `BackwaterUI`.
@@ -79,7 +79,51 @@ files.
 | `BACKWATER_FEATURE_FLAGS` | `CARPLAY_LYRICS` | Compilation flags. Set it to nothing to leave the CarPlay lyrics screen out. |
 | `BACKWATER_IOS_ENTITLEMENTS` | `Config/Backwater-iOS.entitlements` | Use `Config/Backwater-iOS-CarPlay.entitlements` once Apple has granted the CarPlay audio entitlement. |
 
-Both can be passed on the `xcodebuild` command line. See [CarPlay](carplay.md).
+| `BACKWATER_SIGN_STYLE` | `Automatic` | `Manual` for a distribution build signed with a provisioning profile. |
+| `BACKWATER_SIGN_IDENTITY` | `Apple Development` | The signing certificate, for example `Apple Distribution`. |
+| `BACKWATER_TEAM` | empty | Your Apple Developer team ID. |
+| `BACKWATER_PROFILE` | empty | The name of the provisioning profile, for manual signing. |
+
+All of them can be passed on the `xcodebuild` command line. They only affect
+the app target, so the package targets build as usual. See [CarPlay](carplay.md)
+for the first two.
+
+## TestFlight
+
+`Tools/testflight.py` archives the iOS app, signs it with your distribution
+certificate, uploads it to App Store Connect and waits until Apple has
+processed the build. It uses only the Python standard library.
+
+```sh
+python3 Tools/testflight.py
+```
+
+Before the first run you need, in your own Apple Developer account:
+
+- an app record in App Store Connect and its bundle identifier, set in
+  `Tools/generate_project.py`;
+- an Apple Distribution certificate in your keychain;
+- an App Store provisioning profile for the bundle identifier, installed where
+  Xcode looks for profiles;
+- an App Store Connect API key that can upload builds.
+
+The script reads them from a JSON file outside the repository,
+`~/Library/Application Support/BackwaterSigning/config.json`, or from the path
+in `BACKWATER_SIGNING_CONFIG`:
+
+| Key | Content |
+| --- | --- |
+| `key_id`, `issuer_id`, `key_path` | The App Store Connect API key and the path of its `.p8` file |
+| `team_id` | Your team ID |
+| `app_id` | The numeric ID of the app in App Store Connect |
+| `profile` | The name of the App Store provisioning profile |
+| `bundle_id` | Optional. Default `app.backwater.music` |
+| `identity` | Optional. Default `Apple Distribution` |
+| `beta_group_id` | Optional. A TestFlight group to add the build to. Not needed for a group that receives every build |
+
+The build number is the highest one on App Store Connect plus one, unless you
+pass `--build`. The CarPlay lyrics screen is left out unless you pass
+`--carplay-lyrics`. Output goes to `build/`, which Git ignores.
 
 ## Conventions
 
