@@ -42,6 +42,8 @@ public final class Player {
         public var persist: (PlayerSnapshot) -> Void = { _ in }
         public var setStarred: (Song, Bool) -> Void = { _, _ in }
         public var isStarred: (Song) -> Bool = { _ in false }
+        /// Runs before a song that failed is tried again, to find out whether another source is needed.
+        public var prepareRetry: (Song) async -> Void = { _ in }
         public var volume: (Song) -> Float = { _ in 1 }
         public var lyricsOffset: () -> TimeInterval = { 0 }
 
@@ -513,7 +515,13 @@ public final class Player {
         }
         if retriedItem != id {
             retriedItem = id
-            startCurrent(play: wantsToPlay, at: clock.time)
+            guard let song = currentSong else { return }
+            Task {
+                await hooks.prepareRetry(song)
+                // A command given in the meantime has already started something else.
+                guard retriedItem == id, queue.current?.id == id else { return }
+                startCurrent(play: wantsToPlay, at: clock.time)
+            }
             return
         }
         consecutiveFailures += 1

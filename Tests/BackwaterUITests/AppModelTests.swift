@@ -392,4 +392,50 @@ extension AppModelTesting {
         #expect(model.isReachable)
         #expect(new.count("scrobble") == 0)
     }
+
+    // MARK: A server that cannot convert music
+
+    @Test func downloadsTheOriginalWhenTheServerCannotConvert() async throws {
+        let server = try await FakeServer()
+        server.update { $0.cannotConvert = true }
+        let model = try await signedIn(server)
+        model.preferences.downloadQuality = .high
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(model.downloads.failed.isEmpty)
+        #expect(model.downloads.index.fileName(for: "a11")?.hasSuffix(".wav") == true)
+
+        // The next album is not asked for twice.
+        let before = server.count("stream")
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        #expect(await eventually { model.downloads.index.count == 4 })
+        #expect(server.count("stream") == before + 2)
+    }
+
+    // MARK: A server that refuses too many covers at once
+
+    private func missingCovers(_ count: Int, from model: AppModel) async -> Int {
+        await withTaskGroup(of: Bool.self) { group in
+            for index in 0..<count {
+                group.addTask { await model.artwork.artwork(id: "cover-x\(index)", size: .thumbnail) == nil }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+    }
+
+    @Test func asksForAFewCoversAtATime() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let before = server.count("getCoverArt")
+        server.update { $0.coverLimit = 4; $0.delays["getCoverArt"] = 0.03 }
+        #expect(await missingCovers(60, from: model) == 0)
+        #expect(server.count("getCoverArt") == before + 60)
+    }
+
+    @Test func asksAgainForACoverTheServerWasTooBusyFor() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.coversToRefuse = 3 }
+        #expect(await missingCovers(8, from: model) == 0)
+    }
 }

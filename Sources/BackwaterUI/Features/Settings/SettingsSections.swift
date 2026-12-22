@@ -30,6 +30,14 @@ struct ByteCount: View {
     }
 }
 
+/// Shown while the chosen quality cannot be used.
+private struct ConversionNote: View {
+    var body: some View {
+        Text("Your server cannot convert music right now, so Backwater uses the original files.")
+            .foregroundStyle(Theme.ink)
+    }
+}
+
 private struct QualityOptions: View {
     var body: some View {
         ForEach(StreamQuality.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -129,7 +137,10 @@ struct PlaybackSettings: View {
         } header: {
             Text("Playback")
         } footer: {
-            Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                if !model.serverConverts { ConversionNote() }
+                Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
+            }
         }
         Section {
             Picker("Even volume", selection: $preferences.leveling) {
@@ -248,7 +259,10 @@ struct DownloadSettings: View {
         } header: {
             Text("Downloads")
         } footer: {
-            Text("With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.")
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                if !model.serverConverts { ConversionNote() }
+                Text("With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.")
+            }
         }
         .onChange(of: preferences.downloadOverCellular) { _, value in downloads.allowsCellular = value }
     }

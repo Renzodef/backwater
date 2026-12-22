@@ -157,6 +157,10 @@ make a quiet song louder than its file.
 cannot play are converted by the server automatically. **High**, **Medium** and
 **Low** ask the server for MP3 at 320, 192 or 128 kbps, which uses less data.
 
+Converting needs ffmpeg on the server. When the server answers with an error,
+Backwater uses the original file, says so in Settings, and asks again a day later.
+Downloads that failed are tried again when you open the app.
+
 ## On the Mac
 
 The Mac app has the same screens in a window with a sidebar. The **Playback**

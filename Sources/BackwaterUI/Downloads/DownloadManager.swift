@@ -13,6 +13,14 @@ public enum DownloadState: Equatable, Sendable {
 struct DownloadJob: Codable, Sendable {
     var song: Song
     var fileExtension: String
+    var isConverted: Bool?
+}
+
+public struct DownloadSource: Sendable {
+    public var url: URL
+    public var fileExtension: String
+    /// True when the server has to convert the song first.
+    public var isConverted: Bool
 }
 
 @MainActor
@@ -22,7 +30,9 @@ public final class DownloadManager {
     public private(set) var progress: [String: Double] = [:]
     public private(set) var failed: Set<String> = []
 
-    @ObservationIgnored public var requestBuilder: (Song) -> (url: URL, fileExtension: String)? = { _ in nil }
+    @ObservationIgnored public var requestBuilder: (Song) -> DownloadSource? = { _ in nil }
+    /// Called when the server answers a request for a converted song with an error.
+    @ObservationIgnored public var onConversionRefused: () -> Void = {}
     @ObservationIgnored public var pinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var unpinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var backgroundCompletion: (() -> Void)?
@@ -76,7 +86,17 @@ public final class DownloadManager {
         return created
     }
 
-    @ObservationIgnored public var allowsCellular = false
+    /// Downloads that are waiting start again, because the system keeps the rule they were created with.
+    @ObservationIgnored public var allowsCellular = false {
+        didSet { if allowsCellular != oldValue, !tasks.isEmpty { restart() } }
+    }
+
+    /// Errors arrive as JSON or XML, often with a successful status.
+    nonisolated static func isMedia(_ response: URLResponse?) -> Bool {
+        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { return false }
+        let type = response.value(forHTTPHeaderField: "Content-Type") ?? ""
+        return !type.contains("json") && !type.contains("xml")
+    }
 
     // MARK: State
 
@@ -128,7 +148,7 @@ public final class DownloadManager {
                 continue
             }
             failed.remove(song.id)
-            jobs[song.id] = DownloadJob(song: song, fileExtension: request.fileExtension)
+            jobs[song.id] = DownloadJob(song: song, fileExtension: request.fileExtension, isConverted: request.isConverted)
             var urlRequest = URLRequest(url: request.url)
             urlRequest.allowsCellularAccess = allowsCellular
             let task = session.downloadTask(with: urlRequest)
@@ -245,7 +265,7 @@ public final class DownloadManager {
         progress[songID] = max(value, 0.01)
     }
 
-    fileprivate func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?) {
+    fileprivate func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?, isRefused: Bool) {
         if let current = tasks[songID], current.taskIdentifier != taskIdentifier {
             if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
             return
@@ -257,6 +277,13 @@ public final class DownloadManager {
             return
         }
         guard let temporaryFile, error == nil else {
+            if isRefused, job.isConverted == true {
+                onConversionRefused()
+                if let source = requestBuilder(job.song), !source.isConverted {
+                    download([job.song])
+                    return
+                }
+            }
             if error != "cancelled" { failed.insert(songID) }
             return
         }
@@ -329,9 +356,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
-        let type = (downloadTask.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
-        guard (200..<300).contains(status), !type.contains("json"), !type.contains("xml") else { return }
+        guard DownloadManager.isMedia(downloadTask.response) else { return }
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         let target = staging.appending(path: UUID().uuidString)
         guard (try? FileManager.default.moveItem(at: location, to: target)) != nil else { return }
@@ -343,8 +368,9 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         let file = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
         let cancelled = (error as? URLError)?.code == .cancelled
         let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? String(localized: "The server refused the download.") : nil)
+        let isRefused = error == nil && file == nil
         let identifier = task.taskIdentifier
-        Task { @MainActor [weak manager] in manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message) }
+        Task { @MainActor [weak manager] in manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message, isRefused: isRefused) }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

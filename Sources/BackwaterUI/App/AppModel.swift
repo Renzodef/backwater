@@ -72,6 +72,7 @@ public final class AppModel {
     }
 
     public var isOffline: Bool { preferences.offlineMode || !isReachable }
+    public var isWaitingForWiFi: Bool { isOnExpensiveNetwork && !preferences.downloadOverCellular }
     public var isUsingLocalAddress: Bool { activeURL != nil && activeURL == profile?.localURL }
 
     public var visibleAlbums: [Album] { isOffline ? downloads.index.albums : library.albums }
@@ -90,8 +91,9 @@ public final class AppModel {
         player.hooks.url = { [unowned self] song in
             if let local = downloads.localURL(for: song) { return local }
             guard let client, !isOffline else { return nil }
-            return client.streamURL(for: song, quality: isOnExpensiveNetwork ? preferences.cellularQuality : preferences.streamQuality)
+            return client.streamURL(for: song, quality: streamQuality)
         }
+        player.hooks.prepareRetry = { [unowned self] song in await checkConversion(of: song) }
         player.hooks.lyrics = { [unowned self] in await library.lyrics(for: $0) }
         player.hooks.artwork = { [unowned self] song in
             guard let id = song.coverArt else { return nil }
@@ -110,11 +112,36 @@ public final class AppModel {
         }
         downloads.requestBuilder = { [unowned self] song in
             guard let client, !isOffline else { return nil }
-            let quality = preferences.downloadQuality
-            return (client.streamURL(for: song, quality: quality), client.storedFileExtension(for: song, quality: quality))
+            let quality = available(preferences.downloadQuality)
+            return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
+                                  isConverted: client.converts(song, quality: quality))
         }
+        downloads.onConversionRefused = { [unowned self] in preferences.conversionRefused = Date() }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
+    }
+
+    // MARK: Quality
+
+    /// False for a day after the server failed to convert a song, for example because it has no ffmpeg.
+    public var serverConverts: Bool {
+        guard let refused = preferences.conversionRefused else { return true }
+        return Date().timeIntervalSince(refused) > 86_400
+    }
+
+    private func available(_ quality: StreamQuality) -> StreamQuality { serverConverts ? quality : .original }
+
+    private var streamQuality: StreamQuality {
+        available(isOnExpensiveNetwork ? preferences.cellularQuality : preferences.streamQuality)
+    }
+
+    /// Asks for the converted song once more and reads only the start of the answer.
+    private func checkConversion(of song: Song) async {
+        guard let client, !isOffline, downloads.localURL(for: song) == nil, client.converts(song, quality: streamQuality) else { return }
+        let request = URLRequest(url: client.streamURL(for: song, quality: streamQuality), timeoutInterval: 8)
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return }
+        bytes.task.cancel()
+        if !DownloadManager.isMedia(response) { preferences.conversionRefused = Date() }
     }
 
     // MARK: Lifecycle
@@ -145,6 +172,7 @@ public final class AppModel {
         async let connection: Void = refreshConnection()
         async let firstSync: Bool = sync(.launch)
         _ = await (connection, firstSync)
+        if !isOffline { downloads.retryFailed() }
     }
 
     func activate(url: URL, credentials: SubsonicCredentials) async {
@@ -246,6 +274,7 @@ public final class AppModel {
         }
         self.profile = profile
         self.credentials = credentials
+        preferences.conversionRefused = nil
         await library.reset(cache: DiskCache(directory: paths.apiCache))
         await activate(url: reached, credentials: credentials)
         isReachable = true

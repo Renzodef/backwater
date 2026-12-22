@@ -2609,6 +2609,16 @@
         }
       }
     },
+    "Waiting for Wi-Fi. You can allow mobile data in Settings.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa del Wi-Fi. Puoi permettere i dati mobili nelle impostazioni."
+          }
+        }
+      }
+    },
     "Waiting to download": {
       "localizations": {
         "it": {
@@ -2665,6 +2675,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La libreria è vuota"
+          }
+        }
+      }
+    },
+    "Your server cannot convert music right now, so Backwater uses the original files.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo server ora non riesce a convertire la musica, quindi Backwater usa i file originali."
           }
         }
       }

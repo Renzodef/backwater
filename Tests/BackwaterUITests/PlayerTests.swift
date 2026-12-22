@@ -69,6 +69,19 @@ import Testing
         model.player.stop()
     }
 
+    @Test func playsTheOriginalWhenTheServerCannotConvert() async throws {
+        let server = try await FakeServer()
+        server.update { $0.cannotConvert = true; $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        model.preferences.streamQuality = .high
+        model.preferences.cellularQuality = .high
+        model.player.play(try await model.library.albumDetail(id: "a1").songs)
+        #expect(await eventually { model.player.isPlaying })
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(model.player.failure == nil)
+        model.player.stop()
+    }
+
     @Test func continuesFromTheNewAddressWhenTheOldOneHangs() async throws {
         let old = try await FakeServer()
         let new = try await FakeServer()

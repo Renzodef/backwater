@@ -16,6 +16,13 @@ final class FakeServer: @unchecked Sendable {
         var isDown = false
         /// Seconds to wait before answering, by endpoint.
         var delays: [String: Double] = [:]
+        /// Like a server without ffmpeg: a converted song is answered with an error.
+        var cannotConvert = false
+        /// Covers answered at the same time. More than these are refused, like Navidrome does.
+        var coverLimit = Int.max
+        /// How many of the next cover requests are refused.
+        var coversToRefuse = 0
+        var openCovers = 0
         /// Endpoints that drop the connection.
         var broken: Set<String> = []
         var requests: [String: Int] = [:]
@@ -62,13 +69,19 @@ final class FakeServer: @unchecked Sendable {
                   let parts = URLComponents(string: String(target)) else { return connection.cancel() }
             let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { first, _ in first }
             let endpoint = parts.path.replacingOccurrences(of: "/rest/", with: "")
-            let snapshot = lock.withLock {
+            let isCover = endpoint == "getCoverArt"
+            let (snapshot, isRefused) = lock.withLock {
                 self.state.requests[endpoint, default: 0] += 1
-                return self.state
+                guard isCover else { return (self.state, false) }
+                self.state.openCovers += 1
+                let isRefused = self.state.openCovers > self.state.coverLimit || self.state.coversToRefuse > 0
+                self.state.coversToRefuse = max(0, self.state.coversToRefuse - 1)
+                return (self.state, isRefused)
             }
             if snapshot.isDown || snapshot.broken.contains(endpoint) { return connection.cancel() }
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
+            if isRefused { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
             // The system player only streams from servers that can send parts of a file.
             if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
                let start = range.first.flatMap({ Int($0) }), start < body.count {
@@ -77,7 +90,8 @@ final class FakeServer: @unchecked Sendable {
                 body = body.subdata(in: start..<(end + 1))
             }
             let head = "HTTP/1.1 \(status)\r\nAccept-Ranges: bytes\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
-            queue.asyncAfter(deadline: .now() + (snapshot.delays[endpoint] ?? 0)) {
+            queue.asyncAfter(deadline: .now() + (snapshot.delays[endpoint] ?? 0)) { [weak self] in
+                if isCover { self?.update { $0.openCovers -= 1 } }
                 connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
             }
         }
@@ -97,6 +111,9 @@ final class FakeServer: @unchecked Sendable {
             return json(["status": "failed", "error": ["code": 40, "message": "Wrong username or password"]])
         }
         let id = query["id"] ?? ""
+        if state.cannotConvert, endpoint == "stream", query["format"] == "mp3" {
+            return json(["status": "failed", "error": ["code": 0, "message": "Internal Server Error: invalid argument"]])
+        }
         switch endpoint {
         case "stream", "download": return ("audio/wav", Self.silence(seconds: state.songSeconds))
         case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))

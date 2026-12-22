@@ -175,6 +175,7 @@ extension AppModel {
         probeGeneration += 1
         self.profile = updated
         self.credentials = newCredentials
+        preferences.conversionRefused = nil
         await activate(url: reached, credentials: newCredentials)
         isReachable = true
         isSignInRefused = false

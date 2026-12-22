@@ -269,6 +269,12 @@ struct DownloadsView: View {
                     }
                 }
                 .padding(.horizontal, Theme.Space.screen)
+                if downloads.activeCount > 0, model.isWaitingForWiFi {
+                    Label("Waiting for Wi-Fi. You can allow mobile data in Settings.", systemImage: "wifi")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkSoft)
+                        .padding(.horizontal, Theme.Space.screen)
+                }
                 if !downloads.failed.isEmpty {
                     HStack {
                         Label("\(downloads.failed.count) downloads failed", systemImage: "exclamationmark.circle")

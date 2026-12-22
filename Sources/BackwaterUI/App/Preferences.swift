@@ -49,6 +49,8 @@ public final class Preferences {
     /// Seconds. Positive values show the words earlier.
     public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
     public var coverLimit: CoverCacheLimit { didSet { defaults.set(coverLimit.rawValue, forKey: "coverLimit") } }
+    /// When the server last failed to convert a song. It is asked again after a day.
+    public var conversionRefused: Date? { didSet { defaults.set(conversionRefused, forKey: "conversionRefused") } }
     public var lastSync: Date? { didSet { defaults.set(lastSync, forKey: "lastSync") } }
 
     public init(defaults: UserDefaults = .standard) {
@@ -69,6 +71,7 @@ public final class Preferences {
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard
+        conversionRefused = defaults.object(forKey: "conversionRefused") as? Date
         lastSync = defaults.object(forKey: "lastSync") as? Date
     }
 

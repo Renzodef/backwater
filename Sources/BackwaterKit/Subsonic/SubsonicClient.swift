@@ -271,6 +271,11 @@ public struct SubsonicClient: Sendable {
         return !Self.nativeSuffixes.contains(suffix)
     }
 
+    /// True when the server has to convert the song, which needs ffmpeg there.
+    public func converts(_ song: Song, quality: StreamQuality) -> Bool {
+        quality.maxBitRate != nil || needsTranscoding(song)
+    }
+
     public func streamURL(for song: Song, quality: StreamQuality) -> URL {
         var query = [URLQueryItem(name: "id", value: song.id)]
         if let bitRate = quality.maxBitRate {
@@ -288,7 +293,7 @@ public struct SubsonicClient: Sendable {
     }
 
     public func storedFileExtension(for song: Song, quality: StreamQuality) -> String {
-        if quality.maxBitRate != nil || needsTranscoding(song) { return "mp3" }
+        if converts(song, quality: quality) { return "mp3" }
         return song.suffix?.lowercased() ?? "mp3"
     }
 
