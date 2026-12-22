@@ -82,14 +82,14 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
             album.duration = entries.reduce(0) { $0 + ($1.song.duration ?? 0) }
             album.created = entries.map(\.addedAt).max()
             return album
-        }.sorted(by: SortOrder(key: .dateAdded, ascending: false))
+        }.sorted(by: SortChoice(key: .dateAdded, ascending: false))
     }
 
     public var artists: [Artist] {
         let grouped = Dictionary(grouping: albums.filter { $0.artistId != nil }) { $0.artistId! }
         return grouped.map { id, albums in
             Artist(id: id, name: albums[0].artist ?? "", albumCount: albums.count, coverArt: albums[0].coverArt)
-        }.sorted(by: SortOrder(key: .name, ascending: true))
+        }.sorted(by: SortChoice(key: .name, ascending: true))
     }
 }
 

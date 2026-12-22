@@ -12,24 +12,24 @@ import Testing
     ]
 
     @Test func titleSortIgnoresArticlesDiacriticsAndUsesNaturalNumbers() {
-        let sorted = albums.sorted(by: SortOrder(key: .title, ascending: true)).map(\.name)
+        let sorted = albums.sorted(by: SortChoice(key: .title, ascending: true)).map(\.name)
         #expect(sorted == ["Ænima", "Album 2", "Album 10", "Il mondo nuovo", "The Wall"])
     }
 
     @Test func missingValuesGoLastInBothDirections() {
-        let newest = albums.sorted(by: SortOrder(key: .dateAdded, ascending: false)).map(\.id)
-        let oldest = albums.sorted(by: SortOrder(key: .dateAdded, ascending: true)).map(\.id)
+        let newest = albums.sorted(by: SortChoice(key: .dateAdded, ascending: false)).map(\.id)
+        let oldest = albums.sorted(by: SortChoice(key: .dateAdded, ascending: true)).map(\.id)
         #expect(newest == ["1", "4", "2", "5", "3"])
         #expect(oldest == ["2", "4", "1", "5", "3"])
-        let byYear = albums.sorted(by: SortOrder(key: .year, ascending: true)).map(\.id)
+        let byYear = albums.sorted(by: SortChoice(key: .year, ascending: true)).map(\.id)
         #expect(byYear == ["1", "2", "5", "4", "3"])
-        let mostPlayed = albums.sorted(by: SortOrder(key: .playCount, ascending: false)).map(\.id)
+        let mostPlayed = albums.sorted(by: SortChoice(key: .playCount, ascending: false)).map(\.id)
         #expect(Array(mostPlayed.prefix(2)) == ["3", "1"])
     }
 
     @Test func artistSortAndSections() {
         let artists = [Artist(id: "a", name: "Élan"), Artist(id: "b", name: "The Cure"), Artist(id: "c", name: "2Pac"), Artist(id: "d", name: "Björk")]
-        #expect(artists.sorted(by: SortOrder(key: .name, ascending: true)).map(\.name) == ["2Pac", "Björk", "The Cure", "Élan"])
+        #expect(artists.sorted(by: SortChoice(key: .name, ascending: true)).map(\.name) == ["2Pac", "Björk", "The Cure", "Élan"])
         #expect(artists.map { LibrarySort.sectionTitle($0.name) } == ["E", "C", "#", "B"])
     }
 

@@ -39,7 +39,7 @@ public enum SongSortKey: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public struct SortOrder<Key: Codable & Sendable & Hashable>: Codable, Hashable, Sendable {
+public struct SortChoice<Key: Codable & Sendable & Hashable>: Codable, Hashable, Sendable {
     public var key: Key
     public var ascending: Bool
 
@@ -113,7 +113,7 @@ struct NumericString: Comparable {
 }
 
 public extension Array where Element == Album {
-    func sorted(by order: SortOrder<AlbumSortKey>) -> [Album] {
+    func sorted(by order: SortChoice<AlbumSortKey>) -> [Album] {
         let tie: (Album) -> String = { $0.sortName ?? $0.name }
         switch order.key {
         case .title:
@@ -133,7 +133,7 @@ public extension Array where Element == Album {
 }
 
 public extension Array where Element == Artist {
-    func sorted(by order: SortOrder<ArtistSortKey>) -> [Artist] {
+    func sorted(by order: SortChoice<ArtistSortKey>) -> [Artist] {
         switch order.key {
         case .name:
             LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.sortName ?? $0.name) }, tie: \.id)
@@ -144,7 +144,7 @@ public extension Array where Element == Artist {
 }
 
 public extension Array where Element == Song {
-    func sorted(by order: SortOrder<SongSortKey>) -> [Song] {
+    func sorted(by order: SortChoice<SongSortKey>) -> [Song] {
         let tie: (Song) -> String = { $0.title }
         switch order.key {
         case .title:

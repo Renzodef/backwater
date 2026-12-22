@@ -1,0 +1,165 @@
+import RisaccaKit
+import SwiftUI
+
+public struct RisaccaRootView: View {
+    private let model: AppModel
+    private let forcedLayout: LayoutMode?
+
+    @State private var router: Router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+
+    public init(model: AppModel, layout: LayoutMode? = nil, router: Router? = nil) {
+        self.model = model
+        forcedLayout = layout
+        self.router = router ?? Router()
+    }
+
+    private var layout: LayoutMode {
+        if let forcedLayout { return forcedLayout }
+        #if os(macOS)
+        return .regular
+        #else
+        return sizeClass == .regular ? .regular : .compact
+        #endif
+    }
+
+    private var scheme: ColorScheme? {
+        switch model.preferences.appearance {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
+    public var body: some View {
+        ZStack {
+            Rectangle().fill(Theme.background).ignoresSafeArea()
+            switch model.phase {
+            case .launching:
+                BrandMark(size: 64)
+                    .transition(.opacity)
+            case .signedOut:
+                OnboardingView()
+                    .transition(.opacity)
+            case .ready:
+                ShellHost()
+                    .transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.settle, value: model.phase)
+        .environment(model)
+        .environment(router)
+        .environment(\.layoutMode, layout)
+        .tint(Theme.accent)
+        .preferredColorScheme(scheme)
+        .task { await model.start() }
+        .onChange(of: layout, initial: true) { _, value in router.layout = value }
+        .onChange(of: scenePhase) { _, value in
+            if value == .active { model.appBecameActive() }
+        }
+    }
+}
+
+struct ShellHost: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+    @Environment(\.layoutMode) private var layoutMode
+    @Namespace private var namespace
+
+    var body: some View {
+        @Bindable var router = router
+        Group {
+            if layoutMode == .compact {
+                CompactShell(namespace: namespace)
+            } else {
+                RegularShell(namespace: namespace)
+            }
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $router.isNowPlayingPresented) {
+            NowPlayingView()
+                .navigationTransition(.zoom(sourceID: "nowPlaying", in: namespace))
+                .environment(model)
+                .environment(router)
+                .environment(\.layoutMode, layoutMode)
+        }
+        #else
+        .overlay {
+            if router.isNowPlayingPresented {
+                NowPlayingView()
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(Theme.Motion.settle, value: router.isNowPlayingPresented)
+        #endif
+        .sheet(isPresented: Binding(get: { router.playlistPickerSongs != nil },
+                                    set: { if !$0 { router.playlistPickerSongs = nil } })) {
+            PlaylistPickerSheet(songs: router.playlistPickerSongs ?? [])
+                .environment(model)
+                .environment(router)
+        }
+        .sheet(isPresented: $router.isSettingsPresented) {
+            SettingsView()
+                .environment(model)
+                .environment(router)
+        }
+        .overlay(alignment: .top) { NoticeBanner() }
+    }
+}
+
+struct NoticeBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ZStack {
+            if let notice = model.library.notice ?? model.player.failure {
+                Text(verbatim: notice)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Theme.Space.standard)
+                    .padding(.vertical, Theme.Space.medium)
+                    .chrome(in: .capsule)
+                    .padding(.horizontal, Theme.Space.large)
+                    .padding(.top, Theme.Space.small)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(4))
+                        guard !Task.isCancelled else { return }
+                        model.library.notice = nil
+                    }
+                    .accessibilityAddTraits(.isStaticText)
+            }
+        }
+        .animation(Theme.Motion.settle, value: model.library.notice)
+    }
+}
+
+extension View {
+    func routeDestinations() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .album(let album): AlbumDetailView(album: album)
+            case .artist(let artist): ArtistDetailView(artist: artist)
+            case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
+            case .section(let section): LibrarySectionView(section: section)
+            case .shelf(let shelf): ShelfView(shelf: shelf)
+            }
+        }
+    }
+}
+
+struct LibrarySectionView: View {
+    let section: LibrarySection
+
+    var body: some View {
+        switch section {
+        case .artists: ArtistsView()
+        case .albums: AlbumsView()
+        case .playlists: PlaylistsView()
+        case .favorites: FavoritesView()
+        case .downloads: DownloadsView()
+        }
+    }
+}
