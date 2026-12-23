@@ -2,7 +2,7 @@
 """Fill in the App Store page of the iOS app from AppStore/, and send a version to App Review.
 
     python3 Tools/appstore.py status
-    python3 Tools/appstore.py prepare --build 11
+    python3 Tools/appstore.py prepare --build 12
     python3 Tools/appstore.py submit
 """
 import argparse
