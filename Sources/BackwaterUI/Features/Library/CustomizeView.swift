@@ -1,7 +1,7 @@
 import BackwaterKit
 import SwiftUI
 
-/// What the main screen shows, and in which order.
+/// What sits above the library. Order, filters and cover size have their own menu on the main screen.
 public struct CustomizeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,10 +10,11 @@ public struct CustomizeView: View {
 
     public var body: some View {
         @Bindable var preferences = model.preferences
+        let offered = model.offeredRows
         NavigationStack {
             List {
                 Section {
-                    ForEach(preferences.home.rows) { item in
+                    ForEach(preferences.home.rows.filter { offered.contains($0.row) }) { item in
                         Toggle(isOn: Binding { item.isShown } set: { preferences.home.setShown(item.row, $0) }) {
                             VStack(alignment: .leading, spacing: Theme.Space.hair) {
                                 Text(item.row.title).foregroundStyle(Theme.ink)
@@ -21,39 +22,21 @@ public struct CustomizeView: View {
                             }
                         }
                     }
-                    .onMove { preferences.home.moveRows(from: $0, to: $1) }
+                    .onMove(perform: offered.count == HomeRow.allCases.count ? { preferences.home.moveRows(from: $0, to: $1) } : nil)
                 } header: {
                     Text("On top, before the library")
                 } footer: {
-                    Text("Drag to change the order.")
-                }
-                Section("Library") {
-                    Picker("Opens on", selection: Binding { preferences.home.opening } set: { preferences.home.setOpening($0) }) {
-                        ForEach(LibraryKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                    if offered.count > 1 {
+                        Text("Drag to change the order.")
+                    } else {
+                        Text("Your server does not keep a play history, so there is nothing to suggest from it.")
                     }
-                    Picker("Album order", selection: Binding { preferences.albumSort.key } set: {
-                        preferences.albumSort = SortChoice(key: $0, ascending: $0.defaultAscending)
-                    }) {
-                        ForEach(AlbumSortKey.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Picker("Cover size", selection: $preferences.coverSize) {
-                        ForEach(CoverSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-                Section("Parts of the library") {
-                    ForEach(preferences.home.parts) { part in
-                        Toggle(isOn: Binding { part.isShown } set: { preferences.home.setShown(part.kind, $0) }) {
-                            Text(part.kind.title).foregroundStyle(Theme.ink)
-                        }
-                        .disabled(preferences.home.shownKinds == [part.kind])
-                    }
-                    .onMove { preferences.home.moveParts(from: $0, to: $1) }
                 }
                 if !preferences.home.pins.isEmpty {
                     Section("Pinned") {
                         ForEach(preferences.home.pins) { pin in
                             HStack(spacing: Theme.Space.medium) {
-                                ArtworkView(id: pin.coverArt, size: .thumbnail, cornerRadius: pin.kind == .playlist ? 10 : 4, isCircle: pin.kind == .artist)
+                                ArtworkView(id: model.cover(of: pin), size: .thumbnail, cornerRadius: pin.kind == .playlist ? 10 : 4, isCircle: pin.kind == .artist)
                                     .frame(width: 40, height: 40)
                                 Text(verbatim: pin.name).foregroundStyle(Theme.ink).lineLimit(1)
                                 #if os(macOS)

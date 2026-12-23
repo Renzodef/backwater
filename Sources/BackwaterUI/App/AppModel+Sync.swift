@@ -116,12 +116,20 @@ extension AppModel {
 
     // MARK: Favorites on the device
 
+    /// Turning it on when it is already on brings back the favorites that are missing. Turning it off keeps the files.
     public func setDownloadsFavorites(_ value: Bool) {
-        guard value != preferences.downloadFavorites else { return }
         preferences.downloadFavorites = value
         guard value else { return }
         favoriteDownloads.forgetMissing(from: downloads.index)
         Task { await updateFavoriteDownloads(removing: false) }
+    }
+
+    /// Removes what the hearts have brought, also albums. What the user downloaded stays.
+    public func removeFavoriteDownloads() {
+        preferences.downloadFavorites = false
+        _ = downloads.apply(Starred(), to: &favoriteDownloads, removing: true)
+        let updated = favoriteDownloads
+        Task { try? await favoritesStore.save(updated) }
     }
 
     /// Removals wait for a sync, so a heart taken away by mistake can be put back first.

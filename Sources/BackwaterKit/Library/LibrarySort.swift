@@ -23,22 +23,6 @@ public enum ArtistSortKey: String, Codable, CaseIterable, Sendable {
     public var defaultAscending: Bool { self == .name }
 }
 
-public enum SongSortKey: String, Codable, CaseIterable, Sendable {
-    case title
-    case artist
-    case album
-    case duration
-    case dateAdded
-    case playCount
-
-    public var defaultAscending: Bool {
-        switch self {
-        case .title, .artist, .album: true
-        case .duration, .dateAdded, .playCount: false
-        }
-    }
-}
-
 public struct SortChoice<Key: Codable & Sendable & Hashable>: Codable, Hashable, Sendable {
     public var key: Key
     public var ascending: Bool
@@ -145,26 +129,6 @@ public extension Array where Element == Artist {
             LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.sortName ?? $0.name) }, tie: \.id)
         case .albumCount:
             LibrarySort.ordered(self, ascending: order.ascending, by: \.albumCount, tie: { $0.sortName ?? $0.name })
-        }
-    }
-}
-
-public extension Array where Element == Song {
-    func sorted(by order: SortChoice<SongSortKey>) -> [Song] {
-        let tie: (Song) -> String = { $0.title }
-        switch order.key {
-        case .title:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.title) }, tie: { $0.artist ?? "" })
-        case .artist:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.artist) }, tie: tie)
-        case .album:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.album) }, tie: tie)
-        case .duration:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: \.duration, tie: tie)
-        case .dateAdded:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: \.created, tie: tie)
-        case .playCount:
-            return LibrarySort.ordered(self, ascending: order.ascending, by: { ($0.playCount ?? 0) > 0 ? $0.playCount : nil }, tie: tie)
         }
     }
 }

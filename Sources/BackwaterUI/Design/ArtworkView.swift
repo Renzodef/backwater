@@ -19,7 +19,7 @@ public struct ArtworkView: View {
     }
 
     public init(id: String?, size: ArtworkSize = .medium, cornerRadius: CGFloat = Theme.Radius.artwork, isCircle: Bool = false) {
-        self.id = id
+        self.id = id?.isEmpty == true ? nil : id
         self.size = size
         self.cornerRadius = cornerRadius
         self.isCircle = isCircle

@@ -218,7 +218,7 @@ struct KindPivot: View {
         let selected = router.browser.kind
         ScrollView(.horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.screen) {
-                ForEach(model.preferences.home.shownKinds, id: \.self) { kind in
+                ForEach(LibraryKind.allCases, id: \.self) { kind in
                     Button {
                         router.show(kind)
                     } label: {
@@ -281,16 +281,6 @@ struct ListingControls: View {
             .padding(.horizontal, Theme.Space.screen)
             ActiveFilters()
             DownloadsStatus()
-            if listing.kind == .songs, !listing.filters.isEmpty, listing.count > 0 {
-                HStack(spacing: Theme.Space.medium) {
-                    Button("Play", systemImage: "play.fill") { model.play(songs: Array(listing.songs.prefix(AppModel.longestQueue))) }
-                        .buttonStyle(CapsuleActionStyle(.filled))
-                    Button("Shuffle", systemImage: "shuffle") { Task { await model.surprise(from: listing) } }
-                        .buttonStyle(CapsuleActionStyle(.outlined))
-                }
-                .frame(maxWidth: 420)
-                .padding(.horizontal, Theme.Space.screen)
-            }
         }
     }
 
@@ -340,7 +330,6 @@ struct SurpriseButton: View {
         switch listing.kind {
         case .albums: "Plays a random album"
         case .artists: "Plays a random artist"
-        case .songs: "Plays these songs in random order"
         case .playlists: "Plays a random playlist"
         }
     }
@@ -360,7 +349,7 @@ struct ListingBar: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.medium) {
             Menu {
                 Picker("Library", selection: Binding { browser.kind } set: { router.show($0) }) {
-                    ForEach(model.preferences.home.shownKinds, id: \.self) { kind in
+                    ForEach(LibraryKind.allCases, id: \.self) { kind in
                         Label(kind.title, systemImage: kind.symbol).tag(kind)
                     }
                 }
@@ -487,9 +476,11 @@ struct ListingMenu<Label: View>: View {
         let browser = router.browser
         Menu {
             switch browser.kind {
-            case .albums: SortPickers(choice: $preferences.albumSort, title: \.title, defaultAscending: \.defaultAscending)
-            case .artists: SortPickers(choice: $preferences.artistSort, title: \.title, defaultAscending: \.defaultAscending)
-            case .songs: SortPickers(choice: $preferences.songSort, title: \.title, defaultAscending: \.defaultAscending)
+            case .albums:
+                let keys = AlbumSortKey.allCases.filter { !$0.needsHistory || model.library.hasPlayHistory || $0 == preferences.albumSort.key }
+                SortPickers(keys: keys, choice: $preferences.albumSort, title: \.title, defaultAscending: \.defaultAscending)
+            case .artists:
+                SortPickers(keys: ArtistSortKey.allCases, choice: $preferences.artistSort, title: \.title, defaultAscending: \.defaultAscending)
             case .playlists: EmptyView()
             }
             Menu("Filters", systemImage: "line.3.horizontal.decrease") {
@@ -517,14 +508,15 @@ struct ListingMenu<Label: View>: View {
     }
 }
 
-struct SortPickers<Key: Hashable & CaseIterable & Codable & Sendable>: View where Key.AllCases: RandomAccessCollection {
+struct SortPickers<Key: Hashable & Codable & Sendable>: View {
+    let keys: [Key]
     @Binding var choice: SortChoice<Key>
     let title: (Key) -> LocalizedStringKey
     let defaultAscending: (Key) -> Bool
 
     var body: some View {
         Picker("Sort by", selection: Binding(get: { choice.key }, set: { choice = SortChoice(key: $0, ascending: defaultAscending($0)) })) {
-            ForEach(Array(Key.allCases), id: \.self) { key in
+            ForEach(keys, id: \.self) { key in
                 Text(title(key)).tag(key)
             }
         }

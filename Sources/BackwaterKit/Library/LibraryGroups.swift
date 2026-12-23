@@ -66,18 +66,6 @@ public enum LibraryGroups {
         split(artists) { key == .name ? letter($0.sortName ?? $0.name) : nil }
     }
 
-    public static func songs(_ songs: [Song], by key: SongSortKey, calendar: Calendar = .current) -> [LibraryGroup<Song>] {
-        split(songs) { song in
-            switch key {
-            case .title: letter(song.title)
-            case .artist: letter(song.artist ?? "")
-            case .album: letter(song.album ?? "")
-            case .dateAdded: song.created.map { month($0, calendar) } ?? .unknownDate
-            case .duration, .playCount: nil
-            }
-        }
-    }
-
     private static func letter(_ name: String) -> GroupTitle { .letter(LibrarySort.sectionTitle(name)) }
 
     private static func month(_ date: Date, _ calendar: Calendar) -> GroupTitle {

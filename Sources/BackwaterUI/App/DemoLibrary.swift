@@ -123,7 +123,6 @@ enum DemoLibrary {
         library.recentlyAdded = Array(albums.prefix(10))
         library.recentlyPlayed = Array(albums.sorted(by: SortChoice(key: .lastPlayed, ascending: false)).prefix(8))
         library.mostPlayed = Array(albums.sorted(by: SortChoice(key: .playCount, ascending: false)).prefix(8))
-        library.songs = albums.flatMap { songs(for: $0) }
         library.playlists = playlists
         for album in albums {
             library.seed("album.\(album.id)", AlbumDetail(album: album, songs: songs(for: album)))

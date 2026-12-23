@@ -171,6 +171,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         _ = model.library.recentlyPlayed
         _ = model.library.recentlyAdded
         _ = model.library.playlists
+        _ = model.library.starred.songs
         _ = model.downloads.index.count
         _ = model.artworkRevision
     }
@@ -199,12 +200,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         library.updateSections([CPListSection(items: (showsSearchTab ? [] : search.rows) + [
             menuItem(String(localized: "Artists"), symbol: "music.microphone") { [weak self] in self?.showArtists() },
             menuItem(String(localized: "Albums"), symbol: "square.stack") { [weak self] in self?.showAlbums() },
-            menuItem(String(localized: "Favorites"), symbol: "heart") { [weak self] in self?.showFavorites() },
             menuItem(String(localized: "Downloads"), symbol: "arrow.down.circle") { [weak self] in self?.showDownloads() },
         ])])
-        let lists = model.isOffline ? Array(model.downloads.index.pinnedPlaylists.values).sorted { $0.name < $1.name } : model.library.playlists
-        playlists.emptyViewTitleVariants = [String(localized: "No playlists")]
-        playlists.updateSections(section(nil, lists.prefix(CPListTemplate.maximumItemCount).map(playlistItem)))
+        playlists.updateSections(section(nil, model.visiblePlaylists.prefix(CPListTemplate.maximumItemCount).map(playlistItem)))
     }
 
     func section(_ title: String?, _ items: [CPListItem]) -> [CPListSection] {
@@ -241,6 +239,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
             guard let self else { return completion() }
             self.navigate(completion) { await self.showArtist(artist) }
         }
+        loadImage(model.library.cover(of: artist), into: item)
         return item
     }
 
@@ -283,7 +282,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     // MARK: Drill-down
 
-    private func songList(title: String, songs: [Song], showsArtwork: Bool) -> CPListTemplate {
+    private func songList(title: String, songs: [Song], showsArtwork: Bool, albums: [Album] = []) -> CPListTemplate {
         let playable = model.playable(songs)
         let play = CPListItem(text: String(localized: "Play"), detailText: nil, image: UIImage(systemName: "play.fill"))
         play.handler = { [weak self] _, completion in
@@ -297,11 +296,11 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
             self?.showNowPlaying()
             completion()
         }
-        let rows = songs.prefix(max(1, CPListTemplate.maximumItemCount - 2)).map { songItem($0, in: songs, showsArtwork: showsArtwork) }
-        let template = CPListTemplate(title: title, sections: playable.isEmpty ? [] : [
+        let rows = songs.prefix(max(1, CPListTemplate.maximumItemCount - 2 - albums.count)).map { songItem($0, in: songs, showsArtwork: showsArtwork) }
+        let template = CPListTemplate(title: title, sections: (playable.isEmpty ? [] : [
             CPListSection(items: [play, shuffle]),
             CPListSection(items: rows),
-        ])
+        ]) + section(String(localized: "Albums"), albums.map(albumItem)))
         template.emptyViewTitleVariants = [String(localized: "Nothing to play here")]
         return template
     }
@@ -314,7 +313,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private func showPlaylist(_ playlist: Playlist) async {
         let songs = (try? await model.library.playlistDetail(id: playlist.id))?.songs ?? []
-        await pushNow(songList(title: playlist.name, songs: songs, showsArtwork: true))
+        // Albums with a heart have no other place in the car.
+        let albums = playlist.isFavorites ? Array(model.library.starred.albums.prefix(max(4, CPListTemplate.maximumItemCount / 4))) : []
+        await pushNow(songList(title: playlist.name, songs: songs, showsArtwork: true, albums: albums))
     }
 
     private func showArtist(_ artist: Artist) async {
@@ -354,17 +355,6 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         let template = CPListTemplate(title: String(localized: "Albums"),
                                       sections: indexed(albums, name: { $0.sortName ?? $0.name }, item: albumItem))
         template.emptyViewTitleVariants = [String(localized: "No albums")]
-        push(template)
-    }
-
-    private func showFavorites() {
-        let limit = max(4, CPListTemplate.maximumItemCount / 2)
-        let songs = model.playable(model.library.starred.songs)
-        let shown = Array(songs.prefix(limit))
-        let template = CPListTemplate(title: String(localized: "Favorites"), sections:
-            section(String(localized: "Songs"), shown.map { songItem($0, in: songs, showsArtwork: true) })
-                + section(String(localized: "Albums"), model.library.starred.albums.prefix(limit).map(albumItem)))
-        template.emptyViewTitleVariants = [String(localized: "No favorites yet")]
         push(template)
     }
 

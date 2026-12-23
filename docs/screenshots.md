@@ -10,11 +10,11 @@ On a device the dock and the player bar are Liquid Glass.
 
 ## Wall of covers, search, filters and artist page
 
-![A wall of covers divided by month, search results, songs filtered by favorites and an artist page](assets/screenshots/library.png)
+![A wall of covers divided by month, search results, jazz albums from the 1990s and an artist page](assets/screenshots/library.png)
 
-## Playlist, more rows, queue and first screen
+## Favorites, more rows, queue and first screen
 
-![A playlist in dark mode, the main screen with every row on top, the queue and the first screen](assets/screenshots/more.png)
+![The Favorites playlist, the main screen with every row on top, the queue and the first screen](assets/screenshots/more.png)
 
 To make these images yourself, see
 [Screenshots without a simulator](development.md#screenshots-without-a-simulator).

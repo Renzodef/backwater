@@ -18,6 +18,9 @@ public enum HomeRow: String, Codable, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// These rows need a server that remembers what was played.
+    var needsHistory: Bool { self != .pinned }
+
     var explanation: LocalizedStringKey {
         switch self {
         case .pinned: "What you choose"
@@ -63,26 +66,16 @@ public struct HomeLayout: Codable, Equatable, Sendable {
         public var id: HomeRow { row }
     }
 
-    public struct Part: Codable, Equatable, Identifiable, Sendable {
-        public var kind: LibraryKind
-        public var isShown: Bool
-        public var id: LibraryKind { kind }
-    }
-
     public private(set) var rows: [Row]
-    public private(set) var parts: [Part]
-    public private(set) var opening: LibraryKind
     public private(set) var pins: [Pin]
 
     public init() {
         rows = HomeRow.allCases.map { Row(row: $0, isShown: $0 == .pinned) }
-        parts = LibraryKind.allCases.map { Part(kind: $0, isShown: true) }
-        opening = .albums
         pins = []
     }
 
     private enum CodingKeys: String, CodingKey {
-        case rows, parts, opening, pins
+        case rows, pins
     }
 
     private struct Stored: Codable {
@@ -96,49 +89,23 @@ public struct HomeLayout: Codable, Equatable, Sendable {
         let rows = (try? values.decode([Stored].self, forKey: .rows)) ?? []
         let known = rows.compactMap { stored in HomeRow(rawValue: stored.name).map { Row(row: $0, isShown: stored.isShown) } }
         self.rows = known + self.rows.filter { row in !known.contains { $0.row == row.row } }
-        let parts = (try? values.decode([Stored].self, forKey: .parts)) ?? []
-        let knownParts = parts.compactMap { stored in LibraryKind(rawValue: stored.name).map { Part(kind: $0, isShown: stored.isShown) } }
-        self.parts = knownParts + self.parts.filter { part in !knownParts.contains { $0.kind == part.kind } }
-        if !self.parts.contains(where: \.isShown) { self.parts[0].isShown = true }
-        opening = (try? values.decode(LibraryKind.self, forKey: .opening)) ?? .albums
         pins = (try? values.decode([Pin].self, forKey: .pins)) ?? []
-        keepOpeningVisible()
     }
 
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(rows.map { Stored(name: $0.row.rawValue, isShown: $0.isShown) }, forKey: .rows)
-        try values.encode(parts.map { Stored(name: $0.kind.rawValue, isShown: $0.isShown) }, forKey: .parts)
-        try values.encode(opening, forKey: .opening)
         try values.encode(pins, forKey: .pins)
     }
 
     public var shownRows: [HomeRow] { rows.filter(\.isShown).map(\.row) }
-    public var shownKinds: [LibraryKind] { parts.filter(\.isShown).map(\.kind) }
 
     public mutating func setShown(_ row: HomeRow, _ value: Bool) {
         guard let index = rows.firstIndex(where: { $0.row == row }) else { return }
         rows[index].isShown = value
     }
 
-    /// The last visible part cannot be hidden.
-    public mutating func setShown(_ kind: LibraryKind, _ value: Bool) {
-        guard let index = parts.firstIndex(where: { $0.kind == kind }), value || shownKinds != [kind] else { return }
-        parts[index].isShown = value
-        keepOpeningVisible()
-    }
-
-    public mutating func setOpening(_ kind: LibraryKind) {
-        opening = kind
-        setShown(kind, true)
-    }
-
-    private mutating func keepOpeningVisible() {
-        if !shownKinds.contains(opening), let first = shownKinds.first { opening = first }
-    }
-
     public mutating func moveRows(from source: IndexSet, to destination: Int) { rows.move(fromOffsets: source, toOffset: destination) }
-    public mutating func moveParts(from source: IndexSet, to destination: Int) { parts.move(fromOffsets: source, toOffset: destination) }
     public mutating func movePins(from source: IndexSet, to destination: Int) { pins.move(fromOffsets: source, toOffset: destination) }
 
     public func isPinned(_ pin: Pin) -> Bool { pins.contains { $0.id == pin.id } }

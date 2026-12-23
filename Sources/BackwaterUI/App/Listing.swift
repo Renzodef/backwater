@@ -8,7 +8,6 @@ struct LibraryRow: Identifiable, Sendable {
         case covers([Album], columns: Int)
         case album(Album)
         case artist(Artist)
-        case song(Song)
         case playlist(Playlist)
     }
 
@@ -35,11 +34,6 @@ struct LibraryRow: Identifiable, Sendable {
         content = .artist(artist)
     }
 
-    init(_ song: Song) {
-        id = "song." + song.id
-        content = .song(song)
-    }
-
     init(_ playlist: Playlist) {
         id = "playlist." + playlist.id
         content = .playlist(playlist)
@@ -62,19 +56,16 @@ struct ListingInput: Equatable, Sendable {
     var library: [Album]
     var albumSort = SortChoice(key: AlbumSortKey.dateAdded, ascending: false)
     var artistSort = SortChoice(key: ArtistSortKey.name, ascending: true)
-    var songSort = SortChoice(key: SongSortKey.title, ascending: true)
     var albums: [Album] = []
     var artists: [Artist] = []
-    var songs: [Song] = []
     var playlists: [Playlist] = []
 }
 
-/// The library in order, filtered and cut into lines. Made away from the screen, because sorting thousands of songs takes a moment.
+/// The library in order, filtered and cut into lines. Made away from the screen, because sorting thousands of albums takes a moment.
 struct Listing: Sendable {
     struct Order: Equatable, Sendable {
         var albums = SortChoice(key: AlbumSortKey.dateAdded, ascending: false)
         var artists = SortChoice(key: ArtistSortKey.name, ascending: true)
-        var songs = SortChoice(key: SongSortKey.title, ascending: true)
     }
 
     /// A place to jump to: the first line of a month, a year or a letter.
@@ -89,7 +80,6 @@ struct Listing: Sendable {
     private(set) var suggestions: [LibraryFilter] = []
     private(set) var albums: [Album] = []
     private(set) var artists: [Artist] = []
-    private(set) var songs: [Song] = []
     private(set) var playlists: [Playlist] = []
     private(set) var arrangement = Arrangement.list
     private(set) var order = Order()
@@ -107,7 +97,7 @@ struct Listing: Sendable {
         filters = input.filters
         suggestions = LibraryFilter.suggestions(albums: input.library, facts: input.facts)
         self.arrangement = arrangement
-        order = Order(albums: input.albumSort, artists: input.artistSort, songs: input.songSort)
+        order = Order(albums: input.albumSort, artists: input.artistSort)
         switch input.kind {
         case .albums:
             albums = input.albums.filtered(by: input.filters, facts: input.facts).sorted(by: input.albumSort)
@@ -116,9 +106,6 @@ struct Listing: Sendable {
         case .artists:
             artists = input.artists.filtered(by: input.filters, facts: input.facts, albums: input.library).sorted(by: input.artistSort)
             lay(LibraryGroups.artists(artists, by: input.artistSort.key)) { $0.map { LibraryRow($0) } }
-        case .songs:
-            songs = input.songs.filtered(by: input.filters, facts: input.facts).sorted(by: input.songSort)
-            lay(LibraryGroups.songs(songs, by: input.songSort.key)) { $0.map { LibraryRow($0) } }
         case .playlists:
             playlists = input.playlists.filtered(by: input.filters, facts: input.facts)
             lay([LibraryGroup(title: nil, items: playlists)]) { $0.map { LibraryRow($0) } }
@@ -129,7 +116,6 @@ struct Listing: Sendable {
         switch kind {
         case .albums: albums.count
         case .artists: artists.count
-        case .songs: songs.count
         case .playlists: playlists.count
         }
     }

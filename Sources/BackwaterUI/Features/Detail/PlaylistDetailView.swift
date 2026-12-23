@@ -3,7 +3,7 @@ import SwiftUI
 
 struct PlaylistDetailView: View {
     private struct Entry: Identifiable, Hashable {
-        let id = UUID()
+        var id = UUID()
         let song: Song
     }
 
@@ -16,6 +16,7 @@ struct PlaylistDetailView: View {
     @State private var name: String
     @State private var isLoaded = false
     @State private var didFail = false
+    @State private var confirmsDownload = false
     #if os(iOS)
     @State private var editMode = EditMode.inactive
     #endif
@@ -26,7 +27,9 @@ struct PlaylistDetailView: View {
     }
 
     private var songs: [Song] { entries.map(\.song) }
-    private var canEdit: Bool { !model.isOffline }
+    /// Hearts can be taken away offline too. Their order is the one in which they were given.
+    private var canRemove: Bool { playlist.isFavorites || !model.isOffline }
+    private var canMove: Bool { !playlist.isFavorites && !model.isOffline }
 
     var body: some View {
         List {
@@ -45,8 +48,8 @@ struct PlaylistDetailView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(Theme.hairline.color(for: colorScheme))
             }
-            .onMove(perform: canEdit ? move : nil)
-            .onDelete(perform: canEdit ? delete : nil)
+            .onMove(perform: canMove ? move : nil)
+            .onDelete(perform: canRemove ? delete : nil)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -55,8 +58,13 @@ struct PlaylistDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { PinButton(pin: Pin(playlist), showsState: true) }
         }
-        .refreshable { await load() }
+        .refreshable {
+            if playlist.isFavorites { await model.library.refreshStarred() } else { await load() }
+        }
         .task(id: playlist.id) { await load() }
+        .onChange(of: playlist.isFavorites ? model.library.starred.songs : []) { _, songs in
+            if playlist.isFavorites { withAnimation(Theme.Motion.settle) { show(songs) } }
+        }
         #if os(iOS)
         .environment(\.editMode, $editMode)
         #endif
@@ -65,13 +73,23 @@ struct PlaylistDetailView: View {
     private func load() async {
         do {
             let detail = try await model.library.playlistDetail(id: playlist.id)
-            entries = detail.songs.map { Entry(song: $0) }
+            show(detail.songs)
             name = detail.playlist.name
             didFail = false
         } catch {
             didFail = entries.isEmpty
         }
         isLoaded = true
+    }
+
+    /// Lines that stay keep their identity, so only the change is animated.
+    private func show(_ songs: [Song]) {
+        guard playlist.isFavorites else {
+            entries = songs.map { Entry(song: $0) }
+            return
+        }
+        let known = Dictionary(entries.map { ($0.song.id, $0.id) }) { first, _ in first }
+        entries = songs.map { Entry(id: known[$0.id] ?? UUID(), song: $0) }
     }
 
     private func move(from source: IndexSet, to destination: Int) {
@@ -83,6 +101,10 @@ struct PlaylistDetailView: View {
     }
 
     private func delete(at offsets: IndexSet) {
+        if playlist.isFavorites {
+            for song in offsets.map({ entries[$0].song }) where model.library.starredSongs.contains(song.id) { model.library.toggleStar(song: song) }
+            return
+        }
         entries.remove(atOffsets: offsets)
         Task {
             if await !model.library.removeSongs(at: Array(offsets), from: playlist) { await load() }
@@ -116,7 +138,7 @@ struct PlaylistDetailView: View {
                     .buttonStyle(CapsuleActionStyle(.outlined))
                 downloadControl
                 #if os(iOS)
-                if canEdit, !entries.isEmpty {
+                if canMove, !entries.isEmpty {
                     Button(editMode == .active ? "Done" : "Edit", systemImage: editMode == .active ? "checkmark" : "arrow.up.arrow.down") {
                         withAnimation { editMode = editMode == .active ? .inactive : .active }
                     }
@@ -140,19 +162,26 @@ struct PlaylistDetailView: View {
                 .frame(width: 22, height: 22)
                 .frame(width: 48, height: 48)
                 .accessibilityLabel("Downloading")
-        } else if model.downloads.isDownloaded(playlist: playlist), model.downloads.isComplete(songs) {
+        } else if model.isDownloaded(playlist), model.downloads.isComplete(songs) {
             Button("Remove download", systemImage: "arrow.down.circle.fill") {
-                model.downloads.remove(playlist: PlaylistDetail(playlist: playlist, songs: songs))
+                if playlist.isFavorites {
+                    model.removeFavoriteDownloads()
+                } else {
+                    model.downloads.remove(playlist: PlaylistDetail(playlist: playlist, songs: songs))
+                }
             }
             .buttonStyle(IconButtonStyle(size: 48))
             .font(.title3)
             .foregroundStyle(Theme.accent)
         } else {
-            Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }
-                .buttonStyle(IconButtonStyle(size: 48))
-                .font(.title3)
-                .foregroundStyle(Theme.inkSoft)
-                .disabled(model.isOffline)
+            Button("Download", systemImage: "arrow.down.circle") {
+                if playlist.isFavorites { confirmsDownload = true } else { Task { await model.download(playlist: playlist) } }
+            }
+            .buttonStyle(IconButtonStyle(size: 48))
+            .font(.title3)
+            .foregroundStyle(Theme.inkSoft)
+            .disabled(model.isOffline)
+            .modifier(FavoritesDownloadDialog(isPresented: $confirmsDownload))
         }
     }
 
@@ -162,9 +191,26 @@ struct PlaylistDetailView: View {
         } else if didFail {
             ContentUnavailableView("Playlist unavailable", systemImage: "wifi.slash",
                                    description: Text("Connect to your server to load this playlist."))
+        } else if playlist.isFavorites {
+            ContentUnavailableView("No favorites yet", systemImage: "heart", description: Text("Tap the heart on a song and it appears here."))
         } else {
             ContentUnavailableView("No songs yet", systemImage: "music.note.list",
                                    description: Text("Use “Add to playlist” on any song or album."))
+        }
+    }
+}
+
+/// Asked wherever favorites can be downloaded, because albums with a heart come along.
+struct FavoritesDownloadDialog: ViewModifier {
+    @Binding var isPresented: Bool
+
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog("Download your favorites?", isPresented: $isPresented, titleVisibility: .visible) {
+            Button("Download") { model.setDownloadsFavorites(true) }
+        } message: {
+            Text("Favorite songs: \(model.library.starred.songs.count). Favorite albums: \(model.library.starred.albums.count). Make sure there is enough space.")
         }
     }
 }

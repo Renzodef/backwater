@@ -7,7 +7,6 @@ extension LibraryKind {
         switch self {
         case .albums: "Albums"
         case .artists: "Artists"
-        case .songs: "Songs"
         case .playlists: "Playlists"
         }
     }
@@ -16,7 +15,6 @@ extension LibraryKind {
         switch self {
         case .albums: "square.stack"
         case .artists: "music.microphone"
-        case .songs: "music.note"
         case .playlists: "music.note.list"
         }
     }
@@ -107,12 +105,7 @@ public final class Router {
 
     /// The sidebar must not say Downloads once that filter is gone.
     private func leaveFilteredItem() {
-        let needed: LibraryFilter? = switch sidebar {
-        case .favorites: .favorites
-        case .downloads: .downloaded
-        default: nil
-        }
-        if let needed, !browser.filters.contains(needed) { sidebar = .kind(browser.kind) }
+        if sidebar == .downloads, !browser.filters.contains(.downloaded) { sidebar = .kind(browser.kind) }
     }
 
     public func choose(_ item: SidebarItem) {
@@ -123,10 +116,9 @@ public final class Router {
         case .kind(let kind):
             browser.kind = kind
             browser.filters = []
-        case .favorites, .downloads:
-            browser.filters = [item == .favorites ? .favorites : .downloaded]
-            if item == .favorites, browser.kind == .playlists { browser.kind = .albums }
-        case .playlist:
+        case .downloads:
+            browser.filters = [.downloaded]
+        case .favorites, .playlist:
             break
         }
     }
@@ -144,7 +136,10 @@ public final class Router {
             beforeSearch = (path, sidebar, browser.filters)
             browser.isSearching = true
         }
-        if case .playlist = sidebar { sidebar = .kind(browser.kind) }
+        switch sidebar {
+        case .favorites, .playlist: sidebar = .kind(browser.kind)
+        default: break
+        }
         path.removeAll()
     }
 

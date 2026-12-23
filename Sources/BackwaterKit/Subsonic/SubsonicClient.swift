@@ -197,33 +197,6 @@ public struct SubsonicClient: Sendable {
         return SearchResults(artists: result.artist, albums: result.album, songs: result.song)
     }
 
-    /// Every song of the library, a few pages at a time. An empty search lists everything.
-    public func allSongs(pageSize: Int = 500, limit: Int = 200_000, progress: @Sendable (Int) async -> Void = { _ in }) async throws -> [Song] {
-        var result: [Song] = []
-        for offset in stride(from: 0, to: limit, by: pageSize * 3) {
-            async let first = songPage(offset: offset, size: pageSize)
-            async let second = songPage(offset: offset + pageSize, size: pageSize)
-            async let third = songPage(offset: offset + pageSize * 2, size: pageSize)
-            let pages = try await [first, second, third]
-            result += pages.joined()
-            await progress(result.count)
-            // A page can be short because an entry could not be read, so only an empty one is the end.
-            if pages.contains(where: \.isEmpty) { break }
-        }
-        var seen = Set<String>()
-        return result.filter { seen.insert($0.id).inserted }
-    }
-
-    private func songPage(offset: Int, size: Int) async throws -> [Song] {
-        try await body("search3", [
-            URLQueryItem(name: "query", value: ""),
-            URLQueryItem(name: "artistCount", value: "0"),
-            URLQueryItem(name: "albumCount", value: "0"),
-            URLQueryItem(name: "songCount", value: String(size)),
-            URLQueryItem(name: "songOffset", value: String(offset)),
-        ], as: SearchBody.self).searchResult3.song
-    }
-
     // MARK: Favourites
 
     public func starred() async throws -> Starred {

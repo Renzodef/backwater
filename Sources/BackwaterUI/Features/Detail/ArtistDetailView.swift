@@ -16,6 +16,8 @@ struct ArtistDetailView: View {
         self.artist = artist
     }
 
+    private var cover: String? { model.library.cover(of: artist) ?? albums.first?.coverArt }
+
     private var biography: String? {
         guard let text = info?.biography else { return nil }
         let plain = text.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,7 +34,7 @@ struct ArtistDetailView: View {
                 if let similar = info?.similarArtists, !similar.isEmpty, !model.isOffline { related(similar) }
             }
             .padding(.top, Theme.Space.standard)
-            .background(alignment: .top) { TintedBackdrop(artworkID: artist.coverArt) }
+            .background(alignment: .top) { TintedBackdrop(artworkID: cover) }
         }
         .screenTitle(verbatim: artist.name)
         .toolbar {
@@ -77,7 +79,7 @@ struct ArtistDetailView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                ArtworkView(id: artist.coverArt, size: .medium, isCircle: true)
+                ArtworkView(id: cover, size: .medium, isCircle: true)
                     .frame(width: layoutMode == .compact ? 104 : 148)
                     .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
             }

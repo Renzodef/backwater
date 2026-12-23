@@ -178,6 +178,9 @@ public actor ArtworkLoader {
         let pinnedFile = pinnedDirectory.appending(path: Self.fileName(id, .large))
         let started = epoch
         let task = Task<LoadedArtwork?, Never>.detached(priority: .userInitiated) { [weak self] in
+            if id == Playlist.favoritesID {
+                return FavoritesCover.render(side: size.rawValue).map { LoadedArtwork(image: $0, palette: .extract(from: $0)) }
+            }
             if id.hasPrefix("demo:") {
                 return ProceduralCover.render(seed: id, side: min(size.rawValue, 600)).map { LoadedArtwork(image: $0, palette: .extract(from: $0)) }
             }

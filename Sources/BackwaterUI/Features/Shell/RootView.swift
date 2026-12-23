@@ -12,7 +12,7 @@ public struct BackwaterRootView: View {
     public init(model: AppModel, layout: LayoutMode? = nil, router: Router? = nil) {
         self.model = model
         forcedLayout = layout
-        self.router = router ?? Router(kind: model.preferences.home.opening)
+        self.router = router ?? Router(kind: model.preferences.libraryKind)
     }
 
     private var layout: LayoutMode {
@@ -56,8 +56,9 @@ public struct BackwaterRootView: View {
         .task { await model.start() }
         .onChange(of: layout, initial: true) { _, value in router.layout = value }
         .onChange(of: model.phase) { _, phase in
-            if phase == .signedOut { router.reset(kind: model.preferences.home.opening) }
+            if phase == .signedOut { router.reset(kind: .albums) }
         }
+        .onChange(of: router.browser.kind) { _, kind in model.preferences.libraryKind = kind }
         .onChange(of: scenePhase) { _, value in
             if value == .active { model.appBecameActive() }
         }

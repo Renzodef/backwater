@@ -3,7 +3,6 @@ import Foundation
 public enum LibraryKind: String, Codable, CaseIterable, Hashable, Sendable {
     case albums
     case artists
-    case songs
     case playlists
 }
 
@@ -80,6 +79,9 @@ struct FilterRule {
 }
 
 public extension Array where Element == Album {
+    /// False when the server keeps no record of what was played.
+    var hasPlayHistory: Bool { contains { ($0.playCount ?? 0) > 0 || $0.played != nil } }
+
     func filtered(by filters: Set<LibraryFilter>, facts: LibraryFacts) -> [Album] {
         guard !filters.isEmpty else { return self }
         let rule = FilterRule(filters, kind: .albums)
@@ -102,7 +104,7 @@ public extension Array where Element == Album {
 public extension Array where Element == Song {
     func filtered(by filters: Set<LibraryFilter>, facts: LibraryFacts) -> [Song] {
         guard !filters.isEmpty else { return self }
-        let rule = FilterRule(filters, kind: .songs)
+        let rule = FilterRule(filters, kind: .albums)
         return filter {
             rule.allows(isFavorite: facts.favoriteSongs.contains($0.id), isDownloaded: facts.downloadedSongs.contains($0.id))
                 && rule.allows(year: $0.year, genre: $0.genre)
@@ -137,7 +139,8 @@ public extension LibraryFilter {
     /// The filters that would show something, most useful first.
     static func suggestions(albums: [Album], facts: LibraryFacts, decades decadeLimit: Int = 6, genres genreLimit: Int = 8) -> [LibraryFilter] {
         var result: [LibraryFilter] = []
-        if !facts.favoriteAlbums.isEmpty || !facts.favoriteSongs.isEmpty || !facts.favoriteArtists.isEmpty { result.append(.favorites) }
+        // Songs with a heart have their own playlist, so they are not a reason to filter albums.
+        if !facts.favoriteAlbums.isEmpty || !facts.favoriteArtists.isEmpty { result.append(.favorites) }
         if !facts.downloadedSongs.isEmpty || !facts.downloadedPlaylists.isEmpty { result.append(.downloaded) }
         let unplayed = albums.filtered(by: [.neverPlayed], facts: facts).count
         if unplayed > 0, unplayed < albums.count { result.append(.neverPlayed) }

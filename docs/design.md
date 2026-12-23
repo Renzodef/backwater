@@ -28,11 +28,17 @@ louder than the music.
 - **Zoom instead of pages.** The same albums go from two large covers to a wall
   of them. Large covers read as one grid. Small ones are divided by month, year
   or letter, because without names you need to know where you are.
+- **No list of every song.** Nobody scrolls through thousands of titles. Search
+  finds one, albums and playlists hold the rest, and songs with a heart are a
+  playlist that is always there.
 - **Filters instead of folders.** Favorites, downloads and unheard albums are
   ways to look at the library, so they combine with each other, with the order,
   with search and with **Surprise me**.
-- **Yours to arrange.** The rows on top, their order and the parts of the
-  library can all be changed. The first version is short on purpose.
+- **One place for each choice.** Order and cover size are set where you see them,
+  so they are not in Settings. Settings has one short page, and what is rarely
+  touched is one tap further.
+- **Yours to arrange.** The rows on top and their order can be changed. The first
+  version is short on purpose.
 - **Always another way.** Everything a pinch or a long press does is also in a
   menu, for VoiceOver, for a mouse, and for hands that do not pinch.
 - **iPad and Mac.** The same screen beside a sidebar, with a player bar along the

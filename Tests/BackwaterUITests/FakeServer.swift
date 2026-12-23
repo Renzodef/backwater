@@ -8,17 +8,19 @@ import UniformTypeIdentifiers
 final class FakeServer: @unchecked Sendable {
     struct State {
         var starredSongs: Set<String> = []
+        /// When each song got its heart. The last one is the newest.
+        var heartOrder: [String] = []
         var starredAlbums: Set<String> = []
         var coverShade = 0.2
         var albums = ["a1", "a2"]
         var token: String?
         var songSeconds = 2.0
         var isDown = false
-        /// Songs in the library, for the pages of the whole list.
-        var songCount = 4
         /// Albums played on some device, by the time of the last play.
         var played: [String: String] = [:]
         var extraArtist = false
+        /// The picture of the artist. Navidrome leaves it out when it knows there is none.
+        var artistCover: String?
         /// Seconds to wait before answering, by endpoint.
         var delays: [String: Double] = [:]
         /// Like a server without ffmpeg: a converted song is answered with an error.
@@ -124,26 +126,26 @@ final class FakeServer: @unchecked Sendable {
         switch endpoint {
         case "stream", "download": return ("audio/wav", Self.silence(seconds: state.songSeconds))
         case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))
-        case "getArtists": return json(["artists": ["index": [["name": "A", "artist": [["id": "ar1", "name": "Artist", "albumCount": 2]]]]]])
+        case "getArtists":
+            var artist: [String: Any] = ["id": "ar1", "name": "Artist", "albumCount": 2]
+            artist["coverArt"] = state.artistCover
+            return json(["artists": ["index": [["name": "A", "artist": [artist]]]]])
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
         case "getAlbum": return json(["album": album(id).merging(["song": ["1", "2"].map { number in
                 song(id + number, seconds: state.songSeconds).merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
             }]) { $1 }])
         case "getStarred2":
-            return json(["starred2": ["song": state.starredSongs.sorted().map { song($0) }, "album": state.starredAlbums.sorted().map(album),
+            return json(["starred2": ["song": state.starredSongs.sorted().map { id in
+                song(id).merging(["starred": String(format: "2026-12-20T10:00:%02dZ", state.heartOrder.firstIndex(of: id) ?? 0)]) { $1 }
+            }, "album": state.starredAlbums.sorted().map(album),
                                          "artist": state.extraArtist ? [["id": "guest", "name": "Guest"]] : []]])
         case "search3":
-            guard query["query"] == "" else {
-                let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains(query["query"]!.lowercased()) }
-                return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
-            }
-            let start = Int(query["songOffset"] ?? "") ?? 0
-            let end = min(state.songCount, start + (Int(query["songCount"] ?? "") ?? 0))
-            return json(["searchResult3": ["song": start < end ? (start..<end).map { song($0 < 2 ? "a1\($0 + 1)" : "a2-\($0)") } : []]])
+            let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
+            return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
         case "star":
             update {
-                if let id = query["id"] { $0.starredSongs.insert(id) }
+                if let id = query["id"] { $0.starredSongs.insert(id); $0.heartOrder.append(id) }
                 if let id = query["albumId"] { $0.starredAlbums.insert(id) }
             }
         case "unstar":

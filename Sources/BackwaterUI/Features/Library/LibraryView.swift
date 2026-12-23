@@ -90,9 +90,6 @@ struct LibraryView: View {
         .background { ListingBuilder(arrangement: arrangement, isBuilding: $isBuilding) { show($0) } }
         .onChange(of: arrangement) { _, value in listing.arrange(value) }
         .onChange(of: isPinching) { _, value in if !value { endPinch() } }
-        .onChange(of: model.preferences.home.shownKinds, initial: true) { _, kinds in
-            if !kinds.contains(browser.kind), let first = kinds.first { router.show(first) }
-        }
         .modifier(PlaylistDialogs(editor: editor))
         .environment(editor)
         .screenTitle("Library")
@@ -131,10 +128,7 @@ struct LibraryView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .scaleEffect(stretch, anchor: pinch.anchor)
         .simultaneousGesture(magnify, isEnabled: listing.kind == .albums && model.preferences.coverSize != .list)
-        .refreshable {
-            await model.syncNow()
-            if router.browser.kind == .songs { await model.library.loadSongs(again: true) }
-        }
+        .refreshable { await model.syncNow() }
         .overlay(alignment: .top) {
             if isPastTop {
                 ListingBar(listing: listing) { changeSize(to: $0) }
@@ -222,13 +216,6 @@ private struct ListingBuilder: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
-    private struct SongsNeed: Equatable {
-        var isShown: Bool
-        var albums: Int
-        var lastSync: Date?
-        var isOffline: Bool
-    }
-
     var body: some View {
         let browser = router.browser
         let input = model.listingInput(kind: browser.kind, filters: browser.activeFilters)
@@ -245,10 +232,6 @@ private struct ListingBuilder: View {
                 built = input
                 isBuilding = false
                 onChange(listing)
-            }
-            .task(id: SongsNeed(isShown: browser.kind == .songs, albums: model.library.albums.count,
-                                lastSync: model.preferences.lastSync, isOffline: model.isOffline)) {
-                if browser.kind == .songs { await model.library.loadSongs() }
             }
             .accessibilityHidden(true)
     }

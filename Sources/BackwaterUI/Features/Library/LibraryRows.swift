@@ -62,11 +62,6 @@ private struct LibraryRowView: View {
             AlbumListRow(album: album)
         case .artist(let artist):
             ArtistRow(artist: artist)
-        case .song(let song):
-            VStack(spacing: 0) {
-                SongRow(song: song) { model.play(from: song, in: listing.songs) }
-                Hairline().padding(.leading, 56)
-            }
         case .playlist(let playlist):
             PlaylistRow(playlist: playlist)
         }
@@ -144,10 +139,12 @@ struct AlbumListRow: View {
 struct ArtistRow: View {
     let artist: Artist
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         NavigationLink(value: Route.artist(artist)) {
             HStack(spacing: Theme.Space.medium) {
-                ArtworkView(id: artist.coverArt, size: .thumbnail, isCircle: true)
+                ArtworkView(id: model.library.cover(of: artist), size: .thumbnail, isCircle: true)
                     .frame(width: 48, height: 48)
                 Text(artist.name)
                     .font(Theme.Typeface.rowTitle)
@@ -188,10 +185,12 @@ struct ArtistMenuItems: View {
 struct ArtistBubble: View {
     let artist: Artist
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         NavigationLink(value: Route.artist(artist)) {
             VStack(spacing: Theme.Space.small) {
-                ArtworkView(id: artist.coverArt, size: .medium, isCircle: true)
+                ArtworkView(id: model.library.cover(of: artist), size: .medium, isCircle: true)
                 Text(artist.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.ink)
@@ -226,7 +225,7 @@ struct PlaylistRow: View {
                             .foregroundStyle(Theme.inkSoft)
                     }
                     Spacer(minLength: Theme.Space.small)
-                    if model.downloads.isDownloaded(playlist: playlist) {
+                    if model.isDownloaded(playlist) {
                         DownloadBadge(state: .downloaded).font(.footnote)
                     }
                 }
@@ -240,7 +239,7 @@ struct PlaylistRow: View {
             Button("Play", systemImage: "play") { Task { await model.play(playlist: playlist) } }
             Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
             PinButton(pin: Pin(playlist))
-            if !model.isOffline {
+            if !model.isOffline, !playlist.isFavorites {
                 Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }
                 Divider()
                 Button("Rename", systemImage: "pencil") { editor.rename(playlist) }
@@ -258,23 +257,12 @@ struct ListingPlaceholder: View {
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
-    @Environment(PlaylistEditor.self) private var editor
 
     var body: some View {
         let library = model.library
         if listing.count == 0 {
-            if listing.kind == .songs, let arrived = library.songsArrived {
-                SongsProgress(arrived: arrived)
-            } else if !isReady || (listing.kind == .songs && library.isReadingSongs) {
+            if !isReady {
                 LoadingRow()
-            } else if listing.kind == .songs, library.songsFailed {
-                ContentUnavailableView {
-                    Label("Songs unavailable", systemImage: "wifi.slash")
-                } description: {
-                    Text("The list of songs did not arrive from the server.")
-                } actions: {
-                    Button("Retry") { Task { await library.loadSongs() } }
-                }
             } else if !listing.filters.isEmpty {
                 filtered
             } else if library.isLoadingLibrary || library.isLoadingHome {
@@ -304,45 +292,10 @@ struct ListingPlaceholder: View {
         if model.isOffline {
             ContentUnavailableView("Nothing downloaded", systemImage: "arrow.down.circle",
                                    description: Text("Download albums while you are online to listen here."))
-        } else if listing.kind == .playlists {
-            ContentUnavailableView {
-                Label("No playlists", systemImage: "music.note.list")
-            } description: {
-                Text("Playlists live on your Navidrome server, so every device sees them.")
-            } actions: {
-                Button("New playlist") { editor.create() }
-            }
         } else {
             ContentUnavailableView("Your library is empty", systemImage: "music.note",
                                    description: Text("Add music to your Navidrome server and it will appear here."))
         }
-    }
-}
-
-private struct SongsProgress: View {
-    let arrived: Int
-
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let total = model.library.albums.reduce(0) { $0 + ($1.songCount ?? 0) }
-        VStack(spacing: Theme.Space.medium) {
-            if total > 0 {
-                ProgressView(value: Double(min(arrived, total)), total: Double(total)).frame(maxWidth: 220)
-            } else {
-                ProgressView()
-            }
-            Text("Reading your songs. This happens once, then they stay on this device.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkSoft)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 300)
-        }
-        .tint(Theme.accent)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Theme.Space.section)
-        .padding(.horizontal, Theme.Space.screen)
-        .accessibilityElement(children: .combine)
     }
 }
 

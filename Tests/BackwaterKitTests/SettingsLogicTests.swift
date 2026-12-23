@@ -2,30 +2,44 @@ import Foundation
 import Testing
 @testable import BackwaterKit
 
-@Suite struct VolumeLevelingTests {
+@Suite struct EvenVolumeTests {
     private func song(_ gain: ReplayGain?) -> Song { Song(id: "1", title: "One", replayGain: gain) }
+    private func volume(_ gain: ReplayGain?, inAlbum: Bool = false) -> Float { EvenVolume.volume(for: song(gain), inAlbum: inAlbum) }
 
     @Test func turnsLoudSongsDown() {
-        let song = song(ReplayGain(trackGain: -6, albumGain: -12))
-        #expect(VolumeLeveling.off.volume(for: song) == 1)
-        #expect(abs(VolumeLeveling.song.volume(for: song) - 0.501) < 0.01)
-        #expect(abs(VolumeLeveling.album.volume(for: song) - 0.251) < 0.01)
+        let gain = ReplayGain(trackGain: -6, albumGain: -12)
+        #expect(abs(volume(gain) - 0.501) < 0.01)
+        #expect(abs(volume(gain, inAlbum: true) - 0.251) < 0.01)
     }
 
     @Test func neverGoesAboveTheFile() {
-        #expect(VolumeLeveling.song.volume(for: song(ReplayGain(trackGain: 20))) == 1)
+        #expect(volume(ReplayGain(trackGain: 20)) == 1)
     }
 
     @Test func treatsUntaggedSongsLikeTypicalOnes() {
-        let expected = Float(pow(10, VolumeLeveling.typicalGain / 20))
-        #expect(VolumeLeveling.song.volume(for: song(nil)) == expected)
-        #expect(VolumeLeveling.song.volume(for: song(ReplayGain(trackGain: 0, albumGain: 0, trackPeak: 1, albumPeak: 1))) == expected)
-        #expect(abs(VolumeLeveling.song.volume(for: song(ReplayGain(fallbackGain: -6))) - 0.501) < 0.01)
+        let expected = Float(pow(10, EvenVolume.typicalGain / 20))
+        #expect(volume(nil) == expected)
+        #expect(volume(ReplayGain(trackGain: 0, albumGain: 0, trackPeak: 1, albumPeak: 1)) == expected)
+        #expect(abs(volume(ReplayGain(fallbackGain: -6)) - 0.501) < 0.01)
     }
 
     @Test func usesTheOtherValueWhenOneIsMissing() {
-        #expect(abs(VolumeLeveling.album.volume(for: song(ReplayGain(trackGain: -6))) - 0.501) < 0.01)
-        #expect(abs(VolumeLeveling.song.volume(for: song(ReplayGain(albumGain: -6))) - 0.501) < 0.01)
+        #expect(abs(volume(ReplayGain(trackGain: -6), inAlbum: true) - 0.501) < 0.01)
+        #expect(abs(volume(ReplayGain(albumGain: -6)) - 0.501) < 0.01)
+    }
+
+    @Test func knowsWhenAnAlbumIsPlaying() {
+        func song(_ id: String, _ album: String?) -> Song { Song(id: id, title: id, albumId: album) }
+        var queue = PlayQueue()
+        #expect(!queue.isPlayingAlbum)
+        queue.replace(with: [song("1", "a"), song("2", "a"), song("3", "b"), song("4", nil), song("5", nil)], startAt: 0)
+        #expect(queue.isPlayingAlbum)
+        queue.replace(with: [song("1", "a"), song("2", "a"), song("3", "b"), song("4", nil), song("5", nil)], startAt: 1)
+        #expect(queue.isPlayingAlbum)
+        queue.replace(with: [song("1", "a"), song("2", "a"), song("3", "b"), song("4", nil), song("5", nil)], startAt: 2)
+        #expect(!queue.isPlayingAlbum)
+        queue.replace(with: [song("1", "a"), song("2", "a"), song("3", "b"), song("4", nil), song("5", nil)], startAt: 3)
+        #expect(!queue.isPlayingAlbum)
     }
 
     @Test func readsServerValues() throws {

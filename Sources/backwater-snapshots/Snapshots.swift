@@ -52,6 +52,7 @@ enum Snapshots {
         let album = BackwaterPreview.albums[2]
         let artist = BackwaterPreview.artists[1]
         let playlist = BackwaterPreview.playlists[0]
+        let favorites = AppModel.preview(playing: false).library.favorites
 
         await shot("01-main-light", phone, dark: false) { _ in }
         await shot("02-main-dark", phone, dark: true) { _ in }
@@ -63,9 +64,9 @@ enum Snapshots {
         await shot("08-artist", phone, dark: false) { $0.path = [.artist(artist)] }
         await shot("09-playlists", phone, dark: false) { $0.show(.playlists) }
         await shot("10-playlist", phone, dark: true) { $0.path = [.playlist(playlist)] }
-        await shot("11-songs", phone, dark: false) { $0.show(.songs) }
+        await shot("11-favorites", phone, dark: false) { $0.path = [.playlist(favorites)] }
         await shot("12-search", phone, dark: false) { $0.requestSearch(); $0.browser.query = "ma" }
-        await shot("21-filters", phone, dark: false) { $0.show(.songs); $0.toggle(.favorites) }
+        await shot("21-filters", phone, dark: false) { $0.toggle(.genre("Jazz")); $0.toggle(.decade(1990)) }
         await shot("22-all-rows", phone, dark: true, prepare: { model in
             HomeRow.allCases.forEach { model.preferences.home.setShown($0, true) }
         }) { _ in }
@@ -76,7 +77,10 @@ enum Snapshots {
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
-        await shot("16-settings", CGSize(width: 460, height: 2060), dark: false, content: .settings) { _ in }
+        await shot("16-settings", CGSize(width: 460, height: 760), dark: false, content: .settings([])) { _ in }
+        for (index, page) in [SettingsPage.server, .quality, .lyrics, .downloads, .covers].enumerated() {
+            await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
+        }
         await shot("19-account", phone, dark: true, content: .account) { _ in }
         await shot("20-sleep-timer", phone, dark: false, prepare: {
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
@@ -94,7 +98,7 @@ enum Snapshots {
 
     enum Content {
         case root
-        case settings
+        case settings([SettingsPage])
         case account
         case customize
     }
@@ -112,8 +116,8 @@ enum Snapshots {
         switch content {
         case .root:
             view = AnyView(BackwaterRootView(model: model, layout: layout, router: router))
-        case .settings:
-            view = AnyView(SettingsView().environment(model).environment(router).tint(Theme.accent))
+        case .settings(let path):
+            view = AnyView(SettingsView(path: path).environment(model).environment(router).tint(Theme.accent))
         case .customize:
             view = AnyView(CustomizeView().environment(model).environment(router))
         case .account:
@@ -164,8 +168,7 @@ enum Snapshots {
         await model.library.refreshHome()
         await model.library.refreshLibrary()
         print("albums: \(model.library.albums.count), artists: \(model.library.artists.count), recent: \(model.library.recentlyAdded.count)")
-        await model.library.loadSongs()
-        print("songs: \(model.library.songs.count), failed: \(model.library.songsFailed)")
+        print("favorites: \(model.library.favorites.songCount ?? 0), play history: \(model.library.hasPlayHistory)")
         let router = Router()
         let home = BackwaterRootView(model: model, layout: .compact, router: router)
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 50) }

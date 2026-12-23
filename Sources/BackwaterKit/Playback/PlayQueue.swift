@@ -40,6 +40,12 @@ public struct PlayQueue: Codable, Equatable, Sendable {
 
     public var isEmpty: Bool { items.isEmpty }
 
+    /// True when the song before or after belongs to the same album, so an album is playing in its own order.
+    public var isPlayingAlbum: Bool {
+        guard !isShuffled, let index = currentIndex, let album = items[index].song.albumId else { return false }
+        return [index - 1, index + 1].contains { items.indices.contains($0) && items[$0].song.albumId == album }
+    }
+
     public var upNext: [QueueItem] {
         guard let currentIndex, currentIndex + 1 < items.count else { return [] }
         return Array(items[(currentIndex + 1)...])

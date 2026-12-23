@@ -391,16 +391,6 @@
         }
       }
     },
-    "Album order": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordine degli album"
-          }
-        }
-      }
-    },
     "Album unavailable": {
       "localizations": {
         "it": {
@@ -573,12 +563,12 @@
         }
       }
     },
-    "Backwater is free and open source software, released under the MIT license. It is not affiliated with Navidrome.": {
+    "Audio quality": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backwater è software libero e open source, rilasciato con licenza MIT. Non è affiliato a Navidrome."
+            "value": "Qualità audio"
           }
         }
       }
@@ -589,26 +579,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Backwater si sincronizza all’apertura e ogni 15 minuti mentre lo usi. I file nuovi compaiono dopo che il server li ha scansionati."
-          }
-        }
-      }
-    },
-    "By album": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per album"
-          }
-        }
-      }
-    },
-    "By song": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per canzone"
           }
         }
       }
@@ -973,16 +943,6 @@
         }
       }
     },
-    "Duration": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Durata"
-          }
-        }
-      }
-    },
     "Edit": {
       "localizations": {
         "it": {
@@ -1009,16 +969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Volume uniforme"
-          }
-        }
-      }
-    },
-    "Even volume reads the ReplayGain tags in your files and turns loud music down. Songs without tags are lowered by a typical amount.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il volume uniforme legge i tag ReplayGain dei file e abbassa la musica più forte. Le canzoni senza tag vengono abbassate di un valore tipico."
           }
         }
       }
@@ -1059,6 +1009,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filtri"
+          }
+        }
+      }
+    },
+    "Gets every cover from your server again, also for your downloads.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riscarica ogni copertina dal server, anche quelle dei download."
           }
         }
       }
@@ -1229,16 +1189,6 @@
         }
       }
     },
-    "Last sync": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ultima sincronizzazione"
-          }
-        }
-      }
-    },
     "Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.": {
       "localizations": {
         "it": {
@@ -1285,6 +1235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elenco"
+          }
+        }
+      }
+    },
+    "Loud music is turned down, so you do not reach for the volume between one song and the next.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La musica più forte viene abbassata, così non devi toccare il volume tra una canzone e l’altra."
           }
         }
       }
@@ -1365,16 +1325,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome"
-          }
-        }
-      }
-    },
-    "Never": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mai"
           }
         }
       }
@@ -1479,16 +1429,6 @@
         }
       }
     },
-    "No playlists": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessuna playlist"
-          }
-        }
-      }
-    },
     "No results for “%@”": {
       "localizations": {
         "en": {
@@ -1511,6 +1451,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ancora nessuna canzone"
+          }
+        }
+      }
+    },
+    "Not affiliated with Navidrome.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non affiliata a Navidrome."
           }
         }
       }
@@ -1747,12 +1697,12 @@
         }
       }
     },
-    "Opens on": {
+    "Open source, MIT license": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si apre su"
+            "value": "Open source, licenza MIT"
           }
         }
       }
@@ -1803,16 +1753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Originale riproduce il file così com'è sul server. I formati che il dispositivo non legge vengono convertiti automaticamente."
-          }
-        }
-      }
-    },
-    "Parts of the library": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parti della libreria"
           }
         }
       }
@@ -2017,16 +1957,6 @@
         }
       }
     },
-    "Playlists live on your Navidrome server, so every device sees them.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le playlist stanno sul tuo server Navidrome, così le vedi su ogni dispositivo."
-          }
-        }
-      }
-    },
     "Plays a random album": {
       "localizations": {
         "it": {
@@ -2053,16 +1983,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riproduce una playlist a caso"
-          }
-        }
-      }
-    },
-    "Plays these songs in random order": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduce queste canzoni in ordine casuale"
           }
         }
       }
@@ -2097,16 +2017,6 @@
         }
       }
     },
-    "Quality": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qualità"
-          }
-        }
-      }
-    },
     "Queue": {
       "localizations": {
         "it": {
@@ -2123,16 +2033,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leggi tutto"
-          }
-        }
-      }
-    },
-    "Reading your songs. This happens once, then they stay on this device.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leggo le tue canzoni. Succede una volta sola, poi restano su questo dispositivo."
           }
         }
       }
@@ -2163,16 +2063,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiorna copertine"
-          }
-        }
-      }
-    },
-    "Refreshing gets every cover from your server again, also for your downloads. The oldest covers are removed when the limit is reached.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’aggiornamento riscarica ogni copertina dal server, anche quelle dei download. Raggiunto il limite, le copertine meno recenti vengono rimosse."
           }
         }
       }
@@ -2559,32 +2449,12 @@
         }
       }
     },
-    "Songs unavailable": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canzoni non disponibili"
-          }
-        }
-      }
-    },
     "Sort by": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Ordina per"
-          }
-        }
-      }
-    },
-    "Source code": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codice sorgente"
           }
         }
       }
@@ -2641,6 +2511,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sistema"
+          }
+        }
+      }
+    },
+    "Tap the heart on a song and it appears here.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocca il cuore di una canzone e la trovi qui."
           }
         }
       }
@@ -2715,22 +2595,22 @@
         }
       }
     },
-    "The list of songs did not arrive from the server.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’elenco delle canzoni non è arrivato dal server."
-          }
-        }
-      }
-    },
     "The music stays on your server.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "La musica resta sul tuo server."
+          }
+        }
+      }
+    },
+    "The oldest covers are removed when the limit is reached.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raggiunto il limite, vengono tolte le copertine più vecchie."
           }
         }
       }
@@ -2781,16 +2661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server ha rifiutato il download."
-          }
-        }
-      }
-    },
-    "Theme": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tema"
           }
         }
       }
@@ -2967,16 +2837,6 @@
         }
       }
     },
-    "Version": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versione"
-          }
-        }
-      }
-    },
     "Voice search": {
       "localizations": {
         "en": {
@@ -3129,6 +2989,16 @@
         }
       }
     },
+    "Your server does not keep a play history, so there is nothing to suggest from it.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo server non conserva la cronologia ascolti, quindi non c’è nulla da suggerire."
+          }
+        }
+      }
+    },
     "Your server has no albums yet.": {
       "localizations": {
         "it": {
@@ -3145,16 +3015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server non ha il testo di questa canzone."
-          }
-        }
-      }
-    },
-    "by album": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "per album"
           }
         }
       }
@@ -3255,16 +3115,6 @@
         }
       }
     },
-    "longest first": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "prima le più lunghe"
-          }
-        }
-      }
-    },
     "longest unheard": {
       "localizations": {
         "it": {
@@ -3311,16 +3161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "prima i più vecchi"
-          }
-        }
-      }
-    },
-    "shortest first": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "prima le più brevi"
           }
         }
       }

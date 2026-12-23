@@ -58,15 +58,19 @@ private func date(_ year: Int, _ month: Int) -> Date {
         let router = Router()
         router.choose(.downloads)
         #expect(router.browser.filters == [.downloaded])
-        router.show(.songs)
+        router.show(.artists)
         #expect(router.sidebar == .downloads)
         router.toggle(.downloaded)
-        #expect(router.sidebar == .kind(.songs))
-        router.show(.artists)
         #expect(router.sidebar == .kind(.artists))
-        router.choose(.kind(.playlists))
+        router.show(.albums)
+        #expect(router.sidebar == .kind(.albums))
+        // Favorites are a playlist, not a filter on what was open before.
         router.choose(.favorites)
-        #expect(router.browser.kind == .albums)
+        #expect(router.browser.filters.isEmpty)
+        #expect(router.sidebar == .favorites)
+        router.browser.query = "n"
+        router.beginSearch()
+        #expect(router.sidebar == .kind(.albums))
     }
 
     @Test func aWideWindowKeepsThePageUntilThereIsText() {
@@ -121,31 +125,36 @@ private func date(_ year: Int, _ month: Int) -> Date {
         return Preferences(defaults: defaults)
     }
 
-    @Test func startsWithPinsAndEveryPart() {
-        let layout = HomeLayout()
-        #expect(layout.shownRows == [.pinned])
-        #expect(layout.shownKinds == [.albums, .artists, .songs, .playlists])
+    @Test func startsWithPins() {
+        #expect(HomeLayout().shownRows == [.pinned])
+        #expect(LibraryKind.allCases == [.albums, .artists, .playlists])
     }
 
     @Test func survivesOtherVersions() throws {
         let stored = Data("""
         {"rows":[{"name":"mostPlayed","isShown":true},{"name":"someday","isShown":true}],
-         "parts":[{"name":"songs","isShown":true},{"name":"albums","isShown":false},{"name":"artists","isShown":false},{"name":"playlists","isShown":false}],"opening":"albums"}
+         "parts":[{"name":"songs","isShown":true},{"name":"albums","isShown":false}],"opening":"songs"}
         """.utf8)
         let layout = try JSONDecoder().decode(HomeLayout.self, from: stored)
         #expect(layout.rows.map(\.row) == [.mostPlayed, .pinned, .recentlyPlayed, .rediscover])
-        #expect(layout.shownKinds == [.songs])
-        #expect(layout.opening == .songs)
         #expect(try JSONDecoder().decode(HomeLayout.self, from: JSONEncoder().encode(layout)) == layout)
     }
 
-    @Test func alwaysKeepsOnePart() {
-        var layout = HomeLayout()
-        for kind in LibraryKind.allCases { layout.setShown(kind, false) }
-        #expect(layout.shownKinds == [.playlists])
-        #expect(layout.opening == .playlists)
-        layout.setOpening(.artists)
-        #expect(layout.shownKinds == [.artists, .playlists])
+    @Test func opensWhereItWasLeft() {
+        let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
+        let first = Preferences(defaults: defaults)
+        #expect(first.libraryKind == .albums)
+        first.libraryKind = .artists
+        #expect(Preferences(defaults: defaults).libraryKind == .artists)
+        #expect(preferences { $0.set("songs", forKey: "libraryKind") }.libraryKind == .albums)
+    }
+
+    @Test func evenVolumeIsOnForThoseWhoHadChosenOne() {
+        #expect(!preferences().evenVolume)
+        #expect(!preferences { $0.set("off", forKey: "leveling") }.evenVolume)
+        #expect(preferences { $0.set("song", forKey: "leveling") }.evenVolume)
+        #expect(preferences { $0.set("album", forKey: "leveling") }.evenVolume)
+        #expect(!preferences { $0.set("album", forKey: "leveling"); $0.set(false, forKey: "evenVolume") }.evenVolume)
     }
 
     @Test func pinningShowsTheRow() {
@@ -243,8 +252,8 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(Listing(input, arrangement: covers(6)).rows.map(\.albums.count) == [3])
         #expect(Listing(input).rows.count == 3)
         #expect(Listing(input).stops.map(\.position) == [0, 1, 2])
-        let songs = ["Alba", "Mare", "Notte"].map { Song(id: $0, title: $0) }
-        #expect(Listing(ListingInput(kind: .songs, filters: [], facts: LibraryFacts(), library: [], songs: songs)).rows.count == 3)
+        let artists = ["Alba", "Mare", "Notte"].map { Artist(id: $0, name: $0) }
+        #expect(Listing(ListingInput(kind: .artists, filters: [], facts: LibraryFacts(), library: [], artists: artists)).rows.count == 3)
     }
 
     @Test func hasNoHeadingWhenThereIsOnlyOne() {
@@ -254,11 +263,11 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: []), arrangement: covers(3)).rows.isEmpty)
     }
 
-    @Test func staysQuickWithManySongs() {
-        let songs = (0..<15_000).map { Song(id: "\($0)", title: "Song \(($0 * 7919) % 15_000)", artist: "Artist \($0 % 600)", created: date(2026, 1)) }
+    @Test func staysQuickWithManyAlbums() {
+        let albums = (0..<15_000).map { Album(id: "\($0)", name: "Album \(($0 * 7919) % 15_000)", artist: "Artist \($0 % 600)", created: date(2026, 1)) }
         let start = ContinuousClock.now
-        let listing = Listing(ListingInput(kind: .songs, filters: [], facts: LibraryFacts(), library: albums, songs: songs))
-        print("listing of 15,000 songs: \(ContinuousClock.now - start)")
+        let listing = Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: albums, albums: albums))
+        print("listing of 15,000 albums: \(ContinuousClock.now - start)")
         #expect(listing.count == 15_000)
         #expect(ContinuousClock.now - start < .seconds(6))
     }
@@ -266,54 +275,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
 
 @MainActor
 @Suite struct LibraryBrowsingTests: AppModelTesting {
-    @Test func readsEverySongOnceAndKeepsTheList() async throws {
-        let server = try await FakeServer()
-        server.update { $0.songCount = 1_730 }
-        let model = try await signedIn(server)
-        #expect(server.count("search3") == 0)
-        await model.library.loadSongs()
-        #expect(model.library.songs.count == 1_730)
-        #expect(Set(model.library.songs.map(\.id)).count == 1_730)
-        #expect(model.library.songsArrived == nil)
-        let requests = server.count("search3")
-        await model.library.loadSongs()
-        #expect(server.count("search3") == requests)
-
-        // A new album changes the library, so the list is read again.
-        server.update { $0.albums.append("a3"); $0.songCount = 1_732 }
-        await model.sync(.automatic)
-        await model.library.loadSongs()
-        #expect(model.library.songs.count == 1_732)
-
-        // Without a server the stored list is enough.
-        model.library.songs = []
-        await model.library.restoreSongs()
-        #expect(model.library.songs.count == 1_732)
-    }
-
-    @Test func readsOnlyWhatWasPlayedSince() async throws {
-        let server = try await FakeServer()
-        let model = try await signedIn(server)
-        await model.library.loadSongs()
-        let requests = server.count("search3")
-        #expect(Listing(model.listingInput(kind: .songs, filters: [.neverPlayed])).count == 4)
-
-        server.update { $0.played = ["a1": "2026-12-20T10:00:00Z"] }
-        await model.sync(.automatic)
-        await model.library.loadSongs()
-        #expect(server.count("search3") == requests)
-        #expect(model.library.songs.filter { $0.playCount == 3 }.map(\.id) == ["a11", "a12"])
-        #expect(Listing(model.listingInput(kind: .songs, filters: [.neverPlayed])).count == 2)
-        #expect(!model.library.isReadingSongs)
-
-        // Nothing new, nothing asked.
-        let albums = server.count("getAlbum")
-        await model.library.loadSongs()
-        #expect(server.count("getAlbum") == albums)
-        await model.library.loadSongs(again: true)
-        #expect(server.count("search3") > requests)
-    }
-
     @Test func aHeartDoesNotMakeTheListAgain() async throws {
         let server = try await FakeServer()
         server.update { $0.starredAlbums = ["a1"]; $0.extraArtist = true }
@@ -329,19 +290,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(Listing(model.listingInput(kind: .artists, filters: [.favorites])).artists.map(\.id) == ["guest"])
     }
 
-    @Test func saysWhenTheSongsDidNotArrive() async throws {
-        let server = try await FakeServer()
-        let model = try await signedIn(server)
-        server.update { $0.broken = ["search3"] }
-        await model.library.loadSongs()
-        #expect(model.library.songsFailed)
-        #expect(model.library.songsArrived == nil)
-        server.update { $0.broken = [] }
-        await model.library.loadSongs()
-        #expect(!model.library.songsFailed)
-        #expect(model.library.songs.count == 4)
-    }
-
     @Test func listsDownloadsWithTheFilter() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
@@ -354,7 +302,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(all.albums.map(\.id) == ["a2"])
         #expect(all.suggestions.contains(.downloaded))
         #expect(Listing(model.listingInput(kind: .albums, filters: [.downloaded])).albums.map(\.id) == ["a1"])
-        #expect(Listing(model.listingInput(kind: .songs, filters: [.downloaded])).songs.map(\.id) == ["a11", "a12"])
         #expect(server.count("search3") == 0)
     }
 
@@ -389,16 +336,51 @@ private func date(_ year: Int, _ month: Int) -> Date {
         model.player.stop()
     }
 
-    @Test func playsFromTheMiddleOfALongList() async throws {
+    @Test func offersTheFavoritesFilterOnlyWhereItShowsSomething() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredSongs = ["a11"] }
+        let model = try await signedIn(server)
+        #expect(!Listing(model.listingInput(kind: .albums, filters: [])).suggestions.contains(.favorites))
+        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
+        #expect(Listing(model.listingInput(kind: .albums, filters: [])).suggestions.contains(.favorites))
+        #expect(!Listing(model.listingInput(kind: .artists, filters: [])).suggestions.contains(.favorites))
+    }
+
+    @Test func artistsWithoutAPictureShowAnAlbum() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
-        let songs = (0..<3_000).map { Song(id: "a1-\($0)", title: "\($0)", suffix: "wav") }
-        model.play(from: songs[2_000], in: songs)
-        #expect(model.player.currentSong?.id == "a1-2000")
-        #expect(model.player.queue.items.count == AppModel.longestQueue)
-        model.play(from: songs[1], in: Array(songs.prefix(20)))
-        #expect(model.player.currentSong?.id == "a1-1")
-        model.player.stop()
+        let artist = try #require(model.library.artists.first)
+        #expect(artist.coverArt == nil)
+        #expect(["cover-a1", "cover-a2"].contains(model.library.cover(of: artist)))
+        model.preferences.home.toggle(Pin(artist))
+        #expect(model.pinnedRoutes.first?.pin.coverArt == model.library.cover(of: artist))
+
+        server.update { $0.artistCover = "ar-1" }
+        await model.sync(.automatic)
+        // Also for a link that only knows the name, as in the menu of a song.
+        #expect(model.library.cover(of: Artist(id: "ar1", name: "Artist")) == "ar-1")
+        #expect(model.library.cover(of: Artist(id: "guest", name: "Guest", coverArt: "")) == nil)
+    }
+
+    @Test func everyoneOnASharedAlbumGetsItsCover() {
+        let model = AppModel.preview(playing: false)
+        var split = Album(id: "split", name: "Split", artist: "One", artistId: "one", coverArt: "cover-split", year: 2020)
+        split.artists = [.init(id: "one"), .init(id: "two")]
+        model.library.albums = [split, Album(id: "own", name: "Own", artist: "One", artistId: "one", coverArt: "cover-own", year: 2024)]
+        #expect(model.library.cover(of: Artist(id: "one", name: "One")) == "cover-own")
+        #expect(model.library.cover(of: Artist(id: "two", name: "Two")) == "cover-split")
+    }
+
+    @Test func hidesWhatNeedsAPlayHistory() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        #expect(!model.library.hasPlayHistory)
+        #expect(model.offeredRows == [.pinned])
+        #expect(model.albums(in: .rediscover).isEmpty)
+        server.update { $0.played = ["a1": "2026-12-20T10:00:00Z"] }
+        await model.sync(.automatic)
+        #expect(model.library.hasPlayHistory)
+        #expect(model.offeredRows.count == HomeRow.allCases.count)
     }
 
     @Test func findsOnTheDeviceFirstAndThenAsksTheServer() async throws {

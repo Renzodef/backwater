@@ -5,11 +5,14 @@
 Backwater has one main screen. From top to bottom it holds:
 
 - what you pinned,
-- your library, as **Albums**, **Artists**, **Songs** or **Playlists**,
+- your library, as **Albums**, **Artists** or **Playlists**,
 - a dock with the mini player and the search field.
 
-Tap one of the four titles to change what you see. Tap the mini player to open
-the full player.
+Tap one of the three titles to change what you see. The app opens again where you
+left it. Tap the mini player to open the full player.
+
+There is no list of every song. Search finds any of them, and the ones you love
+are in [Favorites](#favorites).
 
 On an iPad and on a Mac the same screen sits beside a sidebar, with a player bar
 along the bottom and the search field in the toolbar.
@@ -26,9 +29,10 @@ Tap the sliders at the top right to open **Customize**. There you can:
   last, **Rediscover** for albums you have not heard for months, and
   **Most played**,
 - change the order of the rows, or hide them all,
-- choose which parts of the library you see, and which one opens first,
-- set the album order and the cover size,
 - sort or remove your pins.
+
+Those three rows need a server that keeps a play history. When yours does not,
+Backwater leaves them out, together with the orders and filters that depend on it.
 
 Pins and layout stay on the device. Signing out removes the pins.
 
@@ -51,15 +55,9 @@ The same menu sets the order. Backwater remembers your choice.
 | --- | --- |
 | Albums | Title, artist, year, date added, play count, last played |
 | Artists | Name, number of albums |
-| Songs | Title, artist, album, duration, date added, play count |
 
 In a long list a scale appears at the right edge when you scroll. Drag along it
 to jump to a year or a letter.
-
-The first time you open **Songs**, Backwater reads the whole list from your
-server. Then it stays on the device and is read again only when albums are added
-or removed. Play counts follow after each sync. If you edited tags, pull the list
-down to read it again.
 
 ### Filters
 
@@ -76,13 +74,22 @@ Active filters stay visible above the list. Tap one to remove it.
 
 **Surprise me** plays a random album among the ones you are looking at, so with
 the 1990s filter it stays in the 1990s. In Artists and Playlists it plays a
-random artist or playlist. In Songs it shuffles the list, up to 500 songs.
+random artist or playlist.
 
 ### Favorites
 
-Tap the heart on a song, an album or an artist. Favorites are Navidrome's
-"starred" items, so they appear in every other client too. If you tap a heart
-while offline, the change is sent when the server is reachable again.
+Tap the heart on a song, an album or an artist.
+
+Songs with a heart are in **Favorites**, which is always the first playlist, with
+the newest heart on top. You can play it, pin it, download it and add songs to it
+like to any other playlist. It cannot be renamed or deleted. Swipe a song away and
+it loses its heart.
+
+To see albums or artists with a heart, use the **Favorites** filter there.
+
+Hearts are Navidrome's "starred" items, so they appear in every other client too.
+If you tap a heart while offline, the change is sent when the server is reachable
+again.
 
 ### Playlists
 
@@ -138,11 +145,13 @@ space they use, and **Remove all** deletes every download from the device. The
 music stays on your server. Downloads in progress, and any that failed, are shown
 above the library with a button to retry.
 
-Turn on **Download favorites** in Settings to keep them on the device: a heart
+Tap the download button in **Favorites**, or turn on **Download favorites** in
+Settings, to keep them on the device: from then on a heart
 on a song or an album also downloads it. When you take the heart away, the
 download is removed at the next sync, unless you downloaded it yourself or a
 downloaded playlist needs it. A favorite whose download you remove by hand does
-not come back on its own. Favorite artists are not downloaded.
+not come back on its own. Tap the download button in Favorites to get it again.
+Favorite artists are not downloaded.
 
 When you change the server address, everything on the device stays, whatever the
 favorites on the new server are.
@@ -157,16 +166,23 @@ Settings to stay on downloads on purpose, for example to save mobile data.
 
 ## Settings
 
-| Section | What it does |
+The first page has what you may want to change on the go. The rest is one tap
+further.
+
+| Row | What it does |
 | --- | --- |
-| Server | Shows the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. Offline mode is here. |
-| Library | When the last sync happened, a button to sync now, and the size of the saved library data. |
-| Playback | Streaming quality on Wi-Fi and on mobile data, whether to send play history to the server, even volume and the sleep timer. |
+| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. Play history, the saved library data and **Sign out** are here too. |
+| Offline mode | Shows and plays only what is on the device. |
+| Sync now | Reads the library again, and says when that last happened. |
+| Audio quality | Quality on Wi-Fi, on mobile data and for downloads. |
 | Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
-| Downloads | Download quality, whether to download on mobile data, **Download favorites**, and a button to remove every download. |
-| Covers | The size of the cover cache and its limit, a button to get every cover again, and one to clear the cache. |
+| Even volume | On or off. See [below](#even-volume). |
+| Downloads | **Download favorites**, downloads on mobile data, and a button to remove every download. |
+| Covers | A button to get every cover again, the size of the cache and its limit, and a button to clear it. |
 | Appearance | Follow the system, or always light or dark. |
-| About | Version and a link to the source code. |
+
+The order of albums and artists and the size of the covers are not here, because
+they are on the main screen, in the [line below the titles](#cover-size).
 
 ### Sync
 
@@ -183,14 +199,21 @@ scanned them, on the schedule set on the server.
 stored with your downloads. Use it after you change artwork on the server. If a
 cover cannot be fetched, a download keeps the one it has.
 
+An artist without a picture on the server shows the cover of one of their albums.
+
 **Clear cover cache** only frees space. Covers come back as you browse, and the
 ones stored with downloads are not touched. When the cache reaches its limit,
 the covers you have not seen for the longest time are removed.
 
 ### Even volume
 
-Even volume turns loud music down, so albums play at a similar level. It reads
-the ReplayGain tags in your files, for each song or for the whole album.
+Recordings are not equally loud, so a new album can sound twice as loud as an old
+one. **Even volume** turns the loud ones down. Turn it on if you often reach for
+the volume between songs. Leave it off to hear every file as it is.
+
+It reads the ReplayGain tags in your files. While an album plays in its own order
+it is lowered as a whole, so quiet songs stay quieter than loud ones. In a mix,
+each song is lowered on its own.
 
 Songs without tags are lowered by 8 dB, which is what a typical modern recording
 needs. For an accurate result, add ReplayGain tags to your files. The app cannot
@@ -209,7 +232,7 @@ Downloads that failed are tried again when you open the app.
 ## On the Mac
 
 The Mac app has the same screen in a window with a sidebar for the library,
-favorites, downloads and your playlists. The **Playback** menu has keyboard
+downloads, favorites and your playlists. The **Playback** menu has keyboard
 shortcuts:
 
 | Action | Shortcut |

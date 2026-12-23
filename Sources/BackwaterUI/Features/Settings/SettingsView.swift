@@ -31,16 +31,6 @@ extension AppearanceChoice {
     }
 }
 
-extension VolumeLeveling {
-    var title: LocalizedStringKey {
-        switch self {
-        case .off: "Off"
-        case .song: "By song"
-        case .album: "By album"
-        }
-    }
-}
-
 extension LyricsSize {
     var title: LocalizedStringKey {
         switch self {
@@ -52,35 +42,52 @@ extension LyricsSize {
     }
 }
 
+/// The pages behind the first one, for what is rarely changed.
+public enum SettingsPage: Hashable, Sendable {
+    case server
+    case account
+    case quality
+    case lyrics
+    case downloads
+    case covers
+}
+
 public struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [SettingsPage]
     @State private var storage: StorageUse?
-    @State private var confirmsSignOut = false
 
-    public init() {}
+    public init(path: [SettingsPage] = []) {
+        self.path = path
+    }
 
     public var body: some View {
-        NavigationStack {
+        @Bindable var preferences = model.preferences
+        NavigationStack(path: $path) {
             Form {
-                ServerSettings()
-                LibrarySettings(storage: storage, measure: measure)
-                PlaybackSettings()
-                LyricsSettings()
-                DownloadSettings()
-                CoverSettings(storage: storage, measure: measure)
-                AppearanceSettings()
-                AboutSettings()
+                ServerSection()
                 Section {
-                    Button("Sign out", role: .destructive) { confirmsSignOut = true }
-                        .confirmationDialog("Sign out of this server?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
-                            Button("Sign out", role: .destructive) {
-                                dismiss()
-                                Task { await model.signOut() }
-                            }
-                        } message: {
-                            Text("Downloads on this device are removed. Nothing changes on your server.")
-                        }
+                    NavigationLink("Audio quality", value: SettingsPage.quality)
+                    NavigationLink("Lyrics", value: SettingsPage.lyrics)
+                    Toggle("Even volume", isOn: $preferences.evenVolume)
+                } footer: {
+                    Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
+                }
+                Section {
+                    NavigationLink(value: SettingsPage.downloads) {
+                        LabeledContent("Downloads") { ByteCount(bytes: model.downloads.index.totalBytes) }
+                    }
+                    NavigationLink(value: SettingsPage.covers) {
+                        LabeledContent("Covers") { ByteCount(bytes: storage?.covers) }
+                    }
+                }
+                Section {
+                    Picker("Appearance", selection: $preferences.appearance) {
+                        ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                } footer: {
+                    AboutLine()
                 }
             }
             .settingsForm(title: "Settings")
@@ -89,7 +96,18 @@ public struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .navigationDestination(for: SettingsPage.self) { page in
+                switch page {
+                case .server: ServerSettings(storage: storage, measure: measure, close: { dismiss() })
+                case .account: AccountEditor()
+                case .quality: QualitySettings()
+                case .lyrics: LyricsSettings()
+                case .downloads: DownloadSettings()
+                case .covers: CoverSettings(storage: storage, measure: measure)
+                }
+            }
         }
+        .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif

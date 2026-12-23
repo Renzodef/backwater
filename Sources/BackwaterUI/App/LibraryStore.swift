@@ -5,18 +5,19 @@ import BackwaterKit
 @MainActor
 @Observable
 public final class LibraryStore {
-    public internal(set) var artists: [Artist] = []
-    public internal(set) var albums: [Album] = []
+    public internal(set) var artists: [Artist] = [] { didSet { updateArtistCovers() } }
+    public internal(set) var albums: [Album] = [] {
+        didSet {
+            updateArtistCovers()
+            updateHistory()
+        }
+    }
     public internal(set) var recentlyAdded: [Album] = []
-    public internal(set) var recentlyPlayed: [Album] = []
+    public internal(set) var recentlyPlayed: [Album] = [] { didSet { updateHistory() } }
     public internal(set) var mostPlayed: [Album] = []
-    /// Every song. Empty until the list of songs has been opened once.
-    public internal(set) var songs: [Song] = []
-    /// How many songs have arrived while the list is being read. Nil when it is not.
-    public private(set) var songsArrived: Int?
-    public private(set) var songsFailed = false
-    /// True from opening the list until it is complete, also while the stored copy is being read.
-    public private(set) var isReadingSongs = false
+    /// False when the server keeps no record of what was played, so nothing can be built on it.
+    public private(set) var hasPlayHistory = false
+    private var artistCovers: [String: String] = [:]
     public internal(set) var playlists: [Playlist] = []
     public internal(set) var starred = Starred()
     public private(set) var starredSongs: Set<String> = []
@@ -49,11 +50,12 @@ public final class LibraryStore {
     @ObservationIgnored private var keptLyricsGeneration = 0
     @ObservationIgnored private var homeTask: Task<Bool, Never>?
     @ObservationIgnored private var libraryTask: Task<Bool, Never>?
-    @ObservationIgnored private var songsTask: Task<Void, Never>?
-    @ObservationIgnored private var songsKey: SongsKey?
 
     public init(paths: AppPaths) {
-        cache = DiskCache(directory: paths.apiCache)
+        let cache = DiskCache(directory: paths.apiCache)
+        self.cache = cache
+        // Builds 5 and 6 kept a copy of every song here.
+        Task { await cache.remove("songs") }
         keptLyrics = DiskCache(directory: paths.pinnedLyrics)
         pendingStore = JSONFileStore(url: paths.pendingActions)
     }
@@ -65,9 +67,6 @@ public final class LibraryStore {
         recentlyAdded = []
         recentlyPlayed = []
         mostPlayed = []
-        songs = []
-        songsKey = nil
-        songsFailed = false
         playlists = []
         setStarred(Starred())
         hasLoadedHome = false
@@ -104,7 +103,6 @@ public final class LibraryStore {
     func cancelLoading() {
         homeTask?.cancel()
         libraryTask?.cancel()
-        songsTask?.cancel()
         flushTask?.cancel()
     }
 
@@ -166,97 +164,6 @@ public final class LibraryStore {
         }
     }
 
-    /// Tells whether the stored list of songs still belongs to the albums that are shown.
-    private struct SongsKey: Codable, Equatable, Sendable {
-        var albums: Int
-        var songs: Int
-        var newest: Date?
-        /// When an album was last played, on any device, at the time the songs were read.
-        var played: Date?
-
-        func hasSameMusic(as other: SongsKey?) -> Bool {
-            other.map { albums == $0.albums && songs == $0.songs && newest == $0.newest } == true
-        }
-    }
-
-    private struct StoredSongs: Codable, Sendable {
-        var key: SongsKey
-        var songs: [Song]
-    }
-
-    /// Reads every song, which takes a while, so it only happens when the list is opened and the library has changed.
-    public func loadSongs(again: Bool = false) async {
-        while let current = songsTask {
-            await current.value
-            if !current.isCancelled { return }
-        }
-        guard !Task.isCancelled else { return }
-        let task = Task { await readSongs(again: again) }
-        songsTask = task
-        await task.value
-    }
-
-    /// Shows the list kept on the device, without asking the server.
-    func restoreSongs() async {
-        guard songs.isEmpty, let stored = await cache.value(StoredSongs.self, for: Self.songsName), songs.isEmpty else { return }
-        songs = stored.songs
-        songsKey = stored.key
-    }
-
-    private static let songsName = "songs"
-
-    private func readSongs(again: Bool) async {
-        isReadingSongs = true
-        defer {
-            songsTask = nil
-            songsArrived = nil
-            isReadingSongs = false
-        }
-        await restoreSongs()
-        guard let client, !isOffline(), !albums.isEmpty else { return }
-        let key = SongsKey(albums: albums.count, songs: albums.reduce(0) { $0 + ($1.songCount ?? 0) }, newest: albums.compactMap(\.created).max(),
-                           played: albums.compactMap(\.played).max())
-        guard again || key != songsKey else { return }
-        if !again, key.hasSameMusic(as: songsKey), await updatePlays(to: key, from: client) { return }
-        songsFailed = false
-        songsArrived = 0
-        do {
-            let fresh = try await client.allSongs { count in await self.countSongs(count) }
-            guard client.baseURL == self.client?.baseURL, client.credentials == self.client?.credentials else { return }
-            songs = fresh
-            songsKey = key
-            await cache.store(StoredSongs(key: key, songs: fresh), for: Self.songsName)
-        } catch {
-            songsFailed = !Task.isCancelled
-        }
-    }
-
-    /// After listening only a few albums have other play counts, and asking for those is much quicker than reading everything.
-    private func updatePlays(to key: SongsKey, from client: SubsonicClient) async -> Bool {
-        let since = songsKey?.played ?? .distantPast
-        let played = albums.filter { ($0.played ?? .distantPast) > since }
-        guard played.count <= 40 else { return false }
-        var fresh: [String: Song] = [:]
-        for start in stride(from: 0, to: played.count, by: 4) {
-            let details = await withTaskGroup(of: AlbumDetail?.self) { group in
-                for album in played[start..<min(start + 4, played.count)] { group.addTask { try? await client.album(id: album.id) } }
-                return await group.reduce(into: []) { $0.append($1) }
-            }
-            // The stored list is still good. The next time it is opened there is another chance.
-            guard !Task.isCancelled, !details.contains(where: { $0 == nil }) else { return true }
-            for song in details.compactMap({ $0 }).flatMap(\.songs) { fresh[song.id] = song }
-        }
-        guard client.baseURL == self.client?.baseURL, client.credentials == self.client?.credentials else { return true }
-        songs = songs.map { fresh[$0.id] ?? $0 }
-        songsKey = key
-        await cache.store(StoredSongs(key: key, songs: songs), for: Self.songsName)
-        return true
-    }
-
-    private func countSongs(_ count: Int) {
-        if songsArrived != nil { songsArrived = count }
-    }
-
     @discardableResult
     public func refreshStarred(quietly: Bool = false) async -> Bool {
         var succeeded = false
@@ -286,8 +193,10 @@ public final class LibraryStore {
         await load("playlists", quietly: quietly, apply: { self.playlists = $0 }) { try await $0.playlists() }
     }
 
+    /// The newest heart comes first.
     func setStarred(_ value: Starred) {
         starred = value
+        starred.songs.sort { ($0.starred ?? .distantPast) > ($1.starred ?? .distantPast) }
         starredSongs = Set(value.songs.map(\.id))
         starredAlbums = Set(value.albums.map(\.id))
         starredArtists = Set(value.artists.map(\.id))
@@ -295,6 +204,33 @@ public final class LibraryStore {
 
     func seed<Value>(_ key: String, _ value: Value) {
         seeded[key] = value
+    }
+
+    // MARK: Pictures and history
+
+    private func updateArtistCovers() {
+        var covers: [String: String] = [:]
+        // From the oldest album to the newest, so the newest one stays. An artist's own picture replaces them all.
+        for album in albums.sorted(by: { ($0.year ?? 0) < ($1.year ?? 0) }) {
+            guard let cover = album.coverArt, !cover.isEmpty else { continue }
+            for id in album.artists?.map(\.id) ?? [] { covers[id] = cover }
+            if let id = album.artistId { covers[id] = cover }
+        }
+        for artist in artists {
+            if let cover = artist.coverArt, !cover.isEmpty { covers[artist.id] = cover }
+        }
+        if covers != artistCovers { artistCovers = covers }
+    }
+
+    /// The picture of an artist, or the cover of one of their albums when the server has no picture.
+    func cover(of artist: Artist) -> String? {
+        if let cover = artist.coverArt, !cover.isEmpty { return cover }
+        return artistCovers[artist.id]
+    }
+
+    private func updateHistory() {
+        let value = recentlyPlayed.hasPlayHistory || albums.hasPlayHistory
+        if value != hasPlayHistory { hasPlayHistory = value }
     }
 
     // MARK: Details
@@ -333,6 +269,7 @@ public final class LibraryStore {
     }
 
     public func playlistDetail(id: String) async throws -> PlaylistDetail {
+        if id == Playlist.favoritesID { return PlaylistDetail(playlist: favorites, songs: starred.songs) }
         do {
             let detail = try await detail("playlist.\(id)") { try await $0.playlist(id: id) }
             onSongsLoaded(detail.songs)
@@ -416,7 +353,22 @@ public final class LibraryStore {
             copy.starred = Date()
             updated.songs.insert(copy, at: 0)
         }
-        commitStar(updated, .song(song.id), value)
+        commitStar(updated, [.song(song.id)], value)
+    }
+
+    /// Gives a heart to the songs that have none, in their order.
+    func star(_ songs: [Song]) {
+        let missing = songs.filter { !starredSongs.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        var updated = starred
+        let now = Date()
+        updated.songs = missing.enumerated().map { index, song in
+            var copy = song
+            copy.starred = now.addingTimeInterval(-Double(index) / 1000)
+            return copy
+        } + updated.songs
+        // The server dates each heart when it arrives, so the first song goes last.
+        commitStar(updated, missing.reversed().map { .song($0.id) }, true)
     }
 
     public func toggleStar(album: Album) {
@@ -424,7 +376,7 @@ public final class LibraryStore {
         var updated = starred
         updated.albums.removeAll { $0.id == album.id }
         if value { updated.albums.insert(album, at: 0) }
-        commitStar(updated, .album(album.id), value)
+        commitStar(updated, [.album(album.id)], value)
     }
 
     public func toggleStar(artist: Artist) {
@@ -432,16 +384,16 @@ public final class LibraryStore {
         var updated = starred
         updated.artists.removeAll { $0.id == artist.id }
         if value { updated.artists.insert(artist, at: 0) }
-        commitStar(updated, .artist(artist.id), value)
+        commitStar(updated, [.artist(artist.id)], value)
     }
 
-    private func commitStar(_ updated: Starred, _ target: StarTarget, _ value: Bool) {
+    private func commitStar(_ updated: Starred, _ targets: [StarTarget], _ value: Bool) {
         setStarred(updated)
         starChanges += 1
         starsInFlight += 1
         Task {
             await cache.store(updated, for: "starred")
-            await send(.star(target, value))
+            for target in targets { await send(.star(target, value)) }
             starsInFlight -= 1
             starChanges += 1
             if starsDiscarded, starsInFlight == 0 { await refreshStarred(quietly: true) }
@@ -535,7 +487,11 @@ public final class LibraryStore {
     }
 
     public func add(_ songs: [Song], to playlist: Playlist) async -> Bool {
-        await mutate { try await $0.updatePlaylist(id: playlist.id, adding: songs.map(\.id)) }
+        if playlist.isFavorites {
+            star(songs)
+            return true
+        }
+        return await mutate { try await $0.updatePlaylist(id: playlist.id, adding: songs.map(\.id)) }
     }
 
     public func rename(_ playlist: Playlist, to name: String) async -> Bool {

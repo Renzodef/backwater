@@ -36,6 +36,16 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
     public var year: Int?
     public var genre: String?
     public var sortName: String?
+    /// Everyone the album is credited to. A split has more artists than `artistId` can tell.
+    public var artists: [ArtistReference]?
+
+    public struct ArtistReference: Codable, Hashable, Sendable {
+        public var id: String
+
+        public init(id: String) {
+            self.id = id
+        }
+    }
 
     public init(id: String, name: String, artist: String? = nil, artistId: String? = nil,
                 coverArt: String? = nil, songCount: Int? = nil, duration: Int? = nil,
@@ -59,7 +69,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, title, album, artist, artistId, coverArt, songCount, duration, playCount
-        case created, played, starred, year, genre, sortName
+        case created, played, starred, year, genre, sortName, artists
     }
 
     public init(from decoder: Decoder) throws {
@@ -81,6 +91,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
         year = try values.decodeIfPresent(Int.self, forKey: .year)
         genre = try values.decodeIfPresent(String.self, forKey: .genre)
         sortName = try values.decodeIfPresent(String.self, forKey: .sortName)
+        artists = try? values.decodeIfPresent([ArtistReference].self, forKey: .artists)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -99,6 +110,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
         try values.encodeIfPresent(year, forKey: .year)
         try values.encodeIfPresent(genre, forKey: .genre)
         try values.encodeIfPresent(sortName, forKey: .sortName)
+        try values.encodeIfPresent(artists, forKey: .artists)
     }
 }
 

@@ -28,21 +28,17 @@ public struct ReplayGain: Codable, Hashable, Sendable {
     var album: Double? { Self.measured(albumGain, albumPeak) }
 }
 
-public enum VolumeLeveling: String, CaseIterable, Sendable {
-    case off
-    case song
-    case album
-
+public enum EvenVolume {
     /// What a typical modern recording needs. Songs without tags get it too, otherwise they
     /// would play much louder than the ones that were turned down.
     public static let typicalGain = -8.0
 
     /// Player volume between 0 and 1. Playback cannot go above the level of the file, so quiet songs are left alone.
-    public func volume(for song: Song) -> Float {
-        guard self != .off else { return 1 }
+    /// An album that plays as a whole is lowered as a whole, so its quiet songs stay quieter than its loud ones.
+    public static func volume(for song: Song, inAlbum: Bool) -> Float {
         let info = song.replayGain
-        let measured = self == .album ? info?.album ?? info?.track : info?.track ?? info?.album
-        let gain = (measured ?? info?.fallbackGain ?? Self.typicalGain) + (info?.baseGain ?? 0)
+        let measured = inAlbum ? info?.album ?? info?.track : info?.track ?? info?.album
+        let gain = (measured ?? info?.fallbackGain ?? typicalGain) + (info?.baseGain ?? 0)
         return Float(min(1, max(0.05, pow(10, gain / 20))))
     }
 }

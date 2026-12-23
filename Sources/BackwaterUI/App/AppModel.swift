@@ -87,7 +87,10 @@ public final class AppModel {
             Task { await self?.updateFavoriteDownloads(removing: false) }
         }
         library.onSongsLoaded = { [weak self] in self?.downloads.adoptReplayGain(from: $0) }
-        player.hooks.volume = { [weak self] in self?.preferences.leveling.volume(for: $0) ?? 1 }
+        player.hooks.volume = { [weak self] song in
+            guard let self, preferences.evenVolume else { return 1 }
+            return EvenVolume.volume(for: song, inAlbum: player.queue.isPlayingAlbum)
+        }
         player.hooks.lyricsOffset = { [weak self] in self?.preferences.lyricsOffset ?? 0 }
         player.hooks.url = { [weak self] song in
             guard let self else { return nil }
@@ -394,6 +397,10 @@ public final class AppModel {
     }
 
     public func download(playlist: Playlist) async {
+        guard !playlist.isFavorites else {
+            setDownloadsFavorites(true)
+            return
+        }
         guard let detail = try? await library.playlistDetail(id: playlist.id) else { return }
         releaseFavorites(songs: detail.songs)
         downloads.download(playlist: detail)

@@ -41,11 +41,12 @@ public final class Preferences {
     public var scrobble: Bool { didSet { defaults.set(scrobble, forKey: "scrobble") } }
     public var albumSort: SortChoice<AlbumSortKey> { didSet { store(albumSort, "albumSort") } }
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
-    public var songSort: SortChoice<SongSortKey> { didSet { store(songSort, "songSort") } }
     public var coverSize: CoverSize { didSet { defaults.set(coverSize.rawValue, forKey: "coverSize") } }
     public var home: HomeLayout { didSet { store(home, "homeLayout") } }
+    /// The part of the library that was open last. The app starts there.
+    public var libraryKind: LibraryKind { didSet { defaults.set(libraryKind.rawValue, forKey: "libraryKind") } }
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
-    public var leveling: VolumeLeveling { didSet { defaults.set(leveling.rawValue, forKey: "leveling") } }
+    public var evenVolume: Bool { didSet { defaults.set(evenVolume, forKey: "evenVolume") } }
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
     /// Seconds. Positive values show the words earlier.
     public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
@@ -65,12 +66,13 @@ public final class Preferences {
         scrobble = defaults.object(forKey: "scrobble") as? Bool ?? true
         albumSort = Self.load(defaults, "albumSort") ?? SortChoice(key: .dateAdded, ascending: false)
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
-        songSort = Self.load(defaults, "songSort") ?? SortChoice(key: .title, ascending: true)
         // Before build 6 the only choice was between a list and a grid.
         coverSize = CoverSize(rawValue: defaults.string(forKey: "coverSize") ?? "") ?? (defaults.bool(forKey: "albumsAsList") ? .list : .medium)
         home = Self.load(defaults, "homeLayout") ?? HomeLayout()
+        libraryKind = LibraryKind(rawValue: defaults.string(forKey: "libraryKind") ?? "") ?? .albums
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
-        leveling = VolumeLeveling(rawValue: defaults.string(forKey: "leveling") ?? "") ?? .off
+        // Before build 7 there was a choice between songs and albums.
+        evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard

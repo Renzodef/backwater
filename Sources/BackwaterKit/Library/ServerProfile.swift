@@ -87,6 +87,10 @@ public actor DiskCache {
         store(data, for: key)
     }
 
+    public func remove(_ key: String) {
+        try? FileManager.default.removeItem(at: url(for: key))
+    }
+
     public func removeAll() {
         try? FileManager.default.removeItem(at: directory)
     }

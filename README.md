@@ -24,15 +24,15 @@ with no account, no analytics and no service in the middle.
   <img src="docs/assets/screenshots/overview.png" width="880" alt="Four iPhone screens: the library with pinned music on top, an album in dark mode, the player and synced lyrics">
 </p>
 <p align="center">
-  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: a wall of covers divided by month, search results, songs filtered by favorites and an artist page">
+  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: a wall of covers divided by month, search results, jazz albums from the 1990s and an artist page">
 </p>
 <p align="center"><sub>An invented catalogue, generated for the documentation. <a href="docs/screenshots.md">More screenshots</a>.</sub></p>
 
 - **Your server, two ways in.** Connect over HTTPS from anywhere and add a
   second address for your home network. Backwater tries the home address first,
   so playback stays on your own network when you are there.
-- **One screen, no tabs.** What you pinned on top, your albums, artists, songs
-  and playlists right below, and search always at the bottom. Pinch to go from a
+- **One screen, no tabs.** What you pinned on top, your albums, artists and
+  playlists right below, and search always at the bottom. Pinch to go from a
   few large covers to a wall of them, divided by month.
 - **Filters that combine.** Favorites, downloaded, never played, a decade, a
   genre. They work with search, with every order, and with **Surprise me**, which
@@ -46,8 +46,9 @@ with no account, no analytics and no service in the middle.
 - **Offline when you need it.** Download albums, playlists or single songs, or
   keep your favorites on the device automatically.
   When the server is out of reach the app shows what is on the device.
-- **Playlists and favorites live on the server.** Every device and every other
-  Navidrome client sees the same thing.
+- **Playlists and favorites live on the server.** Songs with a heart are always the
+  first playlist. Every device and every other Navidrome client sees the same
+  thing.
 - **CarPlay.** Your library, playlists, favorites, downloads, the queue,
   search by voice and playback controls on the car screen.
 - **Its own look.** Ink and paper colours, serif titles, one sea-green accent

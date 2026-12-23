@@ -2,13 +2,10 @@ import BackwaterKit
 import Foundation
 
 extension AppModel {
-    /// Playing starts from here in a very long list, so the queue stays quick to save and to show.
-    static let longestQueue = 500
-
-    public var visibleSongs: [Song] { isOffline ? downloads.lists.songs : library.songs }
-
+    /// Favorites always come first.
     public var visiblePlaylists: [Playlist] {
-        isOffline ? downloads.index.pinnedPlaylists.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : library.playlists
+        [library.favorites] + (isOffline
+            ? downloads.index.pinnedPlaylists.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : library.playlists)
     }
 
     /// Everything the main screen needs to list one part of the library.
@@ -24,14 +21,17 @@ extension AppModel {
             facts.favoriteSongs = library.starredSongs
             facts.favoriteAlbums = library.starredAlbums
             facts.favoriteArtists = library.starredArtists
-        } else if !(library.starredSongs.isEmpty && library.starredAlbums.isEmpty && library.starredArtists.isEmpty) {
-            facts.favoriteSongs = something
+        } else if kind == .artists, !library.starredArtists.isEmpty {
+            facts.favoriteArtists = something
+        } else if kind == .albums, !library.starredAlbums.isEmpty {
+            facts.favoriteAlbums = something
         }
         if isDownloaded {
             facts.downloadedSongs = lists.songIDs
             facts.downloadedAlbums = lists.albumIDs
             facts.downloadedArtists = lists.artistIDs
             facts.downloadedPlaylists = Set(downloads.index.pinnedPlaylists.keys)
+            if preferences.downloadFavorites { facts.downloadedPlaylists.insert(Playlist.favoritesID) }
         } else if !isOffline, !lists.songs.isEmpty {
             facts.downloadedSongs = something
         }
@@ -46,10 +46,6 @@ extension AppModel {
             input.artistSort = preferences.artistSort
             // The server lists the artists of albums. One who only appears on songs can still have a heart.
             input.artists = visibleArtists.joined(with: isFavorite && !isOffline ? library.starred.artists : [])
-        case .songs:
-            input.songSort = preferences.songSort
-            // These two lists are complete at once, without reading every song.
-            input.songs = isDownloaded ? lists.songs : isFavorite && !isOffline ? library.starred.songs : visibleSongs
         case .playlists:
             input.playlists = visiblePlaylists
         }
@@ -58,8 +54,9 @@ extension AppModel {
 
     func finderInput(filters: Set<LibraryFilter>) -> Finder.Input {
         let base = listingInput(kind: .albums, filters: filters)
+        // The server knows every song. These are the ones that can be found before it answers.
         return Finder.Input(filters: filters, facts: base.facts, artists: visibleArtists, albums: base.albums, playlists: visiblePlaylists,
-                            songs: filters.contains(.downloaded) || library.songs.isEmpty ? downloads.lists.songs + (isOffline ? [] : library.starred.songs) : visibleSongs)
+                            songs: downloads.lists.songs + (isOffline ? [] : library.starred.songs))
     }
 
     /// The pins that still exist, with their current names and covers. Before the library has arrived, and for artists
@@ -71,7 +68,7 @@ extension AppModel {
                 if let album = visibleAlbums.first(where: { $0.id == pin.itemID }) { return (Pin(album), .album(album)) }
                 if !isOffline, library.albums.isEmpty { return (pin, .album(Album(id: pin.itemID, name: pin.name, coverArt: pin.coverArt))) }
             case .artist:
-                if let artist = visibleArtists.first(where: { $0.id == pin.itemID }) { return (Pin(artist), .artist(artist)) }
+                if let artist = visibleArtists.first(where: { $0.id == pin.itemID }) { return (pinned(artist), .artist(artist)) }
                 if !isOffline { return (pin, .artist(Artist(id: pin.itemID, name: pin.name, coverArt: pin.coverArt))) }
             case .playlist:
                 if let playlist = visiblePlaylists.first(where: { $0.id == pin.itemID }) { return (Pin(playlist), .playlist(playlist)) }
@@ -81,7 +78,21 @@ extension AppModel {
         }
     }
 
+    private func pinned(_ artist: Artist) -> Pin {
+        var pin = Pin(artist)
+        pin.coverArt = library.cover(of: artist)
+        return pin
+    }
+
+    func cover(of pin: Pin) -> String? {
+        pin.kind == .artist ? library.cover(of: Artist(id: pin.itemID, name: pin.name, coverArt: pin.coverArt)) : pin.coverArt
+    }
+
+    /// The rows worth offering. Most of them would always be empty on a server that keeps no play history.
+    var offeredRows: [HomeRow] { preferences.home.rows.map(\.row).filter { !$0.needsHistory || library.hasPlayHistory } }
+
     func albums(in row: HomeRow) -> [Album] {
+        guard !row.needsHistory || library.hasPlayHistory else { return [] }
         let albums: [Album] = switch row {
         case .pinned: []
         case .recentlyPlayed: library.recentlyPlayed
@@ -90,16 +101,6 @@ extension AppModel {
         }
         guard isOffline else { return albums }
         return albums.filter { downloads.lists.albumIDs.contains($0.id) }
-    }
-
-    /// Plays a long list from one of its songs. Only the neighborhood goes into the queue.
-    func play(from song: Song, in songs: [Song]) {
-        guard songs.count > Self.longestQueue, let position = songs.firstIndex(where: { $0.id == song.id }) else {
-            play(songs: songs, startAt: song)
-            return
-        }
-        let start = max(0, position - 50)
-        play(songs: Array(songs[start..<min(songs.count, start + Self.longestQueue)]), startAt: song)
     }
 
     /// One tap for those who do not want to choose. It picks from what is on the screen.
@@ -111,10 +112,8 @@ extension AppModel {
             if let album = (others.isEmpty ? listing.albums : others).randomElement() { await play(album: album) }
         case .artists:
             if let artist = listing.artists.randomElement() { await play(artist: artist, shuffled: true) }
-        case .songs:
-            play(songs: Array(playable(listing.songs).shuffled().prefix(Self.longestQueue)))
         case .playlists:
-            if let playlist = listing.playlists.randomElement() { await play(playlist: playlist, shuffled: true) }
+            if let playlist = listing.playlists.filter({ $0.songCount != 0 }).randomElement() { await play(playlist: playlist, shuffled: true) }
         }
     }
 }

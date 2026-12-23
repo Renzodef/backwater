@@ -58,5 +58,5 @@ keychain. Signing out deletes it.
 
 ## Signing out
 
-Open **Settings** and choose **Sign out**. Downloads on the device are removed.
+Open **Settings**, tap your server and choose **Sign out**. Downloads on the device are removed.
 Nothing changes on your server.

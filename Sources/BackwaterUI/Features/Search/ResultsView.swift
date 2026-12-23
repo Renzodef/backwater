@@ -141,7 +141,6 @@ struct ResultsView: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background(Theme.background)
-        .task { await model.library.restoreSongs() }
         .task(id: input) { await finder.prepare(input) }
         .task(id: Request(text: needle, revision: finder.revision)) {
             await finder.find(needle) { [model] query in
@@ -163,7 +162,7 @@ private struct HitRow: View {
         HStack(spacing: 0) {
             Button(action: open) {
                 HStack(spacing: Theme.Space.medium) {
-                    ArtworkView(id: hit.coverArt, size: .thumbnail, cornerRadius: hit.isPlaylist ? 12 : 5, isCircle: hit.isArtist)
+                    ArtworkView(id: cover, size: .thumbnail, cornerRadius: hit.isPlaylist ? 12 : 5, isCircle: hit.isArtist)
                         .frame(width: 50, height: 50)
                     VStack(alignment: .leading, spacing: Theme.Space.hair) {
                         Text(name)
@@ -195,6 +194,15 @@ private struct HitRow: View {
                 Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
                 PinButton(pin: Pin(playlist))
             }
+        }
+    }
+
+    private var cover: String? {
+        switch hit {
+        case .artist(let artist): model.library.cover(of: artist)
+        case .album(let album): album.coverArt
+        case .playlist(let playlist): playlist.coverArt
+        case .song(let song): song.coverArt
         }
     }
 
@@ -242,15 +250,6 @@ private struct HitRow: View {
 }
 
 private extension SearchHit {
-    var coverArt: String? {
-        switch self {
-        case .artist(let artist): artist.coverArt
-        case .album(let album): album.coverArt
-        case .playlist(let playlist): playlist.coverArt
-        case .song(let song): song.coverArt
-        }
-    }
-
     var isArtist: Bool { if case .artist = self { true } else { false } }
     var isPlaylist: Bool { if case .playlist = self { true } else { false } }
 }

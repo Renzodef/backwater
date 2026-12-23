@@ -2,6 +2,8 @@ import BackwaterKit
 import SwiftUI
 
 extension AlbumSortKey {
+    var needsHistory: Bool { self == .playCount || self == .lastPlayed }
+
     var title: LocalizedStringKey {
         switch self {
         case .title: "Title"
@@ -19,19 +21,6 @@ extension ArtistSortKey {
         switch self {
         case .name: "Name"
         case .albumCount: "Number of albums"
-        }
-    }
-}
-
-extension SongSortKey {
-    var title: LocalizedStringKey {
-        switch self {
-        case .title: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .duration: "Duration"
-        case .dateAdded: "Date added"
-        case .playCount: "Play count"
         }
     }
 }
@@ -55,16 +44,6 @@ extension AppModel {
             return switch sort.key {
             case .name: "by name"
             case .albumCount: sort.ascending ? "fewest albums" : "most albums"
-            }
-        case .songs:
-            let sort = preferences.songSort
-            return switch sort.key {
-            case .title: "by title"
-            case .artist: "by artist"
-            case .album: "by album"
-            case .duration: sort.ascending ? "shortest first" : "longest first"
-            case .dateAdded: sort.ascending ? "first arrivals" : "latest arrivals"
-            case .playCount: sort.ascending ? "least played" : "most played"
             }
         case .playlists:
             return nil

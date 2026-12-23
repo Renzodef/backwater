@@ -17,10 +17,10 @@ struct RegularShell: View {
         } detail: {
             NavigationStack(path: $router.path) {
                 Group {
-                    if case .playlist(let playlist) = router.sidebar {
-                        PlaylistDetailView(playlist: playlist).id(playlist.id)
-                    } else {
-                        LibraryView()
+                    switch router.sidebar {
+                    case .favorites: PlaylistDetailView(playlist: model.library.favorites).id(Playlist.favoritesID)
+                    case .playlist(let playlist): PlaylistDetailView(playlist: playlist).id(playlist.id)
+                    default: LibraryView()
                     }
                 }
                 .routeDestinations()
@@ -52,16 +52,14 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: Binding { router.sidebar } set: { if let item = $0 { router.choose(item) } }) {
             Section("Library") {
-                ForEach(model.preferences.home.shownKinds, id: \.self) { kind in
+                ForEach(LibraryKind.allCases, id: \.self) { kind in
                     Label(kind.title, systemImage: kind.symbol).tag(SidebarItem.kind(kind))
                 }
-            }
-            Section {
-                Label("Favorites", systemImage: "heart").tag(SidebarItem.favorites)
                 Label("Downloads", systemImage: "arrow.down.circle").tag(SidebarItem.downloads)
             }
-            if !model.library.playlists.isEmpty, !model.isOffline {
-                Section("Playlists") {
+            Section("Playlists") {
+                Label("Favorites", systemImage: "heart").tag(SidebarItem.favorites)
+                if !model.isOffline {
                     ForEach(model.library.playlists) { playlist in
                         Label {
                             Text(verbatim: playlist.name)
