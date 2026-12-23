@@ -42,7 +42,6 @@ public final class Preferences {
     public var albumSort: SortChoice<AlbumSortKey> { didSet { store(albumSort, "albumSort") } }
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
     public var coverSize: CoverSize { didSet { defaults.set(coverSize.rawValue, forKey: "coverSize") } }
-    public var home: HomeLayout { didSet { store(home, "homeLayout") } }
     /// The part of the library that was open last. The app starts there.
     public var libraryKind: LibraryKind { didSet { defaults.set(libraryKind.rawValue, forKey: "libraryKind") } }
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
@@ -51,8 +50,9 @@ public final class Preferences {
     /// Seconds. Positive values show the words earlier.
     public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
     public var coverLimit: CoverCacheLimit { didSet { defaults.set(coverLimit.rawValue, forKey: "coverLimit") } }
-    /// When the server last failed to convert a song. It is asked again after a day.
-    public var conversionRefused: Date? { didSet { defaults.set(conversionRefused, forKey: "conversionRefused") } }
+    /// Whether the server can convert music. Nil until it has been asked.
+    public var serverConverts: Bool? { didSet { defaults.set(serverConverts, forKey: "serverConverts") } }
+    public var conversionChecked: Date? { didSet { defaults.set(conversionChecked, forKey: "conversionChecked") } }
     public var lastSync: Date? { didSet { defaults.set(lastSync, forKey: "lastSync") } }
 
     public init(defaults: UserDefaults = .standard) {
@@ -68,7 +68,6 @@ public final class Preferences {
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
         // Before build 6 the only choice was between a list and a grid.
         coverSize = CoverSize(rawValue: defaults.string(forKey: "coverSize") ?? "") ?? (defaults.bool(forKey: "albumsAsList") ? .list : .medium)
-        home = Self.load(defaults, "homeLayout") ?? HomeLayout()
         libraryKind = LibraryKind(rawValue: defaults.string(forKey: "libraryKind") ?? "") ?? .albums
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
         // Before build 7 there was a choice between songs and albums.
@@ -76,8 +75,18 @@ public final class Preferences {
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard
-        conversionRefused = defaults.object(forKey: "conversionRefused") as? Date
+        // Before build 8 only a refusal was kept.
+        serverConverts = defaults.object(forKey: "serverConverts") as? Bool ?? (defaults.object(forKey: "conversionRefused") == nil ? nil : false)
+        conversionChecked = defaults.object(forKey: "conversionChecked") as? Date
         lastSync = defaults.object(forKey: "lastSync") as? Date
+        // Until build 7 the rows above the library were arranged by hand.
+        defaults.removeObject(forKey: "homeLayout")
+    }
+
+    /// Another server may do what the last one could not.
+    func forgetConversion() {
+        serverConverts = nil
+        conversionChecked = nil
     }
 
     private func store<Value: Encodable>(_ value: Value, _ key: String) {

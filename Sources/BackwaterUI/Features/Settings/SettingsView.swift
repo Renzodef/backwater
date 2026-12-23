@@ -68,7 +68,7 @@ public struct SettingsView: View {
             Form {
                 ServerSection()
                 Section {
-                    NavigationLink("Audio quality", value: SettingsPage.quality)
+                    QualityRow()
                     NavigationLink("Lyrics", value: SettingsPage.lyrics)
                     Toggle("Even volume", isOn: $preferences.evenVolume)
                 } footer: {
@@ -108,6 +108,9 @@ public struct SettingsView: View {
             }
         }
         .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
+        .onChange(of: model.serverConverts) { _, converts in
+            if !converts { path.removeAll { $0 == .quality } }
+        }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif

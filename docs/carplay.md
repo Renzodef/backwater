@@ -6,7 +6,7 @@ Backwater appears on the car screen as an audio app with four tabs.
 
 | Tab | Contents |
 | --- | --- |
-| Home | Albums you played recently and albums you added recently. |
+| Home | Albums you played recently, when your server keeps a play history, and albums you added recently. |
 | Library | Artists, Albums and Downloads. |
 | Playlists | Favorites, with the songs and albums that have a heart, then your Navidrome playlists. |
 | Search | Voice search, and typing with the CarPlay keyboard. |

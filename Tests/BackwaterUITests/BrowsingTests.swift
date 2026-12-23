@@ -118,26 +118,32 @@ private func date(_ year: Int, _ month: Int) -> Date {
 }
 
 @MainActor
-@Suite struct HomeLayoutTests {
+@Suite struct PreferencesTests {
     private func preferences(_ prepare: (UserDefaults) -> Void = { _ in }) -> Preferences {
         let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
         prepare(defaults)
         return Preferences(defaults: defaults)
     }
 
-    @Test func startsWithPins() {
-        #expect(HomeLayout().shownRows == [.pinned])
-        #expect(LibraryKind.allCases == [.albums, .artists, .playlists])
+    @Test func forgetsTheRowsArrangedByHand() {
+        let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
+        defaults.set(Data("{}".utf8), forKey: "homeLayout")
+        _ = Preferences(defaults: defaults)
+        #expect(defaults.object(forKey: "homeLayout") == nil)
     }
 
-    @Test func survivesOtherVersions() throws {
-        let stored = Data("""
-        {"rows":[{"name":"mostPlayed","isShown":true},{"name":"someday","isShown":true}],
-         "parts":[{"name":"songs","isShown":true},{"name":"albums","isShown":false}],"opening":"songs"}
-        """.utf8)
-        let layout = try JSONDecoder().decode(HomeLayout.self, from: stored)
-        #expect(layout.rows.map(\.row) == [.mostPlayed, .pinned, .recentlyPlayed, .rediscover])
-        #expect(try JSONDecoder().decode(HomeLayout.self, from: JSONEncoder().encode(layout)) == layout)
+    @Test func keepsWhatIsKnownAboutConverting() {
+        #expect(preferences().serverConverts == nil)
+        #expect(preferences { $0.set(Date(), forKey: "conversionRefused") }.serverConverts == false)
+        #expect(preferences { $0.set(Date(), forKey: "conversionRefused"); $0.set(true, forKey: "serverConverts") }.serverConverts == true)
+        let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
+        let first = Preferences(defaults: defaults)
+        first.serverConverts = false
+        first.conversionChecked = Date()
+        #expect(Preferences(defaults: defaults).serverConverts == false)
+        #expect(Preferences(defaults: defaults).conversionChecked != nil)
+        first.forgetConversion()
+        #expect(Preferences(defaults: defaults).serverConverts == nil)
     }
 
     @Test func opensWhereItWasLeft() {
@@ -157,28 +163,13 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(!preferences { $0.set("album", forKey: "leveling"); $0.set(false, forKey: "evenVolume") }.evenVolume)
     }
 
-    @Test func pinningShowsTheRow() {
-        var layout = HomeLayout()
-        layout.setShown(.pinned, false)
-        let pin = Pin(Album(id: "a", name: "A"))
-        layout.toggle(pin)
-        #expect(layout.shownRows == [.pinned])
-        #expect(layout.isPinned(Pin(Album(id: "a", name: "Renamed"))))
-        #expect(!layout.isPinned(Pin(Artist(id: "a", name: "A"))))
-        layout.toggle(pin)
-        #expect(layout.pins.isEmpty)
-    }
-
-    @Test func remembersTheLayoutAndTheOldList() {
+    @Test func remembersTheCoverSizeAndTheOldList() {
         #expect(preferences().coverSize == .medium)
         #expect(preferences { $0.set(true, forKey: "albumsAsList") }.coverSize == .list)
         let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
         let first = Preferences(defaults: defaults)
-        first.home.toggle(Pin(Playlist(id: "p", name: "P")))
         first.coverSize = .wall
-        let second = Preferences(defaults: defaults)
-        #expect(second.home == first.home)
-        #expect(second.coverSize == .wall)
+        #expect(Preferences(defaults: defaults).coverSize == .wall)
     }
 
     @Test func zoomsStepByStep() {
@@ -305,22 +296,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(server.count("search3") == 0)
     }
 
-    @Test func showsOnlyPinsThatStillExist() async throws {
-        let server = try await FakeServer()
-        let model = try await signedIn(server)
-        model.preferences.home.toggle(Pin(Album(id: "a1", name: "Old name")))
-        model.preferences.home.toggle(Pin(Album(id: "gone", name: "Gone")))
-        #expect(model.pinnedRoutes.map(\.pin.name) == ["Album a1"])
-        // An artist who only appears on songs is not in the list of the server.
-        model.preferences.home.toggle(Pin(Artist(id: "guest", name: "Guest")))
-        #expect(model.pinnedRoutes.map(\.pin.name) == ["Album a1", "Guest"])
-        model.preferences.offlineMode = true
-        #expect(model.pinnedRoutes.isEmpty)
-        model.preferences.offlineMode = false
-        await model.signOut()
-        #expect(model.preferences.home.pins.isEmpty)
-    }
-
     @Test func surprisesWithAnotherAlbum() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
@@ -352,8 +327,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         let artist = try #require(model.library.artists.first)
         #expect(artist.coverArt == nil)
         #expect(["cover-a1", "cover-a2"].contains(model.library.cover(of: artist)))
-        model.preferences.home.toggle(Pin(artist))
-        #expect(model.pinnedRoutes.first?.pin.coverArt == model.library.cover(of: artist))
 
         server.update { $0.artistCover = "ar-1" }
         await model.sync(.automatic)
@@ -371,16 +344,25 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(model.library.cover(of: Artist(id: "two", name: "Two")) == "cover-split")
     }
 
-    @Test func hidesWhatNeedsAPlayHistory() async throws {
+    @Test func rowsAppearOnlyWithAPlayHistory() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
         #expect(!model.library.hasPlayHistory)
-        #expect(model.offeredRows == [.pinned])
-        #expect(model.albums(in: .rediscover).isEmpty)
-        server.update { $0.played = ["a1": "2026-12-20T10:00:00Z"] }
+        #expect(model.historyRows.isEmpty)
+
+        server.update { $0.played = ["a1": "2026-01-20T10:00:00Z"] }
         await model.sync(.automatic)
         #expect(model.library.hasPlayHistory)
-        #expect(model.offeredRows.count == HomeRow.allCases.count)
+        #expect(model.historyRows.map(\.row) == [.recentlyPlayed, .mostPlayed, .rediscover])
+        let suggestions = Listing(model.listingInput(kind: .albums, filters: [])).suggestions
+        #expect(suggestions.contains(.neverPlayed) && suggestions.contains(.notPlayedLately))
+
+        // Whoever does not want to use it does not see any of it.
+        model.preferences.scrobble = false
+        #expect(model.library.hasPlayHistory)
+        #expect(model.historyRows.isEmpty)
+        let others = Listing(model.listingInput(kind: .albums, filters: [])).suggestions
+        #expect(!others.contains(.neverPlayed) && !others.contains(.notPlayedLately))
     }
 
     @Test func findsOnTheDeviceFirstAndThenAsksTheServer() async throws {

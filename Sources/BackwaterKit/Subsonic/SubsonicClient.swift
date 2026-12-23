@@ -276,6 +276,12 @@ public struct SubsonicClient: Sendable {
         quality.maxBitRate != nil || needsTranscoding(song)
     }
 
+    /// True when the file cannot be sent as it is. An MP3 that is small enough already can.
+    public func mustConvert(_ song: Song, quality: StreamQuality) -> Bool {
+        guard converts(song, quality: quality) else { return false }
+        return song.suffix?.lowercased() != "mp3" || (song.bitRate ?? 0) > (quality.maxBitRate ?? .max)
+    }
+
     public func streamURL(for song: Song, quality: StreamQuality) -> URL {
         var query = [URLQueryItem(name: "id", value: song.id)]
         if let bitRate = quality.maxBitRate {

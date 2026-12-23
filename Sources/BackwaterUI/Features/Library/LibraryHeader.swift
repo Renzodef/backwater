@@ -1,18 +1,18 @@
 import BackwaterKit
 import SwiftUI
 
-/// The rows chosen in Customize, above the library.
-struct HomeRows: View {
+/// What sits above the library: the way to Settings and, when there is a play history, the rows made from it.
+struct LibraryTop: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.layoutMode) private var layoutMode
 
     var body: some View {
-        let rows = model.preferences.home.shownRows.filter { $0 == .pinned || !model.albums(in: $0).isEmpty }
+        let rows = model.historyRows
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             HStack(spacing: 0) {
                 if let first = rows.first {
-                    RowTitle(row: first)
+                    RowTitle(row: first.row)
                 } else {
                     Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
                         .font(Theme.Typeface.eyebrow)
@@ -21,146 +21,51 @@ struct HomeRows: View {
                         .foregroundStyle(Theme.inkSoft)
                 }
                 Spacer(minLength: Theme.Space.standard)
-                Button("Customize", systemImage: "slider.horizontal.3") { router.isCustomizePresented = true }
                 if layoutMode == .compact {
                     Button("Settings", systemImage: "gearshape") { router.isSettingsPresented = true }
+                        .buttonStyle(IconButtonStyle())
+                        .font(.title3)
+                        .foregroundStyle(Theme.inkSoft)
                 }
             }
-            .buttonStyle(IconButtonStyle())
-            .font(.title3)
-            .foregroundStyle(Theme.inkSoft)
+            .frame(minHeight: 44)
             .padding(.leading, Theme.Space.screen)
             .padding(.trailing, Theme.Space.small)
             if model.isOffline {
                 OfflineNote().padding(.bottom, Theme.Space.small)
             }
-            ForEach(rows, id: \.self) { row in
+            ForEach(rows, id: \.row) { item in
                 VStack(alignment: .leading, spacing: Theme.Space.medium) {
-                    if row != rows.first {
-                        RowTitle(row: row).padding(.horizontal, Theme.Space.screen)
+                    if item.row != rows.first?.row {
+                        RowTitle(row: item.row).padding(.horizontal, Theme.Space.screen)
                     }
-                    if row == .pinned {
-                        PinsRow()
-                    } else {
-                        CoversRow(albums: model.albums(in: row))
-                    }
+                    CoversRow(albums: item.albums)
                 }
-                .padding(.bottom, row == rows.last ? 0 : Theme.Space.tight)
+                .padding(.bottom, item.row == rows.last?.row ? 0 : Theme.Space.tight)
             }
         }
-        .animation(Theme.Motion.settle, value: rows)
+        .animation(Theme.Motion.settle, value: rows.map(\.row))
         .animation(Theme.Motion.settle, value: model.isOffline)
     }
 }
 
 private struct RowTitle: View {
-    let row: HomeRow
+    let row: HistoryRow
 
     var body: some View {
-        if row == .pinned {
-            Eyebrow(row.title).accessibilityAddTraits(.isHeader)
-        } else {
-            NavigationLink(value: Route.shelf(row)) {
-                HStack(spacing: Theme.Space.tight) {
-                    Eyebrow(row.title)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.inkSoft)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 32)
-                .contentShape(.rect)
+        NavigationLink(value: Route.shelf(row)) {
+            HStack(spacing: Theme.Space.tight) {
+                Eyebrow(row.title)
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.inkSoft)
+                    .accessibilityHidden(true)
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityAddTraits(.isHeader)
+            .frame(minHeight: 32)
+            .contentShape(.rect)
         }
-    }
-}
-
-private struct PinsRow: View {
-    @Environment(AppModel.self) private var model
-    @Environment(Router.self) private var router
-
-    var body: some View {
-        let pins = model.pinnedRoutes
-        if pins.isEmpty {
-            Text(model.isOffline && !model.preferences.home.pins.isEmpty
-                ? "What you pinned is not on this device." : "Hold an album, an artist or a playlist, then choose Pin.")
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkSoft)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                .padding(.horizontal, Theme.Space.screen)
-        } else {
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(pins, id: \.pin.id) { item in
-                        Button { router.open(item.route) } label: { PinTile(pin: item.pin) }
-                            .buttonStyle(PressableStyle())
-                            .contextMenu { PinMenu(route: item.route) }
-                    }
-                }
-                .padding(.horizontal, Theme.Space.screen)
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .animation(Theme.Motion.settle, value: pins.map(\.pin.id))
-        }
-    }
-}
-
-private struct PinTile: View {
-    let pin: Pin
-
-    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 76
-
-    var body: some View {
-        VStack(spacing: 7) {
-            ArtworkView(id: pin.coverArt, size: .medium, cornerRadius: pin.kind == .playlist ? 20 : Theme.Radius.artwork, isCircle: pin.kind == .artist)
-                .frame(width: min(side, 112), height: min(side, 112))
-            Text(verbatim: pin.name)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Theme.inkSoft)
-                .lineLimit(1)
-        }
-        .frame(width: min(side, 112) + 2)
-        .contentShape(.rect)
-    }
-}
-
-private struct PinMenu: View {
-    let route: Route
-
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        switch route {
-        case .album(let album):
-            AlbumMenuItems(album: album)
-        case .artist(let artist):
-            ArtistMenuItems(artist: artist)
-        case .playlist(let playlist):
-            Button("Play", systemImage: "play") { Task { await model.play(playlist: playlist) } }
-            Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
-            PinButton(pin: Pin(playlist))
-        case .shelf:
-            EmptyView()
-        }
-    }
-}
-
-struct PinButton: View {
-    let pin: Pin
-    /// Outside a menu the symbol shows the state instead of what a tap would do.
-    var showsState = false
-
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let isPinned = model.preferences.home.isPinned(pin)
-        Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? (showsState ? "pin.fill" : "pin.slash") : "pin") {
-            model.preferences.home.toggle(pin)
-        }
+        .buttonStyle(PressableStyle())
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -477,7 +382,7 @@ struct ListingMenu<Label: View>: View {
         Menu {
             switch browser.kind {
             case .albums:
-                let keys = AlbumSortKey.allCases.filter { !$0.needsHistory || model.library.hasPlayHistory || $0 == preferences.albumSort.key }
+                let keys = AlbumSortKey.allCases.filter { !$0.needsHistory || model.usesPlayHistory || $0 == preferences.albumSort.key }
                 SortPickers(keys: keys, choice: $preferences.albumSort, title: \.title, defaultAscending: \.defaultAscending)
             case .artists:
                 SortPickers(keys: ArtistSortKey.allCases, choice: $preferences.artistSort, title: \.title, defaultAscending: \.defaultAscending)

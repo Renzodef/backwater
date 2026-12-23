@@ -84,13 +84,4 @@ import Testing
         await model.refreshCovers()
         #expect(!model.coverRefreshFailed)
     }
-
-    @Test func canBePinned() async throws {
-        let server = try await FakeServer()
-        let model = try await signedIn(server)
-        model.preferences.home.toggle(Pin(model.library.favorites))
-        #expect(model.pinnedRoutes.map(\.pin.itemID) == [Playlist.favoritesID])
-        model.preferences.offlineMode = true
-        #expect(model.pinnedRoutes.map(\.pin.itemID) == [Playlist.favoritesID])
-    }
 }

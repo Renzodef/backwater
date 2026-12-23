@@ -23,8 +23,8 @@ louder than the music.
 ## Structure
 
 - **One screen, no tabs.** Home, Library and Search used to be three places for
-  the same albums. Now what you pinned sits on top, the library right below it,
-  and the search field under your thumb in the dock with the mini player.
+  the same albums. Now the library is the first thing you see, and the search field
+  is under your thumb in the dock with the mini player.
 - **Zoom instead of pages.** The same albums go from two large covers to a wall
   of them. Large covers read as one grid. Small ones are divided by month, year
   or letter, because without names you need to know where you are.
@@ -37,8 +37,9 @@ louder than the music.
 - **One place for each choice.** Order and cover size are set where you see them,
   so they are not in Settings. Settings has one short page, and what is rarely
   touched is one tap further.
-- **Yours to arrange.** The rows on top and their order can be changed. The first
-  version is short on purpose.
+- **Nothing to arrange.** What depends on the server shows itself when it is there,
+  like the rows made from the play history. What the server cannot do is said
+  once, without a switch that has no effect.
 - **Always another way.** Everything a pinch or a long press does is also in a
   menu, for VoiceOver, for a mouse, and for hands that do not pinch.
 - **iPad and Mac.** The same screen beside a sidebar, with a player bar along the

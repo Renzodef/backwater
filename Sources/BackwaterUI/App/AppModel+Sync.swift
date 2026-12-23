@@ -73,6 +73,7 @@ extension AppModel {
             preferences.lastSync = Date()
             let removing = library.hasServerStars
             Task { await updateFavoriteDownloads(removing: removing) }
+            Task { await checkConversion(after: trigger) }
         }
         return succeeded
     }
@@ -183,7 +184,7 @@ extension AppModel {
         probeGeneration += 1
         self.profile = updated
         self.credentials = newCredentials
-        preferences.conversionRefused = nil
+        preferences.forgetConversion()
         await activate(url: reached, credentials: newCredentials)
         isReachable = true
         isSignInRefused = false

@@ -55,9 +55,6 @@ struct PlaylistDetailView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .screenTitle(verbatim: name)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { PinButton(pin: Pin(playlist), showsState: true) }
-        }
         .refreshable {
             if playlist.isFavorites { await model.library.refreshStarred() } else { await load() }
         }

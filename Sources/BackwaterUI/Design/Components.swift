@@ -58,7 +58,6 @@ struct AlbumMenuItems: View {
                systemImage: model.library.starredAlbums.contains(album.id) ? "heart.slash" : "heart") {
             model.library.toggleStar(album: album)
         }
-        PinButton(pin: Pin(album))
         Button("Add to playlist…", systemImage: "text.badge.plus") {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
         }

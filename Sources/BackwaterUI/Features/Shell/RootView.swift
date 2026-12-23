@@ -112,11 +112,6 @@ struct ShellHost: View {
                 .environment(model)
                 .environment(router)
         }
-        .sheet(isPresented: $router.isCustomizePresented) {
-            CustomizeView()
-                .environment(model)
-                .environment(router)
-        }
         .overlay(alignment: .top) { NoticeBanner() }
         .background {
             Button("Search") { router.requestSearch() }

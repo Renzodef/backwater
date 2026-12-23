@@ -98,7 +98,10 @@ public final class AppModel {
             guard let client, !isOffline else { return nil }
             return client.streamURL(for: song, quality: streamQuality)
         }
-        player.hooks.prepareRetry = { [weak self] song in await self?.checkConversion(of: song) }
+        player.hooks.prepareRetry = { [weak self] song in
+            guard let self, downloads.localURL(for: song) == nil, client?.converts(song, quality: streamQuality) == true else { return }
+            await checkConversion(with: song, quality: streamQuality, isWaiting: true)
+        }
         player.hooks.lyrics = { [weak self] in await self?.library.lyrics(for: $0) }
         player.hooks.artwork = { [weak self] song in
             guard let self, let id = song.coverArt else { return nil }
@@ -122,18 +125,15 @@ public final class AppModel {
             return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
                                   isConverted: client.converts(song, quality: quality))
         }
-        downloads.onConversionRefused = { [weak self] in self?.preferences.conversionRefused = Date() }
+        downloads.onConversionRefused = { [weak self] in self?.useOriginals() }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
     }
 
     // MARK: Quality
 
-    /// False for a day after the server failed to convert a song, for example because it has no ffmpeg.
-    public var serverConverts: Bool {
-        guard let refused = preferences.conversionRefused else { return true }
-        return Date().timeIntervalSince(refused) > 86_400
-    }
+    /// False once the server has failed to convert a song, for example because it has no ffmpeg.
+    public var serverConverts: Bool { preferences.serverConverts ?? true }
 
     private func available(_ quality: StreamQuality) -> StreamQuality { serverConverts ? quality : .original }
 
@@ -141,13 +141,45 @@ public final class AppModel {
         available(isOnExpensiveNetwork ? preferences.cellularQuality : preferences.streamQuality)
     }
 
-    /// Asks for the converted song once more and reads only the start of the answer.
-    private func checkConversion(of song: Song) async {
-        guard let client, !isOffline, downloads.localURL(for: song) == nil, client.converts(song, quality: streamQuality) else { return }
-        let request = URLRequest(url: client.streamURL(for: song, quality: streamQuality), timeoutInterval: 8)
-        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return }
-        bytes.task.cancel()
-        if !DownloadManager.isMedia(response) { preferences.conversionRefused = Date() }
+    /// Settings only offer what the server can do, so it is asked once a day. A sync by hand asks again after a refusal.
+    func checkConversion(after trigger: SyncTrigger) async {
+        let isDue = Date().timeIntervalSince(preferences.conversionChecked ?? .distantPast) > 86_400
+        guard isDue || (trigger == .manual && !serverConverts), let client, !isPreview,
+              let songs = try? await client.randomSongs(count: 20),
+              let song = songs.first(where: { client.mustConvert($0, quality: .low) }) else { return }
+        await checkConversion(with: song, quality: .low)
+    }
+
+    /// Someone is waiting for this music, so it comes as it is. The next sync asks once more, in case the server was only busy.
+    private func useOriginals() {
+        preferences.serverConverts = false
+        preferences.conversionChecked = nil
+    }
+
+    /// Asks for a converted song and reads only the start of the answer. A server that is busy or out of reach proves nothing.
+    private func checkConversion(with song: Song, quality: StreamQuality, isWaiting: Bool = false) async {
+        guard let client, !isOffline else { return }
+        let request = URLRequest(url: client.streamURL(for: song, quality: quality), timeoutInterval: 8)
+        let works: Bool
+        do {
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            defer { bytes.task.cancel() }
+            switch (response as? HTTPURLResponse)?.statusCode {
+            case nil, 401, 403, 404: return
+            case 429, 503:
+                if isWaiting { useOriginals() }
+                return
+            default: break
+            }
+            var iterator = bytes.makeAsyncIterator()
+            works = DownloadManager.isMedia(response) ? try await iterator.next() != nil : false
+        } catch {
+            return
+        }
+        // A file that is small enough already comes as it is, which does not show that converting works.
+        guard self.client?.baseURL == client.baseURL, !works || client.mustConvert(song, quality: quality) else { return }
+        preferences.serverConverts = works
+        preferences.conversionChecked = Date()
     }
 
     // MARK: Lifecycle
@@ -280,7 +312,7 @@ public final class AppModel {
         }
         self.profile = profile
         self.credentials = credentials
-        preferences.conversionRefused = nil
+        preferences.forgetConversion()
         await library.reset(cache: DiskCache(directory: paths.apiCache))
         await activate(url: reached, credentials: credentials)
         isReachable = true
@@ -348,7 +380,6 @@ public final class AppModel {
         serverInfo = nil
         preferences.offlineMode = false
         preferences.lastSync = nil
-        preferences.home.forgetPins()
         lastSyncFailed = false
         syncFailures = 0
         isSignInRefused = false

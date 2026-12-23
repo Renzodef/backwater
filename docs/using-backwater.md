@@ -4,7 +4,7 @@
 
 Backwater has one main screen. From top to bottom it holds:
 
-- what you pinned,
+- what you play most, when your server keeps a [play history](#play-history),
 - your library, as **Albums**, **Artists** or **Playlists**,
 - a dock with the mini player and the search field.
 
@@ -17,24 +17,18 @@ are in [Favorites](#favorites).
 On an iPad and on a Mac the same screen sits beside a sidebar, with a player bar
 along the bottom and the search field in the toolbar.
 
-## The top of the screen
+## Play history
 
-Hold an album, an artist or a playlist and choose **Pin** to keep it at the top.
-Artist and playlist pages also have a pin button. Hold a pin to take
-it away.
+When your server keeps a play history, three rows appear above the library by
+themselves: **Recently played**, **Most played**, and **Rediscover** for albums
+you have not heard for months. Tap a title to see the whole row as a page. The
+orders and filters that depend on what was played appear too.
 
-Tap the sliders at the top right to open **Customize**. There you can:
+Without a history none of this is there, and Settings says that it is not
+available. Navidrome counts plays unless it was set up not to.
 
-- show more rows above the library: **Jump back in** for the albums you played
-  last, **Rediscover** for albums you have not heard for months, and
-  **Most played**,
-- change the order of the rows, or hide them all,
-- sort or remove your pins.
-
-Those three rows need a server that keeps a play history. When yours does not,
-Backwater leaves them out, together with the orders and filters that depend on it.
-
-Pins and layout stay on the device. Signing out removes the pins.
+To do without it, open your server in Settings and turn off **Play history**. The
+rows go away, and Backwater stops telling the server what you play.
 
 ## Library
 
@@ -81,7 +75,7 @@ random artist or playlist.
 Tap the heart on a song, an album or an artist.
 
 Songs with a heart are in **Favorites**, which is always the first playlist, with
-the newest heart on top. You can play it, pin it, download it and add songs to it
+the newest heart on top. You can play it, download it and add songs to it
 like to any other playlist. It cannot be renamed or deleted. Swipe a song away and
 it loses its heart.
 
@@ -132,8 +126,8 @@ the volume fades out during the last seconds.
 Playback continues when the app is in the background. The lock screen, Control
 Center and headphone buttons control it.
 
-If you allow it in Settings, Backwater tells the server what you played, so
-play counts and any scrobbling set up in Navidrome keep working.
+Backwater tells the server what you played, so play counts and any scrobbling set
+up in Navidrome keep working. You can turn this off with [Play history](#play-history).
 
 ## Downloads
 
@@ -171,10 +165,10 @@ further.
 
 | Row | What it does |
 | --- | --- |
-| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. Play history, the saved library data and **Sign out** are here too. |
+| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. [Play history](#play-history), the saved library data and **Sign out** are here too. |
 | Offline mode | Shows and plays only what is on the device. |
 | Sync now | Reads the library again, and says when that last happened. |
-| Audio quality | Quality on Wi-Fi, on mobile data and for downloads. |
+| Audio quality | Quality on Wi-Fi, on mobile data and for downloads. Fixed on **Original** when your server does not [convert music](#quality). |
 | Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
 | Even volume | On or off. See [below](#even-volume). |
 | Downloads | **Download favorites**, downloads on mobile data, and a button to remove every download. |
@@ -225,9 +219,11 @@ make a quiet song louder than its file.
 cannot play are converted by the server automatically. **High**, **Medium** and
 **Low** ask the server for MP3 at 320, 192 or 128 kbps, which uses less data.
 
-Converting needs ffmpeg on the server. When the server answers with an error,
-Backwater uses the original file, says so in Settings, and asks again a day later.
-Downloads that failed are tried again when you open the app.
+Converting needs ffmpeg on the server, and some servers have it turned off to save
+work. Backwater checks once a day. When the server does not convert, everything
+plays in its original quality and Settings says so instead of offering a choice.
+After you turn it on, tap **Sync now** and the choice comes back. Until then, songs
+in a format the device cannot play, such as Ogg or Opus, do not play.
 
 ## On the Mac
 

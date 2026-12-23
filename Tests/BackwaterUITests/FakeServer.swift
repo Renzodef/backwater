@@ -25,6 +25,8 @@ final class FakeServer: @unchecked Sendable {
         var delays: [String: Double] = [:]
         /// Like a server without ffmpeg: a converted song is answered with an error.
         var cannotConvert = false
+        /// Like a server that already converts as many songs as it may.
+        var isBusyConverting = false
         /// Covers answered at the same time. More than these are refused, like Navidrome does.
         var coverLimit = Int.max
         /// How many of the next cover requests are refused.
@@ -88,7 +90,7 @@ final class FakeServer: @unchecked Sendable {
             if snapshot.isDown || snapshot.broken.contains(endpoint) { return connection.cancel() }
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
-            if isRefused { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
+            if isRefused || (snapshot.isBusyConverting && endpoint == "stream" && query["format"] == "mp3") { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
             // The system player only streams from servers that can send parts of a file.
             if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
                let start = range.first.flatMap({ Int($0) }), start < body.count {
@@ -142,6 +144,7 @@ final class FakeServer: @unchecked Sendable {
         case "search3":
             let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
             return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
+        case "getRandomSongs": return json(["randomSongs": ["song": [song("a11")]]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
         case "star":
             update {

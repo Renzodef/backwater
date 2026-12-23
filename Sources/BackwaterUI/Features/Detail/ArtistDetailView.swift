@@ -37,9 +37,6 @@ struct ArtistDetailView: View {
             .background(alignment: .top) { TintedBackdrop(artworkID: cover) }
         }
         .screenTitle(verbatim: artist.name)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { PinButton(pin: Pin(artist), showsState: true) }
-        }
         .task(id: artist.id) { await load() }
     }
 

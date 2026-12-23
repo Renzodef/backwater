@@ -155,6 +155,15 @@ private func ok(_ body: String) -> String {
         #expect(transport.requests[2].lastPathComponent == "unstar")
     }
 
+    @Test func knowsWhichSongsHaveToBeConverted() {
+        let client = SubsonicClient(baseURL: URL(string: "https://music.example.org")!, credentials: .init(username: "u", token: "t", salt: "s"))
+        #expect(!client.mustConvert(Song(id: "1", title: "Flac", bitRate: 900, suffix: "flac"), quality: .original))
+        #expect(client.mustConvert(Song(id: "1", title: "Flac", bitRate: 900, suffix: "flac"), quality: .low))
+        #expect(client.mustConvert(Song(id: "2", title: "Opus", bitRate: 96, suffix: "opus"), quality: .original))
+        #expect(!client.mustConvert(Song(id: "3", title: "Small", bitRate: 128, suffix: "mp3"), quality: .low))
+        #expect(client.mustConvert(Song(id: "4", title: "Large", bitRate: 320, suffix: "mp3"), quality: .low))
+    }
+
     @Test func streamURLKeepsOriginalsAndTranscodesWhatAppleCannotPlay() {
         let client = makeClient(StubTransport())
         let flac = Song(id: "s1", title: "Flac", suffix: "flac")

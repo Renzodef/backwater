@@ -13,6 +13,7 @@ extension AppModel {
         let isDownloaded = filters.contains(.downloaded)
         let isFavorite = filters.contains(.favorites)
         var facts = LibraryFacts()
+        facts.hasPlayHistory = usesPlayHistory
         let lists = downloads.lists
         // The full sets are only needed by their filter. A chip only needs to know whether there is anything at all,
         // and then a heart or a download does not make the whole list again.
@@ -59,48 +60,22 @@ extension AppModel {
                             songs: downloads.lists.songs + (isOffline ? [] : library.starred.songs))
     }
 
-    /// The pins that still exist, with their current names and covers. Before the library has arrived, and for artists
-    /// who only appear on songs, what the pin remembers is enough. Offline only what is on the device can be opened.
-    var pinnedRoutes: [(pin: Pin, route: Route)] {
-        preferences.home.pins.compactMap { pin in
-            switch pin.kind {
-            case .album:
-                if let album = visibleAlbums.first(where: { $0.id == pin.itemID }) { return (Pin(album), .album(album)) }
-                if !isOffline, library.albums.isEmpty { return (pin, .album(Album(id: pin.itemID, name: pin.name, coverArt: pin.coverArt))) }
-            case .artist:
-                if let artist = visibleArtists.first(where: { $0.id == pin.itemID }) { return (pinned(artist), .artist(artist)) }
-                if !isOffline { return (pin, .artist(Artist(id: pin.itemID, name: pin.name, coverArt: pin.coverArt))) }
-            case .playlist:
-                if let playlist = visiblePlaylists.first(where: { $0.id == pin.itemID }) { return (Pin(playlist), .playlist(playlist)) }
-                if !isOffline, !library.hasLoadedHome { return (pin, .playlist(Playlist(id: pin.itemID, name: pin.name, coverArt: pin.coverArt))) }
-            }
-            return nil
-        }
+    /// Whether to show what depends on the play history: the server keeps one and the user wants to use it.
+    var usesPlayHistory: Bool { library.hasPlayHistory && preferences.scrobble }
+
+    /// The rows with something to show.
+    var historyRows: [(row: HistoryRow, albums: [Album])] {
+        HistoryRow.allCases.map { ($0, albums(in: $0)) }.filter { !$0.albums.isEmpty }
     }
 
-    private func pinned(_ artist: Artist) -> Pin {
-        var pin = Pin(artist)
-        pin.coverArt = library.cover(of: artist)
-        return pin
-    }
-
-    func cover(of pin: Pin) -> String? {
-        pin.kind == .artist ? library.cover(of: Artist(id: pin.itemID, name: pin.name, coverArt: pin.coverArt)) : pin.coverArt
-    }
-
-    /// The rows worth offering. Most of them would always be empty on a server that keeps no play history.
-    var offeredRows: [HomeRow] { preferences.home.rows.map(\.row).filter { !$0.needsHistory || library.hasPlayHistory } }
-
-    func albums(in row: HomeRow) -> [Album] {
-        guard !row.needsHistory || library.hasPlayHistory else { return [] }
-        let albums: [Album] = switch row {
-        case .pinned: []
+    func albums(in row: HistoryRow) -> [Album] {
+        guard usesPlayHistory else { return [] }
+        let albums = switch row {
         case .recentlyPlayed: library.recentlyPlayed
         case .mostPlayed: library.mostPlayed
         case .rediscover: library.albums.rediscovered(facts: LibraryFacts())
         }
-        guard isOffline else { return albums }
-        return albums.filter { downloads.lists.albumIDs.contains($0.id) }
+        return isOffline ? albums.filter { downloads.lists.albumIDs.contains($0.id) } : albums
     }
 
     /// One tap for those who do not want to choose. It picks from what is on the screen.

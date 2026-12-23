@@ -39,7 +39,7 @@ final class Pinch {
     }
 }
 
-/// The main screen: what is pinned, then the whole library in one list.
+/// The main screen: the rows made from the play history, then the whole library in one list.
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -101,10 +101,10 @@ struct LibraryView: View {
     private var library: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HomeRows()
+                LibraryTop()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
                 KindPivot()
-                    .padding(.top, model.preferences.home.shownRows.isEmpty ? 0 : Theme.Space.standard)
+                    .padding(.top, model.historyRows.isEmpty ? 0 : Theme.Space.standard)
                 ListingControls(listing: listing) { changeSize(to: $0) }
                     .padding(.bottom, Theme.Space.medium)
                 ListingPlaceholder(listing: listing, isReady: hasListing && !isBuilding)
@@ -238,7 +238,7 @@ private struct ListingBuilder: View {
 }
 
 struct ShelfView: View {
-    let row: HomeRow
+    let row: HistoryRow
 
     @Environment(AppModel.self) private var model
 

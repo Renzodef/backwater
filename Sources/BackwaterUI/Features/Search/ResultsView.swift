@@ -192,7 +192,6 @@ private struct HitRow: View {
             case .song(let song): SongMenuItems(song: song)
             case .playlist(let playlist):
                 Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
-                PinButton(pin: Pin(playlist))
             }
         }
     }

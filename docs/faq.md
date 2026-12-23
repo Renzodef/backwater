@@ -74,6 +74,11 @@ On mobile data Backwater asks the server for MP3 at a lower bitrate by default.
 Some servers cannot seek inside a stream they are converting. Set the quality
 on mobile data to **Original** in Settings to avoid conversion.
 
+### Why can I not change the audio quality?
+
+Your server does not convert music, so every song plays as it is. Navidrome needs
+ffmpeg for that. See [Quality](using-backwater.md#quality).
+
 ### How do I report a problem?
 
 Open an [issue](https://github.com/Renzodef/backwater/issues). Say which device

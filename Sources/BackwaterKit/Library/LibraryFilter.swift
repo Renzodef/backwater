@@ -31,6 +31,8 @@ public struct LibraryFacts: Equatable, Sendable {
     public var downloadedAlbums: Set<String> = []
     public var downloadedArtists: Set<String> = []
     public var downloadedPlaylists: Set<String> = []
+    /// Without it there is no point in suggesting filters for what was or was not played.
+    public var hasPlayHistory = true
     /// Music played before this date counts as not played lately.
     public var quietSince: Date
 
@@ -142,9 +144,11 @@ public extension LibraryFilter {
         // Songs with a heart have their own playlist, so they are not a reason to filter albums.
         if !facts.favoriteAlbums.isEmpty || !facts.favoriteArtists.isEmpty { result.append(.favorites) }
         if !facts.downloadedSongs.isEmpty || !facts.downloadedPlaylists.isEmpty { result.append(.downloaded) }
-        let unplayed = albums.filtered(by: [.neverPlayed], facts: facts).count
-        if unplayed > 0, unplayed < albums.count { result.append(.neverPlayed) }
-        if !albums.filtered(by: [.notPlayedLately], facts: facts).isEmpty { result.append(.notPlayedLately) }
+        if facts.hasPlayHistory {
+            let unplayed = albums.filtered(by: [.neverPlayed], facts: facts).count
+            if unplayed > 0, unplayed < albums.count { result.append(.neverPlayed) }
+            if !albums.filtered(by: [.notPlayedLately], facts: facts).isEmpty { result.append(.notPlayedLately) }
+        }
         let decades = Dictionary(grouping: albums.compactMap(\.year).filter { $0 > 0 }) { $0 / 10 * 10 }
         if decades.count > 1 {
             result += decades.sorted { ($0.value.count, $0.key) > ($1.value.count, $1.key) }.prefix(decadeLimit).map(\.key).sorted(by: >).map(LibraryFilter.decade)

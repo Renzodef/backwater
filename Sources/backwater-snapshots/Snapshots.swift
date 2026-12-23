@@ -67,13 +67,10 @@ enum Snapshots {
         await shot("11-favorites", phone, dark: false) { $0.path = [.playlist(favorites)] }
         await shot("12-search", phone, dark: false) { $0.requestSearch(); $0.browser.query = "ma" }
         await shot("21-filters", phone, dark: false) { $0.toggle(.genre("Jazz")); $0.toggle(.decade(1990)) }
-        await shot("22-all-rows", phone, dark: true, prepare: { model in
-            HomeRow.allCases.forEach { model.preferences.home.setShown($0, true) }
-        }) { _ in }
+        await shot("22-history", phone, dark: true, hasHistory: true) { _ in }
         await shot("23-list", phone, dark: false, prepare: { $0.preferences.coverSize = .list }) { _ in }
         await shot("25-scrolled", phone, dark: false, prepare: { $0.preferences.coverSize = .wall }) { $0.startOffset = 700 }
-        await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch(); $0.toggle(.neverPlayed) }
-        await shot("24-customize", CGSize(width: 460, height: 900), dark: false, content: .customize) { _ in }
+        await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch(); $0.toggle(.decade(1990)) }
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
@@ -81,6 +78,8 @@ enum Snapshots {
         for (index, page) in [SettingsPage.server, .quality, .lyrics, .downloads, .covers].enumerated() {
             await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
         }
+        await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }
+        await shot("16-settings-history", CGSize(width: 460, height: 760), dark: false, hasHistory: true, content: .settings([.server])) { _ in }
         await shot("19-account", phone, dark: true, content: .account) { _ in }
         await shot("20-sleep-timer", phone, dark: false, prepare: {
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
@@ -100,14 +99,13 @@ enum Snapshots {
         case root
         case settings([SettingsPage])
         case account
-        case customize
     }
 
-    static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false,
+    static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false,
                      content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
         guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
         let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true)
-        if !signedOut { BackwaterPreview.furnish(model) }
+        if !signedOut { BackwaterPreview.furnish(model, hasHistory: hasHistory) }
         prepare(model)
         let router = Router()
         router.layout = layout
@@ -118,8 +116,6 @@ enum Snapshots {
             view = AnyView(BackwaterRootView(model: model, layout: layout, router: router))
         case .settings(let path):
             view = AnyView(SettingsView(path: path).environment(model).environment(router).tint(Theme.accent))
-        case .customize:
-            view = AnyView(CustomizeView().environment(model).environment(router))
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
         }

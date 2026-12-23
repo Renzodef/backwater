@@ -178,7 +178,6 @@ struct ArtistMenuItems: View {
         Button(isStarred ? "Remove from favorites" : "Add to favorites", systemImage: isStarred ? "heart.slash" : "heart") {
             model.library.toggleStar(artist: artist)
         }
-        PinButton(pin: Pin(artist))
     }
 }
 
@@ -238,7 +237,6 @@ struct PlaylistRow: View {
         .contextMenu {
             Button("Play", systemImage: "play") { Task { await model.play(playlist: playlist) } }
             Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
-            PinButton(pin: Pin(playlist))
             if !model.isOffline, !playlist.isFavorites {
                 Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }
                 Divider()

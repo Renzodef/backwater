@@ -168,7 +168,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
     private func readLibrary() {
         _ = model.phase
         _ = model.isOffline
-        _ = model.library.recentlyPlayed
+        _ = model.albums(in: .recentlyPlayed)
         _ = model.library.recentlyAdded
         _ = model.library.playlists
         _ = model.library.starred.songs
@@ -192,7 +192,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         } else {
             home.emptyViewTitleVariants = [String(localized: "Your library is empty")]
             home.updateSections(
-                section(String(localized: "Jump back in"), model.library.recentlyPlayed.prefix(limit).map(albumItem))
+                section(String(localized: "Recently played"), model.albums(in: .recentlyPlayed).prefix(limit).map(albumItem))
                     + section(String(localized: "Recently added"), model.library.recentlyAdded.prefix(limit).map(albumItem))
             )
         }

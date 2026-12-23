@@ -82,15 +82,37 @@ import Testing
         model.player.stop()
     }
 
+    @Test func playsTheOriginalWhileTheServerIsBusyConverting() async throws {
+        let server = try await FakeServer()
+        server.update { $0.isBusyConverting = true; $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        #expect(await eventually { server.count("stream") > 0 })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.preferences.serverConverts == nil)
+        model.preferences.streamQuality = .high
+        model.preferences.cellularQuality = .high
+        model.player.play(try await model.library.albumDetail(id: "a1").songs)
+        #expect(await eventually { model.player.isPlaying })
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(!model.serverConverts)
+        model.player.stop()
+
+        server.update { $0.isBusyConverting = false }
+        await model.sync(.automatic)
+        #expect(await eventually { model.serverConverts })
+    }
+
     @Test func continuesFromTheNewAddressWhenTheOldOneHangs() async throws {
         let old = try await FakeServer()
         let new = try await FakeServer()
         new.update { $0.songSeconds = 8 }
         let model = try await signedIn(old)
         let songs = try await model.library.albumDetail(id: "a1").songs
+        #expect(await eventually { model.preferences.conversionChecked != nil })
+        let before = old.count("stream")
         old.update { $0.delays["stream"] = 30 }
         model.player.play(songs)
-        #expect(await eventually { old.count("stream") > 0 })
+        #expect(await eventually { old.count("stream") > before })
         try await model.updateAccount(remote: new.url, local: "", password: "")
         #expect(await eventually { model.player.isPlaying })
         model.player.stop()
@@ -102,9 +124,11 @@ import Testing
         new.update { $0.songSeconds = 8 }
         let model = try await signedIn(old)
         let songs = try await model.library.albumDetail(id: "a1").songs
+        #expect(await eventually { model.preferences.conversionChecked != nil })
+        let before = old.count("stream")
         old.update { $0.delays["stream"] = 30 }
         model.player.play(songs)
-        #expect(await eventually { old.count("stream") > 0 })
+        #expect(await eventually { old.count("stream") > before })
         model.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 0.2)))
         try await Task.sleep(for: .milliseconds(400))
         // The new address starts the song again, but the timer has run out.

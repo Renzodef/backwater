@@ -421,16 +421,6 @@
         }
       }
     },
-    "Albums you have not heard for months": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Album che non senti da mesi"
-          }
-        }
-      }
-    },
     "All": {
       "localizations": {
         "it": {
@@ -733,16 +723,6 @@
         }
       }
     },
-    "Customize": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Personalizza"
-          }
-        }
-      }
-    },
     "Dark": {
       "localizations": {
         "it": {
@@ -933,16 +913,6 @@
         }
       }
     },
-    "Drag to change the order.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina per cambiare l’ordine."
-          }
-        }
-      }
-    },
     "Edit": {
       "localizations": {
         "it": {
@@ -1053,16 +1023,6 @@
         }
       }
     },
-    "Hold an album, an artist or a playlist, then choose Pin.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tieni premuto un album, un artista o una playlist e scegli Fissa."
-          }
-        }
-      }
-    },
     "Home": {
       "localizations": {
         "it": {
@@ -1135,16 +1095,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viene rimossa dal server e da tutti i dispositivi."
-          }
-        }
-      }
-    },
-    "Jump back in": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ripresi di recente"
           }
         }
       }
@@ -1465,6 +1415,16 @@
         }
       }
     },
+    "Not available": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non disponibile"
+          }
+        }
+      }
+    },
     "Not heard lately": {
       "localizations": {
         "it": {
@@ -1651,16 +1611,6 @@
         }
       }
     },
-    "On top, before the library": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In alto, prima della libreria"
-          }
-        }
-      }
-    },
     "One": {
       "localizations": {
         "it": {
@@ -1787,26 +1737,6 @@
         }
       }
     },
-    "Pin": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fissa"
-          }
-        }
-      }
-    },
-    "Pinned": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fissati"
-          }
-        }
-      }
-    },
     "Play": {
       "localizations": {
         "it": {
@@ -1833,6 +1763,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Numero di ascolti"
+          }
+        }
+      }
+    },
+    "Play history": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cronologia ascolti"
           }
         }
       }
@@ -2047,6 +1987,16 @@
         }
       }
     },
+    "Recently played": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascoltati di recente"
+          }
+        }
+      }
+    },
     "Rediscover": {
       "localizations": {
         "it": {
@@ -2245,16 +2195,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ricerca in corso…"
-          }
-        }
-      }
-    },
-    "Send play history to the server": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invia la cronologia di ascolto al server"
           }
         }
       }
@@ -2555,16 +2495,6 @@
         }
       }
     },
-    "The albums you played last": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gli ultimi album ascoltati"
-          }
-        }
-      }
-    },
     "The home address is tried first, so playback stays on your network when you are there. Your password is never stored: only a salted token is kept in the keychain.": {
       "localizations": {
         "it": {
@@ -2777,16 +2707,6 @@
         }
       }
     },
-    "Unpin": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non fissare più"
-          }
-        }
-      }
-    },
     "Unreachable": {
       "localizations": {
         "it": {
@@ -2899,26 +2819,6 @@
         }
       }
     },
-    "What you choose": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quello che scegli tu"
-          }
-        }
-      }
-    },
-    "What you pinned is not on this device.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quello che hai fissato non è su questo dispositivo."
-          }
-        }
-      }
-    },
     "With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
       "localizations": {
         "it": {
@@ -2959,16 +2859,6 @@
         }
       }
     },
-    "Your favorites of all time": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I tuoi preferiti di sempre"
-          }
-        }
-      }
-    },
     "Your library is empty": {
       "localizations": {
         "it": {
@@ -2979,22 +2869,32 @@
         }
       }
     },
-    "Your server cannot convert music right now, so Backwater uses the original files.": {
+    "Your server counts what you play here, and the main screen shows Recently played, Most played and Rediscover.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il tuo server ora non riesce a convertire la musica, quindi Backwater usa i file originali."
+            "value": "Il server conta quello che ascolti qui e la schermata principale mostra Ascoltati di recente, Più ascoltati e Da riscoprire."
           }
         }
       }
     },
-    "Your server does not keep a play history, so there is nothing to suggest from it.": {
+    "Your server does not convert music.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il tuo server non conserva la cronologia ascolti, quindi non c’è nulla da suggerire."
+            "value": "Il tuo server non converte la musica."
+          }
+        }
+      }
+    },
+    "Your server has it turned off, or nothing was played yet. Once there is some, the main screen shows Recently played, Most played and Rediscover.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il tuo server la tiene spenta, oppure non hai ancora ascoltato nulla. Quando c’è, nella schermata principale compaiono Ascoltati di recente, Più ascoltati e Da riscoprire."
           }
         }
       }

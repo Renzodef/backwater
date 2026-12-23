@@ -406,10 +406,39 @@ extension AppModelTesting {
         #expect(model.downloads.index.fileName(for: "a11")?.hasSuffix(".wav") == true)
 
         // The next album is not asked for twice.
+        #expect(await eventually { model.preferences.conversionChecked != nil })
         let before = server.count("stream")
         await model.download(album: Album(id: "a2", name: "Album a2"))
         #expect(await eventually { model.downloads.index.count == 4 })
         #expect(server.count("stream") == before + 2)
+    }
+
+    @Test func asksTheServerWhetherItConverts() async throws {
+        let server = try await FakeServer()
+        server.update { $0.cannotConvert = true }
+        let model = try await signedIn(server)
+        #expect(await eventually { model.preferences.conversionChecked != nil })
+        #expect(!model.serverConverts)
+
+        // The answer holds for a day, unless the user asks for a sync.
+        server.update { $0.cannotConvert = false }
+        let before = server.count("getRandomSongs")
+        await model.sync(.automatic)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(server.count("getRandomSongs") == before)
+        #expect(!model.serverConverts)
+        await model.syncNow()
+        #expect(await eventually { model.serverConverts })
+    }
+
+    @Test func aConnectionThatBreaksSaysNothingAboutConverting() async throws {
+        let server = try await FakeServer()
+        server.update { $0.broken = ["stream"] }
+        let model = try await signedIn(server)
+        #expect(await eventually { server.count("stream") > 0 })
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.preferences.serverConverts == nil)
+        #expect(model.serverConverts)
     }
 
     // MARK: A server that refuses too many covers at once

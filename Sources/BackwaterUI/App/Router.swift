@@ -24,7 +24,7 @@ public enum Route: Hashable, Sendable {
     case album(Album)
     case artist(Artist)
     case playlist(Playlist)
-    case shelf(HomeRow)
+    case shelf(HistoryRow)
 }
 
 public enum SidebarItem: Hashable, Sendable {
@@ -63,7 +63,6 @@ public final class Router {
     public let browser = Browser()
     public var path: [Route] = []
     public private(set) var sidebar: SidebarItem? = .kind(.albums)
-    public var isCustomizePresented = false
     /// Where the main screen starts, for pictures of a page that is already scrolled.
     public var startOffset: CGFloat = 0
     public var isNowPlayingPresented = false
@@ -165,7 +164,6 @@ public final class Router {
         browser.kind = kind
         sidebar = .kind(kind)
         isSearchFocused = false
-        isCustomizePresented = false
         isSettingsPresented = false
         isNowPlayingPresented = false
         playlistPickerSongs = nil

@@ -30,11 +30,21 @@ struct ByteCount: View {
     }
 }
 
-/// Shown while the chosen quality cannot be used.
-private struct ConversionNote: View {
+/// Without a server that converts there is nothing to choose.
+struct QualityRow: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
-        Text("Your server cannot convert music right now, so Backwater uses the original files.")
-            .foregroundStyle(Theme.ink)
+        if model.serverConverts {
+            NavigationLink("Audio quality", value: SettingsPage.quality)
+        } else {
+            LabeledContent {
+                Text(StreamQuality.original.title)
+            } label: {
+                Text("Audio quality")
+                Text("Your server does not convert music.")
+            }
+        }
     }
 }
 
@@ -122,7 +132,17 @@ struct ServerSettings: View {
                 NavigationLink("Address and password", value: SettingsPage.account)
             }
             Section {
-                Toggle("Send play history to the server", isOn: $preferences.scrobble)
+                if model.library.hasPlayHistory {
+                    Toggle("Play history", isOn: $preferences.scrobble)
+                } else {
+                    LabeledContent("Play history") { Text("Not available") }
+                }
+            } footer: {
+                if model.library.hasPlayHistory {
+                    Text("Your server counts what you play here, and the main screen shows Recently played, Most played and Rediscover.")
+                } else {
+                    Text("Your server has it turned off, or nothing was played yet. Once there is some, the main screen shows Recently played, Most played and Rediscover.")
+                }
             }
             Section {
                 LabeledContent("Saved library data") { ByteCount(bytes: storage?.library) }
@@ -162,10 +182,7 @@ struct QualitySettings: View {
                 Picker("On mobile data", selection: $preferences.cellularQuality) { QualityOptions() }
                 Picker("Downloads", selection: $preferences.downloadQuality) { QualityOptions() }
             } footer: {
-                VStack(alignment: .leading, spacing: Theme.Space.small) {
-                    if !model.serverConverts { ConversionNote() }
-                    Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
-                }
+                Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
             }
         }
         .settingsForm(title: "Audio quality")
