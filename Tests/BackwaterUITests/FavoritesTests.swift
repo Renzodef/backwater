@@ -15,8 +15,6 @@ import Testing
         #expect(Listing(model.listingInput(kind: .playlists, filters: [])).playlists.count == 1)
         model.preferences.offlineMode = true
         #expect(model.visiblePlaylists.map(\.id) == [Playlist.favoritesID])
-        await model.surprise(from: Listing(model.listingInput(kind: .playlists, filters: [])))
-        #expect(model.player.currentSong == nil)
     }
 
     @Test func followsTheHeartsWithTheNewestFirst() async throws {

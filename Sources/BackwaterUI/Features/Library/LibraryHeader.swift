@@ -181,7 +181,6 @@ struct ListingControls: View {
                         .buttonStyle(IconButtonStyle(size: 40))
                         .foregroundStyle(Theme.inkSoft)
                 }
-                SurpriseButton(listing: listing)
             }
             .padding(.horizontal, Theme.Space.screen)
             ActiveFilters()
@@ -196,56 +195,11 @@ struct ListingControls: View {
     }
 }
 
-struct SurpriseButton: View {
-    let listing: Listing
-    /// Very large text leaves no room for the words next to a title.
-    var isCompact = false
-    @Environment(AppModel.self) private var model
-    @State private var isChoosing = false
-    @State private var choices = 0
-
-    var body: some View {
-        Button {
-            guard !isChoosing else { return }
-            isChoosing = true
-            choices += 1
-            Task {
-                await model.surprise(from: listing)
-                isChoosing = false
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "dice").symbolEffect(.bounce, value: choices)
-                if !isCompact { Text("Surprise me").lineLimit(1) }
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.accent)
-            .frame(minWidth: 40, minHeight: 40, alignment: .trailing)
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressableStyle())
-        .disabled(listing.count == 0)
-        .opacity(listing.count == 0 ? 0.4 : 1)
-        .sensoryFeedback(.impact(weight: .light), trigger: choices)
-        .accessibilityLabel("Surprise me")
-        .accessibilityHint(hint)
-    }
-
-    private var hint: LocalizedStringKey {
-        switch listing.kind {
-        case .albums: "Plays a random album"
-        case .artists: "Plays a random artist"
-        case .playlists: "Plays a random playlist"
-        }
-    }
-}
-
 /// Stays on top once the large titles have scrolled away.
 struct ListingBar: View {
     let listing: Listing
     let onSize: (CoverSize) -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
 
@@ -279,7 +233,6 @@ struct ListingBar: View {
                 .contentShape(.rect)
             }
             Spacer(minLength: 0)
-            SurpriseButton(listing: listing, isCompact: typeSize.isAccessibilitySize)
         }
         .padding(.horizontal, Theme.Space.screen)
         .frame(maxHeight: .infinity)

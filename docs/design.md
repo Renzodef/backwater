@@ -32,8 +32,8 @@ louder than the music.
   finds one, albums and playlists hold the rest, and songs with a heart are a
   playlist that is always there.
 - **Filters instead of folders.** Favorites, downloads and unheard albums are
-  ways to look at the library, so they combine with each other, with the order,
-  with search and with **Surprise me**.
+  ways to look at the library, so they combine with each other, with the order
+  and with search.
 - **One place for each choice.** Order and cover size are set where you see them,
   so they are not in Settings. Settings has one short page, and what is rarely
   touched is one tap further.

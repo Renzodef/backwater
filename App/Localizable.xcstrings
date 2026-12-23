@@ -1941,36 +1941,6 @@
         }
       }
     },
-    "Plays a random album": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduce un album a caso"
-          }
-        }
-      }
-    },
-    "Plays a random artist": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduce un artista a caso"
-          }
-        }
-      }
-    },
-    "Plays a random playlist": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riproduce una playlist a caso"
-          }
-        }
-      }
-    },
     "Plays after this song": {
       "localizations": {
         "it": {
@@ -2495,16 +2465,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Smetti di ascoltare"
-          }
-        }
-      }
-    },
-    "Surprise me": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sorprendimi"
           }
         }
       }

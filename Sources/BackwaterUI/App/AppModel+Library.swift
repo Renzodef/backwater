@@ -77,20 +77,6 @@ extension AppModel {
         }
         return isOffline ? albums.filter { downloads.lists.albumIDs.contains($0.id) } : albums
     }
-
-    /// One tap for those who do not want to choose. It picks from what is on the screen.
-    func surprise(from listing: Listing) async {
-        switch listing.kind {
-        case .albums:
-            let playing = player.currentSong?.albumId
-            let others = listing.albums.filter { $0.id != playing }
-            if let album = (others.isEmpty ? listing.albums : others).randomElement() { await play(album: album) }
-        case .artists:
-            if let artist = listing.artists.randomElement() { await play(artist: artist, shuffled: true) }
-        case .playlists:
-            if let playlist = listing.playlists.filter({ $0.songCount != 0 }).randomElement() { await play(playlist: playlist, shuffled: true) }
-        }
-    }
 }
 
 private extension Array where Element: Identifiable, Element.ID == String {

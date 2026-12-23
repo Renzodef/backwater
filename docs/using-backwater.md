@@ -64,12 +64,6 @@ Filters are in the same menu, and above the search field when you tap it:
 Two decades or two genres show both. Other filters narrow each other down.
 Active filters stay visible above the list. Tap one to remove it.
 
-### Surprise me
-
-**Surprise me** plays a random album among the ones you are looking at, so with
-the 1990s filter it stays in the 1990s. In Artists and Playlists it plays a
-random artist or playlist.
-
 ### Favorites
 
 Tap the heart on a song, an album or an artist.

@@ -309,21 +309,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(server.count("search3") == 0)
     }
 
-    @Test func surprisesWithAnotherAlbum() async throws {
-        let server = try await FakeServer()
-        let model = try await signedIn(server)
-        let listing = Listing(model.listingInput(kind: .albums, filters: []))
-        await model.surprise(from: listing)
-        var last = try #require(model.player.currentSong?.albumId)
-        for _ in 0..<4 {
-            await model.surprise(from: listing)
-            let next = try #require(model.player.currentSong?.albumId)
-            #expect(next != last)
-            last = next
-        }
-        model.player.stop()
-    }
-
     @Test func offersTheFavoritesFilterOnlyWhereItShowsSomething() async throws {
         let server = try await FakeServer()
         server.update { $0.starredSongs = ["a11"] }
