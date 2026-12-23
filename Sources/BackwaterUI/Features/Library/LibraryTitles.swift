@@ -52,24 +52,29 @@ extension AppModel {
 }
 
 extension GroupTitle {
-    var text: Text {
+    var text: Text { Text(verbatim: string) }
+
+    var string: String {
         switch self {
         case .letter(let letter):
-            return Text(verbatim: letter)
+            return letter
         case .year(let year):
-            return Text(verbatim: String(year))
+            return String(year)
         case .month(let year, let month):
             let calendar = Calendar.current
-            guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)) else { return Text(verbatim: "\(month)/\(year)") }
+            guard let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)) else { return "\(month)/\(year)" }
             var style = Date.FormatStyle(capitalizationContext: .beginningOfSentence).month(.wide)
             if year != calendar.component(.year, from: .now) { style = style.year() }
-            return Text(date, format: style)
+            return date.formatted(style)
         case .unknownDate:
-            return Text("Unknown date")
+            return String(localized: "Unknown date")
         case .neverPlayed:
-            return Text("Never played")
+            return String(localized: "Never played")
         }
     }
+
+    /// For the index beside a list, which has room for single letters.
+    var letter: String? { if case .letter(let letter) = self { letter } else { nil } }
 }
 
 extension LibraryFilter {

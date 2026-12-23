@@ -183,6 +183,22 @@ struct Listing: Sendable {
         rows.first { $0.albums.contains { $0.id == albumID } }?.id
     }
 
+    /// The lines under each heading. Where only some sections are allowed, the last one takes what is left.
+    func sections(atMost limit: Int, items: Int) -> [(title: GroupTitle?, rows: [LibraryRow])] {
+        var sections: [(title: GroupTitle?, rows: [LibraryRow])] = []
+        var count = 0
+        for row in rows where count < items {
+            if case .heading(let title) = row.content {
+                if sections.count < limit { sections.append((title, [])) }
+            } else {
+                if sections.isEmpty { sections.append((nil, [])) }
+                sections[sections.count - 1].rows.append(row)
+                count += 1
+            }
+        }
+        return sections.filter { !$0.rows.isEmpty }
+    }
+
     /// The last heading at or before a line.
     func stop(at position: Int) -> Int? {
         var low = 0

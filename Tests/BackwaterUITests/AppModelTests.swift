@@ -397,7 +397,8 @@ extension AppModelTesting {
 
     @Test func downloadsTheOriginalWhenTheServerCannotConvert() async throws {
         let server = try await FakeServer()
-        server.update { $0.cannotConvert = true }
+        // Without songs to try, the check after a sync cannot find out before the download does.
+        server.update { $0.cannotConvert = true; $0.broken = ["getRandomSongs"] }
         let model = try await signedIn(server)
         model.preferences.downloadQuality = .high
         await model.download(album: Album(id: "a1", name: "Album a1"))
@@ -406,7 +407,7 @@ extension AppModelTesting {
         #expect(model.downloads.index.fileName(for: "a11")?.hasSuffix(".wav") == true)
 
         // The next album is not asked for twice.
-        #expect(await eventually { model.preferences.conversionChecked != nil })
+        #expect(!model.serverConverts)
         let before = server.count("stream")
         await model.download(album: Album(id: "a2", name: "Album a2"))
         #expect(await eventually { model.downloads.index.count == 4 })

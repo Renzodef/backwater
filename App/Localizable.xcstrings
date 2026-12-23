@@ -171,6 +171,46 @@
         }
       }
     },
+    "%lld selected": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selected"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selezionata"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld selezionate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld songs": {
       "localizations": {
         "en": {
@@ -351,12 +391,12 @@
         }
       }
     },
-    "Add to queue": {
+    "Added at the end of the queue": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aggiungi in coda"
+            "value": "Aggiunto in fondo alla coda"
           }
         }
       }
@@ -783,6 +823,16 @@
         }
       }
     },
+    "Deselect all": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deseleziona tutto"
+          }
+        }
+      }
+    },
     "Disc %lld": {
       "localizations": {
         "it": {
@@ -1023,16 +1073,6 @@
         }
       }
     },
-    "Home": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Home"
-          }
-        }
-      }
-    },
     "Home network": {
       "localizations": {
         "it": {
@@ -1105,6 +1145,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vai a"
+          }
+        }
+      }
+    },
+    "Keyboard": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastiera"
           }
         }
       }
@@ -1329,16 +1379,6 @@
         }
       }
     },
-    "No artists": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun artista"
-          }
-        }
-      }
-    },
     "No favorites here": {
       "localizations": {
         "it": {
@@ -1485,12 +1525,12 @@
         }
       }
     },
-    "Nothing queued. Use “Play next” on any song.": {
+    "Nothing queued. Use “Play next” or “Play last” on any song.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coda vuota. Usa «Riproduci dopo» su una canzone."
+            "value": "Coda vuota. Usa «Riproduci come prossimo» o «Riproduci come ultimo» su una canzone."
           }
         }
       }
@@ -1777,12 +1817,22 @@
         }
       }
     },
+    "Play last": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci come ultimo"
+          }
+        }
+      }
+    },
     "Play next": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riproduci dopo"
+            "value": "Riproduci come prossimo"
           }
         }
       }
@@ -1927,6 +1977,16 @@
         }
       }
     },
+    "Plays after this song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parte dopo questa canzone"
+          }
+        }
+      }
+    },
     "Popular": {
       "localizations": {
         "it": {
@@ -1977,16 +2037,6 @@
         }
       }
     },
-    "Recently added": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiunti di recente"
-          }
-        }
-      }
-    },
     "Recently played": {
       "localizations": {
         "it": {
@@ -2023,6 +2073,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remota"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi"
           }
         }
       }
@@ -2195,6 +2255,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ricerca in corso…"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona"
+          }
+        }
+      }
+    },
+    "Select all": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona tutto"
           }
         }
       }
@@ -2645,6 +2725,26 @@
         }
       }
     },
+    "To the end": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In fondo"
+          }
+        }
+      }
+    },
+    "To the top": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In cima"
+          }
+        }
+      }
+    },
     "Try the public demo server": {
       "localizations": {
         "it": {
@@ -2753,6 +2853,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nome utente"
+          }
+        }
+      }
+    },
+    "Voice": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce"
           }
         }
       }
@@ -3061,6 +3171,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "prima i più vecchi"
+          }
+        }
+      }
+    },
+    "queue.last": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultimo"
+          }
+        }
+      }
+    },
+    "queue.next": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prossimo"
           }
         }
       }

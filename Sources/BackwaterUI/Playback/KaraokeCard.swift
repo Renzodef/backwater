@@ -13,7 +13,7 @@ public enum KaraokeCard {
         guard let context = CGContext(data: nil, width: Int(side), height: Int(side), bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        drawBackdrop(in: context, palette: palette)
+        drawBackdrop(in: context, size: CGSize(width: side, height: side), palette: palette)
 
         let width = side - margin * 2
         let current = frame.current ?? "\u{266A}"
@@ -50,20 +50,20 @@ public enum KaraokeCard {
         return 60
     }
 
-    private static func drawBackdrop(in context: CGContext, palette: ArtworkPalette) {
+    static func drawBackdrop(in context: CGContext, size: CGSize, palette: ArtworkPalette) {
         let environment = EnvironmentValues()
         let colors = (0..<4).map { palette.backdrop($0).resolve(in: environment).cgColor }
         context.setFillColor(colors[3])
-        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
-        let spots = [CGPoint(x: side * 0.1, y: side * 0.95), CGPoint(x: side * 0.95, y: side * 0.8), CGPoint(x: side * 0.15, y: side * 0.1)]
+        context.fill(CGRect(origin: .zero, size: size))
+        let spots = [(0.1, 0.95), (0.95, 0.8), (0.15, 0.1)].map { CGPoint(x: size.width * $0, y: size.height * $1) }
         for (color, center) in zip(colors, spots) {
             guard let clear = color.copy(alpha: 0),
                   let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color, clear] as CFArray, locations: [0, 1])
             else { continue }
-            context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: side * 0.85, options: [])
+            context.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: size.height * 0.85, options: [])
         }
         context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.06))
-        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        context.fill(CGRect(origin: .zero, size: size))
     }
 
     private struct Block {

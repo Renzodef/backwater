@@ -14,7 +14,7 @@ On a device the dock and the player bar are Liquid Glass.
 
 ## Favorites, play history, queue and first screen
 
-![The Favorites playlist, the main screen with the rows made from the play history, the queue and the first screen](assets/screenshots/more.png)
+![The Favorites playlist, the main screen with the rows made from the play history, the queue while choosing songs and the first screen](assets/screenshots/more.png)
 
 To make these images yourself, see
 [Screenshots without a simulator](development.md#screenshots-without-a-simulator).

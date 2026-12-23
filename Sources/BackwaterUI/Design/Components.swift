@@ -38,6 +38,47 @@ struct AlbumCard: View {
     }
 }
 
+/// "Play next" and "Play last", for anything with songs.
+struct QueueButtons: View {
+    let songs: () async -> [Song]
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ForEach(QueuePlace.allCases, id: \.self) { place in
+            Button(place.title, systemImage: place.symbol) { Task { model.enqueue(await songs(), place) } }
+        }
+    }
+}
+
+extension View {
+    /// The same two commands when a song is swiped to the right. Outside of lists this needs `swipeToQueueContainer`.
+    func swipeToQueue(_ song: Song?) -> some View {
+        modifier(SwipeToQueue(song: song))
+    }
+
+    @ViewBuilder func swipeToQueueContainer() -> some View {
+        if #available(iOS 27.0, macOS 27.0, *) { swipeActionsContainer() } else { self }
+    }
+}
+
+private struct SwipeToQueue: ViewModifier {
+    let song: Song?
+
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.swipeActions(edge: .leading) {
+            if let song, model.isPlayable(song) {
+                ForEach(QueuePlace.allCases, id: \.self) { place in
+                    Button(place.title, systemImage: place.symbol) { model.enqueue([song], place) }
+                        .tint(place == .next ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.gray))
+                }
+            }
+        }
+    }
+}
+
 struct AlbumMenuItems: View {
     let album: Album
 
@@ -47,12 +88,7 @@ struct AlbumMenuItems: View {
     var body: some View {
         Button("Play", systemImage: "play") { Task { await model.play(album: album) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(album: album, shuffled: true) } }
-        Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-            Task { model.player.playNext(model.playable(await model.library.songs(forAlbum: album))) }
-        }
-        Button("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-            Task { model.player.addToQueue(model.playable(await model.library.songs(forAlbum: album))) }
-        }
+        QueueButtons { await model.songs(of: album) }
         Divider()
         Button(model.library.starredAlbums.contains(album.id) ? "Remove from favorites" : "Add to favorites",
                systemImage: model.library.starredAlbums.contains(album.id) ? "heart.slash" : "heart") {
@@ -84,9 +120,7 @@ struct SongMenuItems: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext([song]) }
-            .disabled(!model.isPlayable(song))
-        Button("Add to queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.player.addToQueue([song]) }
+        QueueButtons { [song] }
             .disabled(!model.isPlayable(song))
         Divider()
         Button(model.library.starredSongs.contains(song.id) ? "Remove from favorites" : "Add to favorites",
@@ -228,6 +262,7 @@ struct SongRow: View {
             .menuIndicator(.hidden)
         }
         .contextMenu { SongMenuItems(song: song, showsAlbumLink: showsAlbumLink, extra: extraMenu) }
+        .swipeToQueue(song)
     }
 
     @ViewBuilder private var leadingView: some View {
@@ -316,6 +351,7 @@ struct ScreenScroll<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, Theme.Space.section)
         }
+        .swipeToQueueContainer()
         .background(Theme.background)
         .scrollContentBackground(.hidden)
     }

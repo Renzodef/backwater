@@ -47,6 +47,14 @@ struct PlaylistDetailView: View {
                     .listRowInsets(EdgeInsets(top: 2, leading: Theme.Space.screen, bottom: 2, trailing: Theme.Space.medium))
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(Theme.hairline.color(for: colorScheme))
+                    // A list with other swipes no longer adds this one by itself.
+                    .swipeActions(edge: .trailing) {
+                        if canRemove {
+                            Button("Remove", systemImage: "trash", role: .destructive) {
+                                if let index = entries.firstIndex(of: entry) { delete(at: [index]) }
+                            }
+                        }
+                    }
             }
             .onMove(perform: canMove ? move : nil)
             .onDelete(perform: canRemove ? delete : nil)

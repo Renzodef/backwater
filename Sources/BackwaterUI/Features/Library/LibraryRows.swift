@@ -175,6 +175,8 @@ struct ArtistMenuItems: View {
         let isStarred = model.library.starredArtists.contains(artist.id)
         Button("Play", systemImage: "play") { Task { await model.play(artist: artist) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
+        QueueButtons { await model.songs(of: artist) }
+        Divider()
         Button(isStarred ? "Remove from favorites" : "Add to favorites", systemImage: isStarred ? "heart.slash" : "heart") {
             model.library.toggleStar(artist: artist)
         }
@@ -237,7 +239,9 @@ struct PlaylistRow: View {
         .contextMenu {
             Button("Play", systemImage: "play") { Task { await model.play(playlist: playlist) } }
             Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
+            QueueButtons { await model.songs(of: playlist) }
             if !model.isOffline, !playlist.isFavorites {
+                Divider()
                 Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }
                 Divider()
                 Button("Rename", systemImage: "pencil") { editor.rename(playlist) }

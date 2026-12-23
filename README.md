@@ -38,7 +38,7 @@ with no account, no analytics and no service in the middle.
   genre. They work with search, with every order, and with **Surprise me**, which
   plays a random album among the ones you are looking at.
 - **Playback that keeps going.** Background audio, lock screen and Control
-  Center controls, AirPlay, a queue you can reorder, shuffle, repeat, even
+  Center controls, AirPlay, a queue you can edit, shuffle, repeat, even
   volume and a sleep timer.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line when your
   server has timings. Tap a line to jump to it, and adjust the timing if your
@@ -49,8 +49,8 @@ with no account, no analytics and no service in the middle.
 - **Playlists and favorites live on the server.** Songs with a heart are always the
   first playlist. Every device and every other Navidrome client sees the same
   thing.
-- **CarPlay.** Your library, playlists, favorites, downloads, the queue,
-  search by voice and playback controls on the car screen.
+- **CarPlay.** One page with your library, playlists and favorites, search by
+  voice, and a queue you can edit in the car.
 - **Its own look.** Ink and paper colours, serif titles, one sea-green accent
   and artwork that tints the page. It does not try to look like another player.
 - **In your language.** English and Italian, following the system language.

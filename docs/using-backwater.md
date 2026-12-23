@@ -113,8 +113,13 @@ buttons at the bottom switch the panel:
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
   to jump there. Lyrics without timings are shown as plain text.
-- **Queue** shows what plays next. Tap **Edit** to reorder (on a Mac, drag the
-  rows), swipe a song to remove it, or tap **Clear** to empty the list. **Play next** and **Add to queue** in any song menu put songs here.
+- **Queue** shows what plays next. Swipe a song to remove it, or tap **Edit** to
+  tick several and remove them, or move them to the top or to the end. While
+  editing you can also drag rows. **Clear** empties the list.
+
+**Play next** puts music right after the current song, and **Play last** after
+everything else in the queue. Both are in the menu of every song, album, artist
+and playlist. In lists you can also swipe a song to the right.
 
 Shuffle and repeat sit beside the transport controls. Repeat cycles through
 off, all and one. The AirPlay button picks a speaker.

@@ -123,13 +123,4 @@ public struct Lyrics: Codable, Hashable, Sendable {
                             current: text(lines[index]),
                             upcoming: Array(lines[(index + 1)...].lazy.compactMap(text).prefix(count)))
     }
-
-    public func window(at time: TimeInterval, count: Int) -> [LyricLine] {
-        guard count > 0, !lines.isEmpty else { return [] }
-        let visible = lines.filter { !$0.text.isEmpty }
-        guard isSynced else { return Array(visible.prefix(count)) }
-        let current = lineIndex(at: time).map { lines[$0].id } ?? -1
-        let start = visible.lastIndex { $0.id <= current } ?? 0
-        return Array(visible[start...].prefix(count))
-    }
 }

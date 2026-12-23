@@ -65,7 +65,7 @@ public final class Player {
     @ObservationIgnored public var onTrackChange: (() -> Void)?
     @ObservationIgnored public var nowPlayingSubtitleOverride: String? { didSet { nowPlaying.refresh() } }
     @ObservationIgnored public var onLyricLineChange: (() -> Void)?
-    /// Shown instead of the cover on the system's Now Playing screens.
+    /// Shown instead of the cover in the car. The lock screen keeps the cover, see `LockScreenCover`.
     @ObservationIgnored public var nowPlayingArtworkOverride: CGImage? { didSet { nowPlaying.refresh() } }
 
     @ObservationIgnored private let engine = AVQueuePlayer()
@@ -154,7 +154,7 @@ public final class Player {
         persist(force: true)
     }
 
-    public func addToQueue(_ songs: [Song]) {
+    public func playLast(_ songs: [Song]) {
         let wasEmpty = queue.isEmpty
         queue.append(songs)
         if wasEmpty { startByCommand() } else { refreshUpcoming() }
@@ -166,10 +166,16 @@ public final class Player {
         startByCommand()
     }
 
-    public func remove(_ id: UUID) {
-        let wasCurrent = queue.current?.id == id
-        queue.remove(id: id)
-        if wasCurrent { startCurrent(play: wantsToPlay) } else { refreshUpcoming() }
+    public func remove(_ ids: Set<UUID>) {
+        let losesCurrent = queue.current.map { ids.contains($0.id) } ?? false
+        queue.remove(ids: ids)
+        if losesCurrent { startCurrent(play: wantsToPlay) } else { refreshUpcoming() }
+        persist(force: true)
+    }
+
+    public func moveUpNext(_ ids: Set<UUID>, to place: QueuePlace) {
+        queue.moveUpNext(ids: ids, toEnd: place == .last)
+        refreshUpcoming()
         persist(force: true)
     }
 

@@ -2,20 +2,34 @@
 
 ## What you get
 
-Backwater appears on the car screen as an audio app with four tabs.
+Backwater appears on the car screen as an audio app with one page, like on the
+phone. From the top down:
 
-| Tab | Contents |
-| --- | --- |
-| Home | Albums you played recently, when your server keeps a play history, and albums you added recently. |
-| Library | Artists, Albums and Downloads. |
-| Playlists | Favorites, with the songs and albums that have a heart, then your Navidrome playlists. |
-| Search | Voice search, and typing with the CarPlay keyboard. |
+- **Buttons** for voice search, typing, and the part of the library to show:
+  Albums, Artists or Playlists. The page starts with the part you last used on
+  the phone. CarPlay decides how many buttons fit, and the others become rows.
+- **Recently played**, when your server keeps a play history.
+- **Your library**, in the order you chose on the phone, with the same
+  headings. Favorites is always the first playlist.
 
-Open an album or a playlist to see its songs, with **Play** and **Shuffle** at
-the top. The Now Playing screen has shuffle, repeat and favorite buttons, the
-**Up next** list, and a button that opens the album of the current song.
+When something is downloaded, the arrow in the corner shows only that. When the
+server is out of reach, CarPlay shows what is downloaded without asking.
 
-When the server is out of reach, CarPlay shows what is downloaded on the phone.
+Open an album, an artist or a playlist for **Play**, **Shuffle**, **Play next**
+and **Play last**. To add only some songs, tap **Select** in the corner, tick
+them and choose where they go.
+
+The Now Playing screen has shuffle, repeat and favorite buttons, the queue, and
+a button that opens the album of the current song.
+
+## The queue
+
+Open **Up next** on the Now Playing screen. A tap plays a song. To change the
+queue, tap **Edit**, tick the songs, then choose **Remove**, **To the top** or
+**To the end**. CarPlay has no swiping or dragging in lists, so this replaces
+both.
+
+## Good to know
 
 Sign in on the phone first. CarPlay has no keyboard screen for that.
 
@@ -34,7 +48,7 @@ language. Otherwise iOS sends the audio to Apple.
 **Type to search** opens the CarPlay keyboard. Cars may block it while moving.
 
 Apple decides which screens each kind of app may use, and that changes with
-the iOS version. If yours refuses the keyboard, the row goes away. If it
+the iOS version. If yours refuses the keyboard, the button goes away. If it
 refuses the voice screen, a plain list takes its place.
 
 ## The entitlement
@@ -64,17 +78,17 @@ in the car.
 Apple's CarPlay guidelines for audio apps say that song lyrics must not be
 shown on the car screen. An app that shows them will not pass App Review.
 
-Backwater keeps that screen as a separate piece, `App/CarPlayLyrics.swift`,
-behind the `CARPLAY_LYRICS` compilation flag. When the flag is on, the Now
-Playing screen gets two more buttons.
+Backwater keeps lyrics as a separate piece, `App/CarPlayLyrics.swift`, behind
+the `CARPLAY_LYRICS` compilation flag. When the flag is on, the Now Playing
+screen gets a **karaoke** button, the microphone. It replaces the cover with the
+line being sung, in large type, between the line before and the lines after,
+like on the phone. It needs synced lyrics, and the button only appears when the
+song has them. The choice is remembered.
 
-- **Karaoke** (the microphone) replaces the cover with the line being sung, in
-  large type, between the line before and the lines after. It needs synced
-  lyrics, and the button only appears when the song has them. The choice is
-  remembered. While it is on, the lock screen shows the same image, because
-  iOS uses one picture for both. The cover returns when the car disconnects.
-- **Lyrics** (the speech bubble) opens a short list of lines, with the current
-  one first, that moves with the song. Tapping a line jumps to it.
+iOS uses one picture of the current song for the car and for the phone. While
+karaoke is on, Backwater gives the lock screen the real cover separately, as
+animated artwork that does not move. Small players on the phone, such as the
+one in Control Center, may still show the picture with the lyrics.
 
 CarPlay does not let an audio app draw its own full screen, so karaoke uses the
 space of the cover.
@@ -92,5 +106,6 @@ build with the flag on, the lyrics are for your passengers.
 
 ## Status
 
-CarPlay has been used in a real car with build 2. Search, voice search and
-karaoke came later and have not been tried in a car yet.
+CarPlay, karaoke and the queue have been used in a real car up to build 8. The
+single page, editing the queue in the car and the separate lock screen cover
+are newer and have not been tried in a car yet.

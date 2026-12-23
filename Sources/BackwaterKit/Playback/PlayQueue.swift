@@ -135,17 +135,15 @@ public struct PlayQueue: Codable, Equatable, Sendable {
     }
 
     public mutating func remove(id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items.remove(at: index)
-        originalOrder.removeAll { $0 == id }
-        guard let currentIndex else { return }
-        if items.isEmpty {
-            self.currentIndex = nil
-        } else if index < currentIndex {
-            self.currentIndex = currentIndex - 1
-        } else if index == currentIndex {
-            self.currentIndex = min(currentIndex, items.count - 1)
-        }
+        remove(ids: [id])
+    }
+
+    /// When the current song goes too, the one after it takes its place.
+    public mutating func remove(ids: Set<UUID>) {
+        let before = history.filter { !ids.contains($0.id) }.count
+        items.removeAll { ids.contains($0.id) }
+        originalOrder.removeAll { ids.contains($0) }
+        currentIndex = currentIndex == nil || items.isEmpty ? nil : min(before, items.count - 1)
     }
 
     public mutating func moveUpNext(fromOffsets source: IndexSet, toOffset destination: Int) {
@@ -160,6 +158,12 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         tail.insert(contentsOf: moved, at: min(max(destination - shift, 0), tail.count))
         items.replaceSubrange(base..., with: tail)
         if !isShuffled { originalOrder = items.map(\.id) }
+    }
+
+    /// Brings upcoming songs to the front of what plays next, or behind everything else. They keep their order.
+    public mutating func moveUpNext(ids: Set<UUID>, toEnd: Bool) {
+        let upNext = upNext
+        moveUpNext(fromOffsets: IndexSet(upNext.indices.filter { ids.contains(upNext[$0].id) }), toOffset: toEnd ? upNext.count : 0)
     }
 
     public mutating func clearUpNext() {

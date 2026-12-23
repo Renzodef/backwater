@@ -389,9 +389,8 @@ public final class AppModel {
     // MARK: Playback shortcuts
 
     public func play(album: Album, startAt song: Song? = nil, shuffled: Bool = false) async {
-        let songs = isOffline ? downloads.index.songs(inAlbum: album.id) : await library.songs(forAlbum: album)
-        let playable = songs.isEmpty ? downloads.index.songs(inAlbum: album.id) : songs
-        player.play(playable, startAt: song.flatMap { target in playable.firstIndex { $0.id == target.id } } ?? 0, shuffled: shuffled)
+        let songs = await songs(of: album)
+        player.play(songs, startAt: song.flatMap { target in songs.firstIndex { $0.id == target.id } } ?? 0, shuffled: shuffled)
     }
 
     public func play(playlist: Playlist, shuffled: Bool = false) async {
@@ -400,8 +399,7 @@ public final class AppModel {
     }
 
     public func play(artist: Artist, shuffled: Bool = false) async {
-        let songs = isOffline ? downloads.index.allSongs.filter { $0.artistId == artist.id } : await library.songs(forArtist: artist)
-        player.play(songs, shuffled: shuffled)
+        player.play(await songs(of: artist), shuffled: shuffled)
     }
 
     public func play(songs: [Song], startAt song: Song? = nil, shuffled: Bool = false) {

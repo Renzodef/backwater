@@ -254,6 +254,19 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: []), arrangement: covers(3)).rows.isEmpty)
     }
 
+    @Test func fitsTheSectionsAndRowsACarAllows() {
+        let list = Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: albums, albums: albums))
+        // Four, three and three albums below three headings.
+        #expect(list.sections(atMost: 10, items: 100).map(\.rows.count) == [4, 3, 3])
+        #expect(list.sections(atMost: 2, items: 100).map(\.rows.count) == [4, 6])
+        #expect(list.sections(atMost: 10, items: 5).map(\.rows.count) == [4, 1])
+        #expect(list.sections(atMost: 10, items: 4).map(\.rows.count) == [4])
+        #expect(list.sections(atMost: 10, items: 100).allSatisfy { $0.title != nil })
+        let plain = Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: albums, albums: Array(albums.prefix(2))))
+        #expect(plain.sections(atMost: 10, items: 100).map(\.rows.count) == [2])
+        #expect(Listing(ListingInput(kind: .albums, filters: [], facts: LibraryFacts(), library: [])).sections(atMost: 10, items: 100).isEmpty)
+    }
+
     @Test func staysQuickWithManyAlbums() {
         let albums = (0..<15_000).map { Album(id: "\($0)", name: "Album \(($0 * 7919) % 15_000)", artist: "Artist \($0 % 600)", created: date(2026, 1)) }
         let start = ContinuousClock.now

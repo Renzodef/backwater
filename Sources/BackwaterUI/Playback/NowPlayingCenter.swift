@@ -17,6 +17,7 @@ final class NowPlayingCenter {
     private var installed = false
     private var artworkKey: ObjectIdentifier?
     private var artworkItem: MPMediaItemArtwork?
+    private var lockScreenCover: (cover: CGImage?, items: [String: MPMediaItemAnimatedArtwork])?
 
     init(player: Player) {
         self.player = player
@@ -68,10 +69,19 @@ final class NowPlayingCenter {
     }
 
     func refresh() {
-        guard let song = player.currentSong else {
+        guard let info = describe() else {
             clear()
             return
         }
+        let center = MPNowPlayingInfoCenter.default()
+        center.nowPlayingInfo = info
+        #if os(macOS)
+        center.playbackState = player.isPlaying ? .playing : .paused
+        #endif
+    }
+
+    func describe() -> [String: Any]? {
+        guard let song = player.currentSong else { return nil }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: song.title,
             MPMediaItemPropertyArtist: song.artist ?? "",
@@ -99,14 +109,25 @@ final class NowPlayingCenter {
             artworkKey = nil
             artworkItem = nil
         }
-        let center = MPNowPlayingInfoCenter.default()
-        center.nowPlayingInfo = info
-        #if os(macOS)
-        center.playbackState = player.isPlaying ? .playing : .paused
-        #endif
+        if player.nowPlayingArtworkOverride != nil {
+            info.merge(coverForLockScreen()) { $1 }
+        } else {
+            lockScreenCover = nil
+        }
+        return info
+    }
+
+    /// The same items for the same cover, or the lock screen would start over with every line.
+    private func coverForLockScreen() -> [String: MPMediaItemAnimatedArtwork] {
+        let cover = player.artwork?.image
+        if let lockScreenCover, lockScreenCover.cover === cover { return lockScreenCover.items }
+        let items = LockScreenCover.items(cover: cover, palette: player.artwork?.palette ?? .neutral)
+        lockScreenCover = (cover, items)
+        return items
     }
 
     func clear() {
+        lockScreenCover = nil
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = nil
         #if os(macOS)
@@ -114,7 +135,7 @@ final class NowPlayingCenter {
         #endif
     }
 
-    static func platformImage(_ image: CGImage) -> PlatformImage {
+    nonisolated static func platformImage(_ image: CGImage) -> PlatformImage {
         #if canImport(UIKit)
         UIImage(cgImage: image)
         #else

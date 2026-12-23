@@ -133,6 +133,7 @@ struct ResultsView: View {
                 }
                 ForEach(finder.hits) { hit in
                     HitRow(hit: hit, text: finder.text)
+                        .swipeToQueue(hit.song)
                     Hairline().padding(.leading, 62)
                 }
             }
@@ -140,6 +141,7 @@ struct ResultsView: View {
             .padding(.vertical, Theme.Space.small)
         }
         .scrollDismissesKeyboard(.immediately)
+        .swipeToQueueContainer()
         .background(Theme.background)
         .task(id: input) { await finder.prepare(input) }
         .task(id: Request(text: needle, revision: finder.revision)) {
@@ -192,6 +194,7 @@ private struct HitRow: View {
             case .song(let song): SongMenuItems(song: song)
             case .playlist(let playlist):
                 Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
+                QueueButtons { await model.songs(of: playlist) }
             }
         }
     }
@@ -251,4 +254,5 @@ private struct HitRow: View {
 private extension SearchHit {
     var isArtist: Bool { if case .artist = self { true } else { false } }
     var isPlaylist: Bool { if case .playlist = self { true } else { false } }
+    var song: Song? { if case .song(let song) = self { song } else { nil } }
 }

@@ -118,6 +118,46 @@ private func ids(_ queue: PlayQueue) -> [String] {
         #expect(ids(queue) == ["s0", "s1"])
     }
 
+    @Test func removesSeveralSongsAtOnce() {
+        var queue = PlayQueue()
+        queue.replace(with: songs(6), startAt: 2)
+        func id(_ index: Int) -> UUID { queue.items.first { $0.song.id == "s\(index)" }!.id }
+        queue.remove(ids: [id(0), id(3), id(5)])
+        #expect(ids(queue) == ["s1", "s2", "s4"])
+        #expect(queue.current?.song.id == "s2")
+        queue.remove(ids: [UUID()])
+        #expect(ids(queue) == ["s1", "s2", "s4"])
+        // The song after the one that was playing takes over.
+        queue.remove(ids: [id(1), id(2)])
+        #expect(queue.current?.song.id == "s4")
+        queue.remove(ids: [id(4)])
+        #expect(queue.isEmpty && queue.current == nil)
+    }
+
+    @Test func removedSongsStayAwayWhenShuffleEnds() {
+        var generator = SeededGenerator(state: 5)
+        var queue = PlayQueue()
+        queue.replace(with: songs(5))
+        queue.setShuffled(true, using: &generator)
+        queue.remove(ids: Set(queue.items.filter { ["s1", "s3"].contains($0.song.id) }.map(\.id)))
+        queue.setShuffled(false, using: &generator)
+        #expect(ids(queue) == ["s0", "s2", "s4"])
+    }
+
+    @Test func movesChosenSongsToTheFrontOrTheEnd() {
+        var queue = PlayQueue()
+        queue.replace(with: songs(6), startAt: 1)
+        func chosen(_ names: String...) -> Set<UUID> { Set(queue.items.filter { names.contains($0.song.id) }.map(\.id)) }
+        queue.moveUpNext(ids: chosen("s3", "s5"), toEnd: false)
+        #expect(ids(queue) == ["s0", "s1", "s3", "s5", "s2", "s4"])
+        queue.moveUpNext(ids: chosen("s3", "s2"), toEnd: true)
+        #expect(ids(queue) == ["s0", "s1", "s5", "s4", "s3", "s2"])
+        // What is playing or was played stays where it is.
+        queue.moveUpNext(ids: chosen("s0", "s1"), toEnd: true)
+        #expect(ids(queue) == ["s0", "s1", "s5", "s4", "s3", "s2"])
+        #expect(queue.current?.song.id == "s1")
+    }
+
     @Test func survivesCodingRoundTrip() throws {
         var queue = PlayQueue()
         queue.replace(with: songs(3), startAt: 1)

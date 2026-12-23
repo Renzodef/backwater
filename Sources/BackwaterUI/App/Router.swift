@@ -11,6 +11,14 @@ extension LibraryKind {
         }
     }
 
+    var name: String {
+        switch self {
+        case .albums: String(localized: "Albums")
+        case .artists: String(localized: "Artists")
+        case .playlists: String(localized: "Playlists")
+        }
+    }
+
     var symbol: String {
         switch self {
         case .albums: "square.stack"
@@ -67,6 +75,8 @@ public final class Router {
     public var startOffset: CGFloat = 0
     public var isNowPlayingPresented = false
     public var panel: NowPlayingPanel = .artwork
+    /// The ticked songs while the queue is being edited.
+    public var queueSelection: Set<UUID>?
     public var playlistPickerSongs: [Song]?
     public var isSettingsPresented = false
     public var layout: LayoutMode = .compact

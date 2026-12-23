@@ -53,6 +53,7 @@ enum Snapshots {
         let artist = BackwaterPreview.artists[1]
         let playlist = BackwaterPreview.playlists[0]
         let favorites = AppModel.preview(playing: false).library.favorites
+        var model: AppModel?
 
         await shot("01-main-light", phone, dark: false) { _ in }
         await shot("02-main-dark", phone, dark: true) { _ in }
@@ -74,6 +75,11 @@ enum Snapshots {
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
+        await shot("24-queue-edit", phone, dark: false, prepare: { model = $0 }) {
+            $0.isNowPlayingPresented = true
+            $0.panel = .queue
+            $0.queueSelection = Set((model?.player.queue.upNext ?? []).dropFirst().prefix(2).map(\.id))
+        }
         await shot("16-settings", CGSize(width: 460, height: 760), dark: false, content: .settings([])) { _ in }
         for (index, page) in [SettingsPage.server, .quality, .lyrics, .downloads, .covers].enumerated() {
             await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }

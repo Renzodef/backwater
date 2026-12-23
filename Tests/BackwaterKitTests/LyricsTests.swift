@@ -34,15 +34,6 @@ import Testing
         #expect(lyrics.lineIndex(at: 500) == 2)
     }
 
-    @Test func windowStartsAtCurrentLineAndSkipsBlanks() throws {
-        let lyrics = try #require(Lyrics(lrc: "[00:05.00]a\n[00:08.00]\n[00:10.00]b\n[00:15.00]c\n[00:20.00]d"))
-        #expect(lyrics.window(at: 0, count: 2).map(\.text) == ["a", "b"])
-        #expect(lyrics.window(at: 9, count: 3).map(\.text) == ["a", "b", "c"])
-        #expect(lyrics.window(at: 12, count: 3).map(\.text) == ["b", "c", "d"])
-        #expect(lyrics.window(at: 99, count: 3).map(\.text) == ["d"])
-        #expect(lyrics.window(at: 12, count: 0).isEmpty)
-    }
-
     @Test func unsyncedServerLyricsWithEmbeddedTimestampsBecomeSynced() {
         let structured = LyricsBody.Structured(lang: "ita", offset: nil, synced: false,
                                                line: Lenient(wrappedValue: [.init(start: nil, value: "[00:01.00]uno"), .init(start: nil, value: "[00:02.00]due")]))

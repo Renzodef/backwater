@@ -4,7 +4,7 @@ import CarPlay
 import SwiftUI
 import UIKit
 
-/// The Search tab: speak or type, then open a list of results.
+/// Search in the car: speak or type, then open a list of results.
 @MainActor
 final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
     private enum VoiceState: String {
@@ -39,8 +39,6 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         var screen: CPTemplate?
     }
 
-    let template = CPListTemplate(title: String(localized: "Search"), sections: [])
-
     private unowned let controller: CarPlayController
     private let voice = VoiceSearch()
     private var flow: VoiceFlow?
@@ -53,19 +51,18 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
     init(controller: CarPlayController) {
         self.controller = controller
         super.init()
-        template.tabImage = UIImage(systemName: "magnifyingglass")
     }
 
-    var rows: [CPListItem] {
-        var rows = [controller.menuItem(String(localized: "Voice search"), symbol: "microphone") { [weak self] in
+    var actions: [CarPlayAction] {
+        var actions = [CarPlayAction(titles: [String(localized: "Voice search"), String(localized: "Voice")], symbol: "microphone") { [weak self] in
             Task { await self?.listen() }
         }]
         if canType {
-            rows.append(controller.menuItem(String(localized: "Type to search"), symbol: "keyboard") { [weak self] in
+            actions.append(CarPlayAction(titles: [String(localized: "Type to search"), String(localized: "Keyboard")], symbol: "keyboard") { [weak self] in
                 Task { await self?.type() }
             })
         }
-        return rows
+        return actions
     }
 
     /// The car went away: nothing should keep listening, and music must not start on the phone's speaker.
@@ -180,7 +177,7 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         typedResults = SearchResults()
         guard await controller.tryPush(screen) == .refused else { return }
         canType = false
-        controller.reloadSearch()
+        controller.reloadPageButtons()
         await controller.alert(String(localized: "Typing is not available on this version of iOS. Use voice search."))
     }
 
@@ -228,23 +225,36 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
     // MARK: Results
 
     private func resultList(for text: String, _ results: SearchResults) -> CPListTemplate {
-        let list = CPListTemplate(title: text, sections: sections(for: results))
+        let list = controller.songList(title: text, songs: results.songs, playsAll: false, header: String(localized: "Songs"),
+                                       before: sections(for: results, includesSongs: false), actions: [])
         list.emptyViewTitleVariants = [String(localized: "No results for \u{201C}\(text)\u{201D}")]
         return list
     }
 
-    private func sections(for results: SearchResults) -> [CPListSection] {
+    private func sections(for results: SearchResults, includesSongs: Bool = true) -> [CPListSection] {
         let limit = CPListTemplate.maximumItemCount
         let artists = results.artists.prefix(min(3, limit))
         let albums = results.albums.prefix(min(5, limit - artists.count))
-        let songs = results.songs.prefix(limit - artists.count - albums.count)
+        let songs = includesSongs ? results.songs.prefix(limit - artists.count - albums.count) : []
         return controller.section(String(localized: "Artists"), artists.map { artist in
             let item = controller.artistItem(artist)
             item.setDetailText(String(localized: "Artist"))
             return item
         })
-            + controller.section(String(localized: "Albums"), albums.map(controller.albumItem))
-            + controller.section(String(localized: "Songs"), songs.map { controller.songItem($0, in: [$0], showsArtwork: true) })
+            + controller.section(String(localized: "Albums"), albums.map { controller.albumItem($0) })
+            + controller.section(String(localized: "Songs"), songs.map(songItem))
+    }
+
+    private func songItem(_ song: Song) -> CPListItem {
+        let item = CPListItem(text: song.title, detailText: song.artist)
+        item.isEnabled = controller.model.isPlayable(song)
+        item.handler = { [weak controller] _, completion in
+            controller?.model.play(songs: [song])
+            controller?.showNowPlaying()
+            completion()
+        }
+        controller.loadImage(song.coverArt, into: item)
+        return item
     }
 }
 #endif

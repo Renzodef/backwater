@@ -162,6 +162,37 @@ import Testing
         model.player.stop()
     }
 
+    @Test func addsSongsNextOrAtTheEndAndRemovesSeveral() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 30 }
+        let model = try await signedIn(server)
+        func queued() -> [String] { model.player.queue.items.map(\.song.id) }
+        func items(_ ids: String...) -> Set<UUID> { Set(model.player.queue.items.filter { ids.contains($0.song.id) }.map(\.id)) }
+        let first = await model.songs(of: Album(id: "a1", name: "Album a1"))
+        let second = await model.songs(of: Album(id: "a2", name: "Album a2"))
+        #expect(first.map(\.id) == ["a11", "a12"] && second.map(\.id) == ["a21", "a22"])
+
+        // An empty queue starts at once and needs no message.
+        #expect(model.enqueue(first, .last))
+        #expect(model.library.notice == nil)
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(model.enqueue([second[0]], .last))
+        #expect(model.library.notice != nil)
+        model.enqueue([second[1]], .next)
+        #expect(queued() == ["a11", "a22", "a12", "a21"])
+        #expect(!model.enqueue([], .next))
+        #expect(queued().count == 4)
+
+        model.player.moveUpNext(items("a22", "a12"), to: .last)
+        #expect(queued() == ["a11", "a21", "a22", "a12"])
+        model.player.remove(items("a21", "a12"))
+        #expect(queued() == ["a11", "a22"])
+        #expect(model.player.currentSong?.id == "a11")
+        model.player.remove(items("a11"))
+        #expect(model.player.currentSong?.id == "a22")
+        model.player.stop()
+    }
+
     @Test func finishesQuietlyWhenTheModelIsGone() async throws {
         let server = try await FakeServer()
         server.update { $0.delays["getLyricsBySongId"] = 0.4; $0.delays["getCoverArt"] = 0.4 }

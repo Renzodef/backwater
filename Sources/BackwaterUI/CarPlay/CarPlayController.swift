@@ -17,17 +17,21 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private var isConnected = false
     private var isNavigating = false
-    private let home = CPListTemplate(title: String(localized: "Home"), sections: [])
-    private let library = CPListTemplate(title: String(localized: "Library"), sections: [])
-    private let playlists = CPListTemplate(title: String(localized: "Playlists"), sections: [])
     private lazy var search = CarPlaySearch(controller: self)
+
+    /// The library on one page, like on the phone.
+    private let page = CPListTemplate(title: String(localized: "Library"), sections: [])
+    private var kind = LibraryKind.albums
+    private var isDownloadedOnly = false
+    private var shown: PageInput?
+    private var listing: Task<Void, Never>?
+    private var pageImages: Task<Void, Never>?
+    /// In the size of the car's lists.
+    private let covers = NSCache<NSString, UIImage>()
 
     public init(model: AppModel? = nil) {
         self.model = model ?? .shared
         super.init()
-        home.tabImage = UIImage(systemName: "house")
-        library.tabImage = UIImage(systemName: "square.stack")
-        playlists.tabImage = UIImage(systemName: "music.note.list")
     }
 
     public func connect(_ interfaceController: CPInterfaceController) {
@@ -44,10 +48,11 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         nowPlaying.isUpNextButtonEnabled = true
         nowPlaying.isAlbumArtistButtonEnabled = true
         nowPlaying.upNextTitle = String(localized: "Up next")
-        interfaceController.setRootTemplate(CPTabBarTemplate(templates: showsSearchTab ? tabs + [search.template] : tabs), animated: false, completion: nil)
-        observe { [weak self] in self?.readLibrary() } onChange: { [weak self] in self?.reloadRoot() }
+        kind = model.preferences.libraryKind
+        interfaceController.setRootTemplate(page, animated: false, completion: nil)
+        observe { [weak self] in self?.readLibrary() } onChange: { [weak self] in self?.reloadPage() }
         observe { [weak self] in self?.readNowPlaying() } onChange: { [weak self] in self?.reloadNowPlayingButtons() }
-        reloadRoot()
+        reloadPage()
         reloadNowPlayingButtons()
     }
 
@@ -55,19 +60,22 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         isConnected = false
         model.isCarPlayConnected = false
         search.stop()
+        listing?.cancel()
+        pageImages?.cancel()
         Self.disconnectHandlers.forEach { $0(self) }
         CPNowPlayingTemplate.shared.remove(self)
         interfaceController = nil
     }
 
-    public func observe(_ read: @escaping @MainActor () -> Void, onChange: @escaping @MainActor () -> Void) {
+    public func observe(while isNeeded: @escaping @MainActor () -> Bool = { true }, _ read: @escaping @MainActor () -> Void,
+                        onChange: @escaping @MainActor () -> Void) {
         withObservationTracking {
             read()
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self, self.isConnected else { return }
+                guard let self, self.isConnected, isNeeded() else { return }
                 onChange()
-                self.observe(read, onChange: onChange)
+                self.observe(while: isNeeded, read, onChange: onChange)
             }
         }
     }
@@ -116,11 +124,14 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         _ = try? await interfaceController.dismissTemplate(animated: true)
     }
 
-    func alert(_ message: String) async {
+    func alert(_ message: String, closesAfter delay: Duration? = nil) async {
         let close = CPAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in
             Task { await self?.dismissPresented() }
         }
-        _ = await tryPresent(CPAlertTemplate(titleVariants: [message], actions: [close]))
+        let alert = CPAlertTemplate(titleVariants: [message], actions: [close])
+        guard await tryPresent(alert), let delay else { return }
+        try? await Task.sleep(for: delay)
+        if interfaceController?.presentedTemplate === alert { await dismissPresented() }
     }
 
     public func templateDidDisappear(_ template: CPTemplate, animated: Bool) {
@@ -156,90 +167,171 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         }
     }
 
-    // MARK: Root lists
+    // MARK: The page
 
-    private var tabs: [CPListTemplate] { [home, library, playlists] }
-    private var showsSearchTab: Bool { CPTabBarTemplate.maximumTabCount > tabs.count }
-
-    func reloadSearch() {
-        reloadRoot()
+    private struct PageInput: Equatable {
+        var listing: ListingInput
+        var recent: [Album]
+        var artworkRevision: Int
+        var hasDownloads: Bool
     }
 
+    /// Everything the page can show, whatever it shows now.
     private func readLibrary() {
-        _ = model.phase
-        _ = model.isOffline
+        _ = readPage()
+        for kind in LibraryKind.allCases {
+            _ = model.listingInput(kind: kind, filters: [])
+            _ = model.listingInput(kind: kind, filters: [.downloaded])
+        }
         _ = model.albums(in: .recentlyPlayed)
-        _ = model.library.recentlyAdded
-        _ = model.library.playlists
-        _ = model.library.starred.songs
-        _ = model.downloads.index.count
-        _ = model.artworkRevision
     }
 
-    private func reloadRoot() {
-        guard model.phase == .ready else {
-            let message = [String(localized: "Open Backwater on your iPhone to connect to your server.")]
-            for template in tabs + [search.template] {
-                template.emptyViewTitleVariants = message
-                template.updateSections([])
-            }
+    private func readPage() -> PageInput? {
+        guard model.phase == .ready else { return nil }
+        return PageInput(listing: model.listingInput(kind: kind, filters: isDownloadedOnly && !model.isOffline ? [.downloaded] : []),
+                         recent: kind == .albums && !isDownloadedOnly ? model.albums(in: .recentlyPlayed) : [],
+                         artworkRevision: model.artworkRevision, hasDownloads: model.downloads.index.count > 0)
+    }
+
+    func reloadPage() {
+        listing?.cancel()
+        guard let wanted = readPage() else {
+            shown = nil
+            pageImages?.cancel()
+            page.emptyViewTitleVariants = [String(localized: "Open Backwater on your iPhone to connect to your server.")]
+            page.headerGridButtons = nil
+            page.trailingNavigationBarButtons = []
+            page.updateSections([])
             return
         }
-        let limit = max(4, CPListTemplate.maximumItemCount / 2)
-        if model.isOffline {
-            home.emptyViewTitleVariants = [String(localized: "Nothing downloaded")]
-            home.updateSections(section(String(localized: "Downloads"), model.downloads.index.albums.prefix(limit * 2).map(albumItem)))
-        } else {
-            home.emptyViewTitleVariants = [String(localized: "Your library is empty")]
-            home.updateSections(
-                section(String(localized: "Recently played"), model.albums(in: .recentlyPlayed).prefix(limit).map(albumItem))
-                    + section(String(localized: "Recently added"), model.library.recentlyAdded.prefix(limit).map(albumItem))
-            )
+        // Hearts, downloads and syncs change a lot that is not on the page.
+        guard shown != wanted else { return }
+        if shown?.artworkRevision != wanted.artworkRevision { covers.removeAllObjects() }
+        listing = Task {
+            let listing = await Task.detached(priority: .userInitiated) { Listing(wanted.listing) }.value
+            guard !Task.isCancelled else { return }
+            shown = wanted
+            show(listing, wanted)
         }
-        search.template.updateSections(section(nil, search.rows))
-        library.updateSections([CPListSection(items: (showsSearchTab ? [] : search.rows) + [
-            menuItem(String(localized: "Artists"), symbol: "music.microphone") { [weak self] in self?.showArtists() },
-            menuItem(String(localized: "Albums"), symbol: "square.stack") { [weak self] in self?.showAlbums() },
-            menuItem(String(localized: "Downloads"), symbol: "arrow.down.circle") { [weak self] in self?.showDownloads() },
-        ])])
-        playlists.updateSections(section(nil, model.visiblePlaylists.prefix(CPListTemplate.maximumItemCount).map(playlistItem)))
+    }
+
+    /// For when the buttons above the page changed, not the library.
+    func reloadPageButtons() {
+        shown = nil
+        reloadPage()
+    }
+
+    private func show(_ listing: Listing, _ input: PageInput) {
+        pageImages?.cancel()
+        var sections = section(nil, show(pageActions, above: page))
+        if !input.recent.isEmpty {
+            sections.append(CPListSection(items: [coverRow(String(localized: "Recently played"), input.recent)]))
+        }
+        var images: [(id: String, item: CPListItem)] = []
+        let room = CPListTemplate.maximumItemCount - sections.reduce(0) { $0 + $1.items.count }
+        for part in listing.sections(atMost: max(1, CPListTemplate.maximumSectionCount - sections.count), items: room) {
+            let items = part.rows.compactMap { row -> CPListItem? in
+                guard let (item, cover) = pageItem(row) else { return nil }
+                if let cover {
+                    if let image = covers.object(forKey: cover as NSString) { item.setImage(image) } else { images.append((cover, item)) }
+                }
+                return item
+            }
+            sections.append(CPListSection(items: items, header: part.title?.string, sectionIndexTitle: part.title?.letter))
+        }
+        let isAboutDownloads = isDownloadedOnly || model.isOffline
+        page.emptyViewTitleVariants = [isAboutDownloads ? String(localized: "Nothing downloaded") : String(localized: "Your library is empty")]
+        page.updateSections(sections)
+        page.trailingNavigationBarButtons = downloadedOnlyButton.map { [$0] } ?? []
+        // From the top down and one after the other. The page can be long, and what is opened from it should not have to wait.
+        pageImages = Task {
+            for (id, item) in images {
+                guard !Task.isCancelled else { return }
+                if let image = await image(id) { item.setImage(image) }
+            }
+        }
+    }
+
+    private func pageItem(_ row: LibraryRow) -> (item: CPListItem, cover: String?)? {
+        switch row.content {
+        case .album(let album): (albumItem(album, loadsImage: false), album.coverArt)
+        case .artist(let artist): (artistItem(artist, loadsImage: false), model.library.cover(of: artist))
+        case .playlist(let playlist): (playlistItem(playlist), playlist.coverArt)
+        case .heading, .covers: nil
+        }
+    }
+
+    private var pageActions: [CarPlayAction] {
+        search.actions + LibraryKind.allCases.map { kind in
+            CarPlayAction(titles: [kind.name], symbol: kind.symbol, isSelected: kind == self.kind) { [weak self] in
+                self?.kind = kind
+                self?.reloadPage()
+            }
+        }
+    }
+
+    private var downloadedOnlyButton: CPBarButton? {
+        guard !model.isOffline, isDownloadedOnly || model.downloads.index.count > 0,
+              let image = UIImage(systemName: isDownloadedOnly ? "arrow.down.circle.fill" : "arrow.down.circle") else { return nil }
+        return CPBarButton(image: image) { [weak self] _ in
+            self?.isDownloadedOnly.toggle()
+            self?.reloadPage()
+        }
+    }
+
+    /// Covers side by side. The title opens them as a list.
+    private func coverRow(_ title: String, _ albums: [Album]) -> CPListImageRowItem {
+        let first = Array(albums.prefix(Int(CPMaximumNumberOfGridImages)))
+        let elements = first.map { album in
+            CPListImageRowItemRowElement(image: UIImage(systemName: "square.stack") ?? UIImage(), title: album.name, subtitle: album.artist)
+        }
+        let row = CPListImageRowItem(text: title, elements: elements, allowsMultipleLines: false)
+        row.handler = { [weak self] _, completion in
+            if let self {
+                let items = albums.prefix(CPListTemplate.maximumItemCount).map { self.albumItem($0) }
+                self.push(CPListTemplate(title: title, sections: self.section(nil, items)))
+            }
+            completion()
+        }
+        row.listImageRowHandler = { [weak self] _, index, completion in
+            guard let self, first.indices.contains(index) else { return completion() }
+            self.navigate(completion) { await self.showAlbum(first[index]) }
+        }
+        Task { [weak row, model] in
+            for (album, element) in zip(first, elements) {
+                guard let id = album.coverArt, let loaded = await model.artwork.artwork(id: id, size: .medium) else { continue }
+                element.image = UIImage(cgImage: loaded.image)
+            }
+            row?.elements = elements
+        }
+        return row
     }
 
     func section(_ title: String?, _ items: [CPListItem]) -> [CPListSection] {
         items.isEmpty ? [] : [CPListSection(items: items, header: title, sectionIndexTitle: nil)]
     }
 
-    func menuItem(_ title: String, symbol: String, action: @escaping @MainActor () -> Void) -> CPListItem {
-        let item = CPListItem(text: title, detailText: nil, image: UIImage(systemName: symbol))
-        item.accessoryType = .disclosureIndicator
-        item.handler = { _, completion in
-            action()
-            completion()
-        }
-        return item
-    }
-
     // MARK: Items
 
-    func albumItem(_ album: Album) -> CPListItem {
+    func albumItem(_ album: Album, loadsImage: Bool = true) -> CPListItem {
         let item = CPListItem(text: album.name, detailText: album.artist)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
             guard let self else { return completion() }
             self.navigate(completion) { await self.showAlbum(album) }
         }
-        loadImage(album.coverArt, into: item)
+        if loadsImage { loadImage(album.coverArt, into: item) }
         return item
     }
 
-    func artistItem(_ artist: Artist) -> CPListItem {
+    func artistItem(_ artist: Artist, loadsImage: Bool = true) -> CPListItem {
         let item = CPListItem(text: artist.name, detailText: nil)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, completion in
             guard let self else { return completion() }
             self.navigate(completion) { await self.showArtist(artist) }
         }
-        loadImage(model.library.cover(of: artist), into: item)
+        if loadsImage { loadImage(model.library.cover(of: artist), into: item) }
         return item
     }
 
@@ -251,119 +343,60 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
             guard let self else { return completion() }
             self.navigate(completion) { await self.showPlaylist(playlist) }
         }
-        loadImage(playlist.coverArt, into: item)
         return item
     }
 
-    func songItem(_ song: Song, in songs: [Song], showsArtwork: Bool) -> CPListItem {
-        let item = CPListItem(text: song.title, detailText: song.artist)
-        item.isPlaying = model.player.currentSong?.id == song.id
-        item.isEnabled = model.isPlayable(song)
-        item.handler = { [weak self] _, completion in
-            self?.model.play(songs: songs, startAt: song)
-            self?.showNowPlaying()
-            completion()
-        }
-        if showsArtwork { loadImage(song.coverArt, into: item) }
-        return item
-    }
-
-    private func loadImage(_ id: String?, into item: CPListItem) {
+    func loadImage(_ id: String?, into item: CPListItem) {
         guard let id else { return }
-        if let cached = model.artwork.cached(id: id, size: .thumbnail) {
-            item.setImage(UIImage(cgImage: cached.image))
-            return
-        }
-        Task { [model] in
-            guard let loaded = await model.artwork.artwork(id: id, size: .thumbnail) else { return }
-            item.setImage(UIImage(cgImage: loaded.image))
+        if let image = covers.object(forKey: id as NSString) { return item.setImage(image) }
+        Task { if let image = await image(id) { item.setImage(image) } }
+    }
+
+    private func image(_ id: String) async -> UIImage? {
+        guard let loaded = await model.artwork.artwork(id: id, size: .thumbnail) else { return nil }
+        let image = fitted(loaded.image)
+        covers.setObject(image, forKey: id as NSString)
+        return image
+    }
+
+    /// No larger than the car shows it, because the page keeps hundreds of them.
+    private func fitted(_ image: CGImage) -> UIImage {
+        let scale = max(1, interfaceController?.carTraitCollection.displayScale ?? 2)
+        let room = CPListItem.maximumImageSize
+        let shrink = min(room.width * scale / CGFloat(image.width), room.height * scale / CGFloat(image.height))
+        guard shrink > 0, shrink < 1 else { return UIImage(cgImage: image) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let size = CGSize(width: CGFloat(image.width) * shrink / scale, height: CGFloat(image.height) * shrink / scale)
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIImage(cgImage: image).draw(in: CGRect(origin: .zero, size: size))
         }
     }
 
     // MARK: Drill-down
 
-    private func songList(title: String, songs: [Song], showsArtwork: Bool, albums: [Album] = []) -> CPListTemplate {
-        let playable = model.playable(songs)
-        let play = CPListItem(text: String(localized: "Play"), detailText: nil, image: UIImage(systemName: "play.fill"))
-        play.handler = { [weak self] _, completion in
-            self?.model.play(songs: playable)
-            self?.showNowPlaying()
-            completion()
-        }
-        let shuffle = CPListItem(text: String(localized: "Shuffle"), detailText: nil, image: UIImage(systemName: "shuffle"))
-        shuffle.handler = { [weak self] _, completion in
-            self?.model.play(songs: playable, shuffled: true)
-            self?.showNowPlaying()
-            completion()
-        }
-        let rows = songs.prefix(max(1, CPListTemplate.maximumItemCount - 2 - albums.count)).map { songItem($0, in: songs, showsArtwork: showsArtwork) }
-        let template = CPListTemplate(title: title, sections: (playable.isEmpty ? [] : [
-            CPListSection(items: [play, shuffle]),
-            CPListSection(items: rows),
-        ]) + section(String(localized: "Albums"), albums.map(albumItem)))
-        template.emptyViewTitleVariants = [String(localized: "Nothing to play here")]
-        return template
-    }
-
     private func showAlbum(_ album: Album) async {
-        var songs = await model.library.songs(forAlbum: album)
-        if songs.isEmpty { songs = model.downloads.index.songs(inAlbum: album.id) }
-        await pushNow(songList(title: album.name, songs: songs, showsArtwork: false))
+        let songs = await model.songs(of: album)
+        await pushNow(songList(title: album.name, songs: songs, showsArtwork: false, actions: songs.isEmpty ? [] : playActions { songs }))
     }
 
     private func showPlaylist(_ playlist: Playlist) async {
         let songs = (try? await model.library.playlistDetail(id: playlist.id))?.songs ?? []
         // Albums with a heart have no other place in the car.
         let albums = playlist.isFavorites ? Array(model.library.starred.albums.prefix(max(4, CPListTemplate.maximumItemCount / 4))) : []
-        await pushNow(songList(title: playlist.name, songs: songs, showsArtwork: true, albums: albums))
+        await pushNow(songList(title: playlist.name, songs: songs, after: section(String(localized: "Albums"), albums.map { albumItem($0) }),
+                               actions: songs.isEmpty ? [] : playActions { songs }))
     }
 
     private func showArtist(_ artist: Artist) async {
         var albums = model.isOffline ? [] : (try? await model.library.artistDetail(id: artist.id))?.albums ?? []
         if albums.isEmpty { albums = model.visibleAlbums.filter { $0.artistId == artist.id } }
-        let items = albums.sorted(by: SortChoice(key: .year, ascending: false)).prefix(CPListTemplate.maximumItemCount).map(albumItem)
-        let template = CPListTemplate(title: artist.name, sections: section(nil, Array(items)))
+        let items = albums.sorted(by: SortChoice(key: .year, ascending: false)).prefix(CPListTemplate.maximumItemCount).map { albumItem($0) }
+        let template = CPListTemplate(title: artist.name, sections: [])
+        let actions = items.isEmpty ? [] : playActions { [model] in await model.songs(of: artist) }
+        template.updateSections(section(nil, show(actions, above: template) + items))
         template.emptyViewTitleVariants = [String(localized: "No albums")]
         await pushNow(template)
-    }
-
-    private func indexed<Element>(_ elements: [Element], name: (Element) -> String, item: (Element) -> CPListItem) -> [CPListSection] {
-        var sections: [(title: String, items: [CPListItem])] = []
-        for element in elements.prefix(CPListTemplate.maximumItemCount) {
-            let title = LibrarySort.sectionTitle(name(element))
-            if sections.last?.title == title {
-                sections[sections.count - 1].items.append(item(element))
-            } else {
-                sections.append((title, [item(element)]))
-            }
-        }
-        return sections.prefix(CPListTemplate.maximumSectionCount).map {
-            CPListSection(items: $0.items, header: $0.title, sectionIndexTitle: $0.title)
-        }
-    }
-
-    private func showArtists() {
-        let artists = model.visibleArtists.sorted(by: SortChoice(key: .name, ascending: true))
-        let template = CPListTemplate(title: String(localized: "Artists"),
-                                      sections: indexed(artists, name: { $0.sortName ?? $0.name }, item: artistItem))
-        template.emptyViewTitleVariants = [String(localized: "No artists")]
-        push(template)
-    }
-
-    private func showAlbums() {
-        let albums = model.visibleAlbums.sorted(by: SortChoice(key: .title, ascending: true))
-        let template = CPListTemplate(title: String(localized: "Albums"),
-                                      sections: indexed(albums, name: { $0.sortName ?? $0.name }, item: albumItem))
-        template.emptyViewTitleVariants = [String(localized: "No albums")]
-        push(template)
-    }
-
-    private func showDownloads() {
-        let albums = model.downloads.index.albums.sorted(by: SortChoice(key: .title, ascending: true))
-        let template = CPListTemplate(title: String(localized: "Downloads"),
-                                      sections: indexed(albums, name: { $0.sortName ?? $0.name }, item: albumItem))
-        template.emptyViewTitleVariants = [String(localized: "Nothing downloaded")]
-        push(template)
     }
 
     // MARK: Now playing
@@ -405,24 +438,6 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         }
     }
 
-    private func showUpNext() {
-        let player = model.player
-        let items = player.queue.upNext.prefix(CPListTemplate.maximumItemCount).map { entry in
-            let item = CPListItem(text: entry.song.title, detailText: entry.song.artist)
-            item.handler = { [weak self] _, completion in
-                player.jump(to: entry.id)
-                if let interfaceController = self?.interfaceController {
-                    Task { _ = try? await interfaceController.popTemplate(animated: true) }
-                }
-                completion()
-            }
-            loadImage(entry.song.coverArt, into: item)
-            return item
-        }
-        let template = CPListTemplate(title: String(localized: "Up next"), sections: section(nil, Array(items)))
-        template.emptyViewTitleVariants = [String(localized: "Nothing queued")]
-        push(template)
-    }
 }
 
 open class BackwaterCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
