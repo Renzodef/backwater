@@ -53,6 +53,16 @@ def get(path, **query):
     return call("GET", path + ("?" + urllib.parse.urlencode(query) if query else "")).get("data")
 
 
+def get_or_none(path, **query):
+    """For things that Apple answers with 404 until they are set for the first time."""
+    try:
+        return get(path, **query)
+    except Refused as problem:
+        if problem.status != 404:
+            raise
+        return None
+
+
 def resource(kind, attributes=None, identifier=None, **relationships):
     data = {"type": kind}
     if identifier:
@@ -125,18 +135,14 @@ def prepare_app(metadata):
 def prepare_price(metadata):
     """Free, in every country except the excluded ones. China asks for a licence that a player like this does not have."""
     app, territory = config["app_id"], metadata["baseTerritory"]
-    if not get(f"/v1/appPriceSchedules/{app}/manualPrices", limit=1):
+    if not get_or_none(f"/v1/appPriceSchedules/{app}/manualPrices", limit=1):
         points = get(f"/v1/apps/{app}/appPricePoints", **{"filter[territory]": territory, "limit": 200})
         free = next(item for item in points if float(item["attributes"]["customerPrice"]) == 0)
         body = resource("appPriceSchedules", app=link("apps", app), baseTerritory=link("territories", territory), manualPrices=[link("appPrices", "${free}")])
         body["included"] = [resource("appPrices", {"startDate": None}, "${free}", appPricePoint=link("appPricePoints", free["id"]))["data"]]
         call("POST", "/v1/appPriceSchedules", body)
         print("price: free")
-    try:
-        get(f"/v1/apps/{app}/appAvailabilityV2")
-    except Refused as problem:
-        if problem.status != 404:
-            raise
+    if not get_or_none(f"/v1/apps/{app}/appAvailabilityV2"):
         names = [item["id"] for item in get("/v1/territories", limit=200)]
         body = resource("appAvailabilities", {"availableInNewTerritories": True}, app=link("apps", app),
                         territoryAvailabilities=[link("territoryAvailabilities", "${" + name + "}") for name in names])
@@ -202,10 +208,7 @@ def submit(version):
         sys.exit("The signing configuration lacks review_contact with " + ", ".join(CONTACT))
     attributes = {CONTACT[name]: contact[name] for name in CONTACT}
     attributes |= {"demoAccountRequired": False, "notes": (STORE / "review-notes.txt").read_text().strip()}
-    try:
-        detail = get(f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")
-    except Refused:
-        detail = None
+    detail = get_or_none(f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")
     if detail:
         patch("appStoreReviewDetails", detail["id"], attributes)
     else:
