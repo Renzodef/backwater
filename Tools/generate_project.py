@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "Backwater"
 BUNDLE_ID = "app.backwater.music"
-VERSION = "0.1.0"
+VERSION = "1.0.0"
 PRODUCTS = ("BackwaterKit", "BackwaterUI")
 
 

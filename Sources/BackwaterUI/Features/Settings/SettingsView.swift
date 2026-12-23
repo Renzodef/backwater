@@ -3,8 +3,9 @@ import SwiftUI
 
 public enum AppInfo {
     public static let sourceURL = URL(string: "https://github.com/Renzodef/backwater")
+    public static let privacyURL = URL(string: "https://github.com/Renzodef/backwater/blob/main/docs/privacy.md")
     public static var version: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1"
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
         return "\(short) (\(build))"
     }

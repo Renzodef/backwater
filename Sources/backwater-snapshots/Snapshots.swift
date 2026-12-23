@@ -20,7 +20,9 @@ enum Snapshots {
         let application = NSApplication.shared
         application.setActivationPolicy(.prohibited)
 
-        if arguments.contains("--live") {
+        if arguments.contains("--store") {
+            await store()
+        } else if arguments.contains("--live") {
             await live()
         } else {
             if !arguments.contains("--karaoke") { await catalogue() }
@@ -110,6 +112,13 @@ enum Snapshots {
     static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false,
                      content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
         guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
+        let view = screen(size, dark: dark, layout: layout, signedOut: signedOut, hasHistory: hasHistory, top: layout == .compact ? 50 : 0,
+                          content: content, prepare: prepare, configure: configure)
+        await render(view, size: size, dark: dark, name: name)
+    }
+
+    static func screen(_ size: CGSize, dark: Bool, layout: LayoutMode, signedOut: Bool = false, hasHistory: Bool = false, top: CGFloat,
+                       content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) -> some View {
         let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true)
         if !signedOut { BackwaterPreview.furnish(model, hasHistory: hasHistory) }
         prepare(model)
@@ -125,17 +134,24 @@ enum Snapshots {
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
         }
-        let framed = view
-            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: layout == .compact ? 50 : 0) }
+        return view
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: top) }
             .frame(width: size.width, height: size.height)
             .background(Theme.background)
             .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.usesSolidChrome, true)
             .scrollIndicators(.never)
-        await render(framed, size: size, dark: dark, name: name)
     }
 
     static func render(_ view: some View, size: CGSize, dark: Bool, name: String, settle: Duration = .milliseconds(1600)) async {
+        guard let bitmap = await draw(view, size: size, dark: dark, scale: 2, settle: settle) else { return }
+        if let data = bitmap.representation(using: .png, properties: [:]) {
+            try? data.write(to: output.appending(path: name + ".png"))
+            print("wrote \(name).png")
+        }
+    }
+
+    static func draw(_ view: some View, size: CGSize, dark: Bool, scale: CGFloat, settle: Duration = .milliseconds(1600)) async -> NSBitmapImageRep? {
         let host = NSHostingView(rootView: AnyView(view))
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -145,18 +161,16 @@ enum Snapshots {
         host.layoutSubtreeIfNeeded()
         try? await Task.sleep(for: settle)
         host.layoutSubtreeIfNeeded()
-        let scale: CGFloat = 2
+        defer {
+            window.contentView = nil
+            window.close()
+        }
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
         bitmap.size = size
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        if let data = bitmap.representation(using: .png, properties: [:]) {
-            try? data.write(to: output.appending(path: name + ".png"))
-            print("wrote \(name).png")
-        }
-        window.contentView = nil
-        window.close()
+        return bitmap
     }
 
     static func live() async {

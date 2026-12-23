@@ -11,7 +11,7 @@ struct RegularShell: View {
     var body: some View {
         @Bindable var router = router
         @Bindable var browser = router.browser
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $router.columns) {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 300)
         } detail: {

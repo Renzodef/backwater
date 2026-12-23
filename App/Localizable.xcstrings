@@ -487,22 +487,6 @@
         }
       }
     },
-    "Allow the microphone on your iPhone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow the microphone on your iPhone"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consenti il microfono sull’iPhone"
-          }
-        }
-      }
-    },
     "Appearance": {
       "localizations": {
         "it": {
@@ -1369,6 +1353,16 @@
         }
       }
     },
+    "No access to the microphone yet": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfono non ancora consentito"
+          }
+        }
+      }
+    },
     "No albums": {
       "localizations": {
         "it": {
@@ -1461,6 +1455,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Non disponibile"
+          }
+        }
+      }
+    },
+    "Not connected to a server": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun server collegato"
           }
         }
       }
@@ -1657,16 +1661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uno"
-          }
-        }
-      }
-    },
-    "Open Backwater on your iPhone to connect to your server.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri Backwater su iPhone per connetterti al server."
           }
         }
       }
@@ -2003,6 +1997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Precedente"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informativa sulla privacy"
           }
         }
       }
@@ -2869,6 +2873,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ricerca vocale"
+          }
+        }
+      }
+    },
+    "Voice search has no access to the microphone.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La ricerca vocale non ha accesso al microfono."
           }
         }
       }

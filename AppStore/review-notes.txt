@@ -1,0 +1,17 @@
+Backwater is a player for Navidrome, a free and open source music server that people run themselves (https://www.navidrome.org). Users type in the address of their own server. The app has no music catalog, no subscription, no purchases, no ads and no analytics. Songs are streamed and downloaded only from the server the user configures. The app does not access any commercial streaming service.
+
+NO ACCOUNT IS NEEDED FOR REVIEW
+On the first screen tap "Try the public demo server". This signs in to the public demo that the Navidrome project runs for everyone. The demo is shared and reset regularly.
+
+WHAT TO TRY
+1. The main screen shows Albums, Artists and Playlists. Pinch, or use the menu under the titles, to change the size of the covers.
+2. Open an album and tap Play. Tap the bar at the bottom to open the player, with Lyrics and Queue. In the queue, Edit lets you tick songs to move or remove them.
+3. Touch and hold a song or an album for Play next, Play last and Download.
+4. Search is at the bottom of the main screen. The microphone starts a voice search. It asks for microphone and speech recognition access the first time.
+5. The gear at the top opens the settings, with the privacy policy at the end and "Sign out" on the server page.
+
+CARPLAY
+The app has the CarPlay audio entitlement. In the car it shows the library, search, the queue and the Now Playing screen. It does not show lyrics in CarPlay.
+
+LOCAL NETWORK
+The local network permission is requested only when the user enters the address of a server on the home network.

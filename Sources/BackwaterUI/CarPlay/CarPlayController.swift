@@ -198,7 +198,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         guard let wanted = readPage() else {
             shown = nil
             pageImages?.cancel()
-            page.emptyViewTitleVariants = [String(localized: "Open Backwater on your iPhone to connect to your server.")]
+            page.emptyViewTitleVariants = [String(localized: "Not connected to a server")]
             page.headerGridButtons = nil
             page.trailingNavigationBarButtons = []
             page.updateSections([])

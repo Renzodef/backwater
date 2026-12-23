@@ -359,6 +359,9 @@ struct AboutLine: View {
             if let url = AppInfo.sourceURL {
                 Link("Open source, MIT license", destination: url)
             }
+            if let url = AppInfo.privacyURL {
+                Link("Privacy policy", destination: url)
+            }
             Text("Not affiliated with Navidrome.")
         }
         .font(.footnote)

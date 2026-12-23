@@ -28,7 +28,7 @@ iOS 26, iPadOS 26 or macOS 26.
 ### Does Backwater collect anything?
 
 No. It talks only to the server you type in. There is no analytics, no account
-and no third-party service.
+and no third-party service. See the [privacy policy](privacy.md).
 
 ### Is my password stored?
 

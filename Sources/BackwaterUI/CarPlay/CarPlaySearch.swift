@@ -14,7 +14,7 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
 
         var title: String {
             switch self {
-            case .permission: String(localized: "Allow the microphone on your iPhone")
+            case .permission: String(localized: "No access to the microphone yet")
             case .listening: String(localized: "Say an artist, an album or a song")
             case .searching: String(localized: "Searching\u{2026}")
             }
@@ -22,7 +22,7 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
 
         var symbol: String {
             switch self {
-            case .permission: "iphone"
+            case .permission: "microphone.slash"
             case .listening: "waveform"
             case .searching: "magnifyingglass"
             }
@@ -134,7 +134,9 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
             guard self.flow === flow else { return }
             self.flow = nil
             if fallback != nil { await controller.popNow() } else { await controller.dismissPresented() }
-            if let failure = error as? VoiceSearch.Failure { await controller.alert(failure.message) }
+            guard let failure = error as? VoiceSearch.Failure else { return }
+            // Messages in the car may state a problem, but not ask the driver to do something on the phone.
+            await controller.alert(failure == .notAllowed ? String(localized: "Voice search has no access to the microphone.") : failure.message)
         }
     }
 

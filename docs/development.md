@@ -128,6 +128,25 @@ The build number is the highest one on App Store Connect plus one, unless you
 pass `--build`. The CarPlay lyrics screen is left out unless you pass
 `--carplay-lyrics`. Output goes to `build/`, which Git ignores.
 
+## App Store
+
+The store page lives in `AppStore/`: `metadata.json` for the texts, the category
+and the age rating, `review-notes.txt` for Apple's reviewers, and
+`screenshots/`, drawn from invented music by `Tools/store_screenshots.sh`.
+
+```sh
+python3 Tools/testflight.py                    # without lyrics in the car
+python3 Tools/appstore.py prepare --build 11   # texts, pictures, price, build
+python3 Tools/appstore.py submit               # sends it to App Review
+```
+
+`prepare` can run as often as you like and shows nothing to the public.
+`submit` needs one more key in the signing configuration, `review_contact`,
+with `first_name`, `last_name`, `phone` and `email` for Apple's reviewers. The
+App Privacy answers can only be given on the App Store Connect site.
+
+Set the version in `Tools/generate_project.py` and run it before a release.
+
 ## Conventions
 
 - Views that have both inputs and `@State` declare an explicit `init`. Keep

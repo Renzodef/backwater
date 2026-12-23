@@ -97,6 +97,8 @@ No server at hand? Tap **Try the public demo server** on the first screen.
 | [Design notes](docs/design.md) | The visual language and the reasons behind it |
 | [Screenshots](docs/screenshots.md) | More screens |
 | [FAQ](docs/faq.md) | Common questions |
+| [Support](docs/support.md) | Where to ask for help |
+| [Privacy policy](docs/privacy.md) | What stays on your device and what goes to your server |
 
 ## FAQ
 
