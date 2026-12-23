@@ -153,11 +153,6 @@ public struct SubsonicClient: Sendable {
                           similarArtists: info.similarArtist)
     }
 
-    public func topSongs(artistName: String, count: Int = 10) async throws -> [Song] {
-        try await body("getTopSongs", [URLQueryItem(name: "artist", value: artistName), URLQueryItem(name: "count", value: String(count))],
-                       as: TopSongsBody.self).topSongs.song
-    }
-
     public func album(id: String) async throws -> AlbumDetail {
         let payload = try await body("getAlbum", [URLQueryItem(name: "id", value: id)], as: AlbumBody.self).album
         return AlbumDetail(album: payload.album, songs: payload.song)

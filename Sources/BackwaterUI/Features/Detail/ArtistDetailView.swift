@@ -8,7 +8,6 @@ struct ArtistDetailView: View {
     @Environment(\.layoutMode) private var layoutMode
     @State private var albums: [Album] = []
     @State private var info: ArtistInfo?
-    @State private var topSongs: [Song] = []
     @State private var isLoaded = false
     @State private var showsFullBiography = false
 
@@ -28,7 +27,6 @@ struct ArtistDetailView: View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
                 header
-                if !topSongs.isEmpty { popular }
                 discography
                 if let biography { about(biography) }
                 if let similar = info?.similarArtists, !similar.isEmpty, !model.isOffline { related(similar) }
@@ -52,10 +50,7 @@ struct ArtistDetailView: View {
             albums = model.visibleAlbums.filter { $0.artistId == artist.id }
         }
         isLoaded = true
-        async let songs = model.library.topSongs(artist: artist)
-        async let details = model.library.artistInfo(id: artist.id)
-        topSongs = Array(await songs.prefix(5))
-        info = await details
+        info = await model.library.artistInfo(id: artist.id)
     }
 
     private var header: some View {
@@ -97,19 +92,6 @@ struct ArtistDetailView: View {
             .disabled(albums.isEmpty)
         }
         .padding(.horizontal, Theme.Space.screen)
-    }
-
-    private var popular: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.small) {
-            SectionHeader("Popular")
-            LazyVStack(spacing: 0) {
-                ForEach(topSongs) { song in
-                    SongRow(song: song, showsArtist: false) { model.play(songs: topSongs, startAt: song) }
-                    Hairline().padding(.leading, 56)
-                }
-            }
-            .padding(.horizontal, Theme.Space.screen)
-        }
     }
 
     @ViewBuilder private var discography: some View {

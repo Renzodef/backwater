@@ -264,10 +264,6 @@ public final class LibraryStore {
         try? await detail("artistInfo.\(id)") { try await $0.artistInfo(id: id) }
     }
 
-    public func topSongs(artist: Artist) async -> [Song] {
-        (try? await detail("topSongs.\(artist.id)") { try await $0.topSongs(artistName: artist.name) }) ?? []
-    }
-
     public func playlistDetail(id: String) async throws -> PlaylistDetail {
         if id == Playlist.favoritesID { return PlaylistDetail(playlist: favorites, songs: starred.songs) }
         do {

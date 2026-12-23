@@ -93,13 +93,6 @@ struct ArtistInfoBody: Decodable {
     var artistInfo2: Info
 }
 
-struct TopSongsBody: Decodable {
-    struct Songs: Decodable {
-        @Lenient var song: [Song]
-    }
-    var topSongs: Songs
-}
-
 struct AlbumBody: Decodable {
     struct Payload: Decodable {
         var album: Album

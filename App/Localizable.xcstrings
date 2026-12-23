@@ -1987,16 +1987,6 @@
         }
       }
     },
-    "Popular": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Popolari"
-          }
-        }
-      }
-    },
     "Position": {
       "localizations": {
         "it": {

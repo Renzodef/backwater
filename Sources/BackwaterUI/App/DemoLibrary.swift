@@ -129,7 +129,6 @@ enum DemoLibrary {
         }
         for artist in artists {
             library.seed("artist.\(artist.id)", ArtistDetail(artist: artist, albums: albums.filter { $0.artistId == artist.id }))
-            library.seed("topSongs.\(artist.id)", Array(albums.filter { $0.artistId == artist.id }.flatMap { songs(for: $0) }.prefix(5)))
             library.seed("artistInfo.\(artist.id)", ArtistInfo(biography: "A small band from a harbour town, writing slow songs about tides, rooms and the long way home. Three records in, they still rehearse in the same boathouse where they started.", similarArtists: Array(artists.filter { $0.id != artist.id }.prefix(4))))
         }
         for (index, playlist) in playlists.enumerated() {

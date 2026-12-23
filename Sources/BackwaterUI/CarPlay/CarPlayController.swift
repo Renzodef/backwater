@@ -437,7 +437,6 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
             await self.showAlbum(Album(id: albumID, name: song.album ?? "", artist: song.artist, artistId: song.artistId, coverArt: song.coverArt))
         }
     }
-
 }
 
 open class BackwaterCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
