@@ -21,10 +21,12 @@ of your library. Deleting the app removes its files as well.
 Backwater sends requests to the server you type in, and nowhere else unless you
 turn on [Popular songs](#popular-songs). They contain your username and the
 token, and what the feature needs: what you play, search and download, your
-playlists and your hearts. If the **Play history** switch in the settings is on,
-Backwater also reports the songs you play, and saves your queue there so that you can
-go on with it on another device. With the queue goes the kind of device, such as
-"iPhone", and four random characters that tell two of the same kind apart.
+playlists and your hearts. Unless you turn off **Play history** in the settings,
+Backwater also reports the songs you play.
+
+Backwater saves your queue there too, so that you can go on with it on another device.
+With the queue goes the kind of device, such as "iPhone", and four random characters
+that tell two of the same kind apart.
 
 Whoever runs the server decides what it stores and whether it passes anything
 on. To see or delete that data, ask them.

@@ -28,7 +28,7 @@ Without a history none of this is there, and Settings says that it is not
 available. Navidrome counts plays unless it was set up not to.
 
 To do without it, open your server in Settings and turn off **Play history**. The
-rows go away, and Backwater stops telling the server what you play.
+rows go away, and Backwater stops reporting the songs you play.
 
 ## Library
 
@@ -145,8 +145,8 @@ mini player offers to continue from the same second: **Continue from iPhone**. T
 it, or tap the cross to leave it. Nothing is offered while music plays.
 
 The server keeps one queue for each user, with the 150 songs around the current
-one. Other Navidrome apps that save it are offered too, under their own name. With
-[Play history](#play-history) turned off, Backwater neither saves nor reads it.
+one. Other Navidrome apps that save it are offered too, under their own name. It works
+without a [play history](#play-history) too.
 
 Backwater tells the server what you played, so play counts and any scrobbling set
 up in Navidrome keep working. You can turn this off with [Play history](#play-history).

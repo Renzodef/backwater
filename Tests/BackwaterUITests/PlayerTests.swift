@@ -305,17 +305,16 @@ import Testing
         mac.player.stop()
     }
 
-    @Test func keepsTheQueueToItselfWhenThePlayHistoryIsOff() async throws {
+    /// A server without a play history hides that switch, so the queue must not depend on it.
+    @Test func sharesTheQueueWithThePlayHistoryOff() async throws {
         let server = try await FakeServer()
         defer { withExtendedLifetime(server) {} }
         let model = try await signedIn(server)
         model.preferences.scrobble = false
         model.player.play(try await model.library.albumDetail(id: "a1").songs)
         model.player.pause()
-        try await Task.sleep(for: .milliseconds(1300))
-        #expect(server.count("savePlayQueue") == 0)
-        await model.lookForQueueElsewhere()
-        #expect(server.count("getPlayQueue") == 0)
+        #expect(await eventually { server.count("savePlayQueue") == 1 })
+        #expect(server.count("scrobble") == 0)
         model.player.stop()
     }
 

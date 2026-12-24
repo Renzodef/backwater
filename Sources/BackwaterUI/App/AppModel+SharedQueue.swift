@@ -61,7 +61,7 @@ extension AppModel {
     /// The queue changed here, or the music was paused. Several changes in a row are sent once.
     func queueChanged() {
         if queueElsewhere != nil { queueElsewhere = nil }
-        guard preferences.scrobble, !isPreview else { return }
+        guard !isPreview else { return }
         hasQueueToShare = true
         shareQueue(after: .seconds(1))
     }
@@ -85,7 +85,7 @@ extension AppModel {
 
     /// Looks for music that was left on another device. Nothing is offered while something plays here.
     func lookForQueueElsewhere() async {
-        guard phase == .ready, preferences.scrobble, !isPreview, !isOffline, !player.intendsToPlay, !hasQueueToShare, let client = queueClient,
+        guard phase == .ready, !isPreview, !isOffline, !player.intendsToPlay, !hasQueueToShare, let client = queueClient,
               Date().timeIntervalSince(lastQueueCheck) > 30 else { return }
         lastQueueCheck = Date()
         guard let saved = try? await client.playQueue(), !player.intendsToPlay, !hasQueueToShare else { return }
