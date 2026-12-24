@@ -7,9 +7,10 @@ import Testing
 protocol AppModelTesting {}
 
 extension AppModelTesting {
-    func signedIn(_ server: FakeServer) async throws -> AppModel {
+    func signedIn(_ server: FakeServer, listenBrainz: ListenBrainz = ListenBrainz(userAgent: "test")) async throws -> AppModel {
         let model = AppModel(paths: .temporary(), secrets: MemorySecretStore(),
-                             defaults: UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!, backgroundDownloads: false)
+                             defaults: UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!, backgroundDownloads: false,
+                             listenBrainz: listenBrainz)
         model.player.isMuted = true
         try await model.signIn(remote: server.url, local: "", username: "listener", password: "one")
         await eventually { model.preferences.lastSync != nil }

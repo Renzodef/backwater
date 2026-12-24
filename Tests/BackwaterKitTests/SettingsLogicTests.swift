@@ -173,15 +173,17 @@ import Testing
         #expect(next.isEmpty)
     }
 
-    @Test func adoptsLoudnessForOlderDownloads() {
+    @Test func adoptsTagsForOlderDownloads() {
         var index = DownloadIndex()
         index.add(stored(one))
         var fresh = one
         fresh.replayGain = ReplayGain(trackGain: -7)
-        let changed = index.adoptReplayGain(from: [fresh, two])
+        fresh.musicBrainzId = "00000000-0000-4000-8000-000000000001"
+        let changed = index.adoptTags(from: [fresh, two])
         #expect(changed)
         #expect(index.songs["s1"]?.song.replayGain?.trackGain == -7)
-        let changedAgain = index.adoptReplayGain(from: [fresh])
+        #expect(index.songs["s1"]?.song.musicBrainzId == fresh.musicBrainzId)
+        let changedAgain = index.adoptTags(from: [fresh, one])
         #expect(!changedAgain)
     }
 }

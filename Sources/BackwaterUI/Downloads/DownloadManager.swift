@@ -261,10 +261,10 @@ public final class DownloadManager {
         download(songs)
     }
 
-    func adoptReplayGain(from songs: [Song]) {
-        guard songs.contains(where: { $0.replayGain != nil && index.contains($0.id) }) else { return }
+    func adoptTags(from songs: [Song]) {
+        guard songs.contains(where: { index.contains($0.id) }) else { return }
         var updated = index
-        guard updated.adoptReplayGain(from: songs) else { return }
+        guard updated.adoptTags(from: songs) else { return }
         index = updated
         saveIndex()
     }

@@ -34,7 +34,8 @@ public final class LibraryStore {
     @ObservationIgnored var isOffline: () -> Bool = { false }
     @ObservationIgnored var onSongChanged: (Song) -> Void = { _ in }
     @ObservationIgnored var offlinePlaylist: (String) -> PlaylistDetail? = { _ in nil }
-    @ObservationIgnored private let keptLyrics: DiskCache
+    /// What stays on the device with the downloads: lyrics and listen counts.
+    @ObservationIgnored private let kept: DiskCache
     @ObservationIgnored private var pending = PendingActions()
     @ObservationIgnored private let pendingStore: JSONFileStore<PendingActions>
     @ObservationIgnored private var detailCache: [String: AlbumDetail] = [:]
@@ -48,7 +49,7 @@ public final class LibraryStore {
     @ObservationIgnored var hasServerStars = false
     @ObservationIgnored private var starsDiscarded = false
     @ObservationIgnored private var flushTask: Task<Void, Never>?
-    @ObservationIgnored private var keptLyricsGeneration = 0
+    @ObservationIgnored private var keptGeneration = 0
     @ObservationIgnored private var homeTask: Task<Bool, Never>?
     @ObservationIgnored private var libraryTask: Task<Bool, Never>?
 
@@ -58,7 +59,7 @@ public final class LibraryStore {
         self.cache = cache
         // Builds 5 and 6 kept a copy of every song here.
         Task { await cache.remove("songs") }
-        keptLyrics = DiskCache(directory: paths.pinnedLyrics)
+        kept = DiskCache(directory: paths.pinnedLyrics)
         pendingStore = JSONFileStore(url: paths.pendingActions)
     }
 
@@ -260,19 +261,36 @@ public final class LibraryStore {
 
     /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
     func popularSongs(of songs: [Song], albumID: String) async -> Set<String> {
-        let recordings = PopularSongs.recordings(of: songs)
-        guard !recordings.isEmpty else { return [] }
+        guard let counts = await listens(of: PopularSongs.recordings(of: songs), albumID: albumID) else { return [] }
+        return PopularSongs.pick(from: songs, listens: counts.listens)
+    }
+
+    /// Keeps the counts of a downloaded album with it. An album that cannot be compared is noted too, so it is not looked up again.
+    /// Returns false when ListenBrainz did not answer.
+    func keepListens(of songs: [Song], albumID: String) async -> Bool {
+        let generation = keptGeneration
+        guard let counts = await listens(of: PopularSongs.recordings(of: songs), albumID: albumID) else { return false }
+        if generation == keptGeneration { await kept.store(counts, for: "listens.\(albumID)") }
+        return true
+    }
+
+    func hasKeptListens(albumID: String) async -> Bool { await kept.data(for: "listens.\(albumID)") != nil }
+
+    private func listens(of recordings: [String], albumID: String) async -> ListenCounts? {
+        guard !recordings.isEmpty else { return ListenCounts(listens: [:]) }
         let key = "listens.\(albumID)"
         let cache = cache
         var stored = seeded[key] as? ListenCounts
         if stored == nil { stored = await cache.value(ListenCounts.self, for: key) }
+        if stored?.covers(recordings) != true { stored = await kept.value(ListenCounts.self, for: key) }
         if let counts = stored, !counts.covers(recordings) { stored = nil }
         if stored?.isFresh() != true, !isOffline(), let listens = await listenBrainz.listens(of: recordings) {
             let fresh = ListenCounts(listens: listens)
             stored = fresh
             await cache.store(fresh, for: key)
+            if await hasKeptListens(albumID: albumID) { await kept.store(fresh, for: key) }
         }
-        return stored.map { PopularSongs.pick(from: songs, listens: $0.listens) } ?? []
+        return stored
     }
 
     public func artistDetail(id: String) async throws -> ArtistDetail {
@@ -298,24 +316,24 @@ public final class LibraryStore {
     public func lyrics(for song: Song) async -> Lyrics? {
         let key = "lyrics.\(song.id)"
         if let cached = await cache.value(Lyrics.self, for: key) { return cached }
-        if let kept = await keptLyrics.value(Lyrics.self, for: key) { return kept }
+        if let stored = await kept.value(Lyrics.self, for: key) { return stored }
         guard let client, !isOffline(), let lyrics = try? await client.lyrics(songID: song.id) else { return nil }
         await cache.store(lyrics, for: key)
         return lyrics
     }
 
     public func cacheLyrics(for songs: [Song]) async {
-        let generation = keptLyricsGeneration
+        let generation = keptGeneration
         for song in songs {
             guard let lyrics = await lyrics(for: song) else { continue }
-            guard generation == keptLyricsGeneration else { return }
-            await keptLyrics.store(lyrics, for: "lyrics.\(song.id)")
+            guard generation == keptGeneration else { return }
+            await kept.store(lyrics, for: "lyrics.\(song.id)")
         }
     }
 
-    func removeKeptLyrics() async {
-        keptLyricsGeneration += 1
-        await keptLyrics.removeAll()
+    func removeKept() async {
+        keptGeneration += 1
+        await kept.removeAll()
     }
 
     private func detail<Value: Codable & Sendable>(_ key: String, fetch: (SubsonicClient) async throws -> Value) async throws -> Value {

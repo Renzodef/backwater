@@ -37,13 +37,15 @@ until you turn it on. While it is on, Backwater asks
 [ListenBrainz](https://listenbrainz.org), a service of the MetaBrainz Foundation,
 how often the songs of an album are played.
 
-When you open an album, the request contains the public MusicBrainz identifiers of
-its songs and the name and version of the app. Like any website, ListenBrainz also
-sees your IP address. It does not get your username, your server address or what
-you play, and Backwater sends no cookies. What ListenBrainz does with requests is
-in the [MetaBrainz privacy policy](https://metabrainz.org/privacy).
+It asks when you open or download an album, and once for each album that is already
+downloaded. The request contains the public MusicBrainz identifiers of the songs and
+the name and version of the app. Like any website, ListenBrainz also sees your IP
+address. It does not get your username, your server address or what you play, and
+Backwater sends no cookies. What ListenBrainz does with requests is in the
+[MetaBrainz privacy policy](https://metabrainz.org/privacy).
 
-The answers are kept on your device for a month, with the copy of your library.
+The answers are kept on your device, with the copy of your library and with your
+downloads. After a month Backwater asks again when you open the album.
 Turn the switch off and the requests stop.
 
 ## Microphone and speech

@@ -15,6 +15,9 @@ final class FakeServer: @unchecked Sendable {
         var albums = ["a1", "a2"]
         var token: String?
         var songSeconds = 2.0
+        var songsPerAlbum = 2
+        /// Whether the files name their MusicBrainz recording. Navidrome sends an empty text when they do not.
+        var isTagged = false
         var isDown = false
         /// Albums played on some device, by the time of the last play.
         var played: [String: String] = [:]
@@ -133,8 +136,10 @@ final class FakeServer: @unchecked Sendable {
             artist["coverArt"] = state.artistCover
             return json(["artists": ["index": [["name": "A", "artist": [artist]]]]])
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
-        case "getAlbum": return json(["album": album(id).merging(["song": ["1", "2"].map { number in
-                song(id + number, seconds: state.songSeconds).merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
+        case "getAlbum": return json(["album": album(id).merging(["song": (1...state.songsPerAlbum).map { number in
+                song(id + "\(number)", seconds: state.songSeconds)
+                    .merging(["musicBrainzId": state.isTagged ? "00000000-0000-4000-8000-0000000000\(id.suffix(1))\(number)" : ""]) { $1 }
+                    .merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
             }]) { $1 }])
         case "getStarred2":
             return json(["starred2": ["song": state.starredSongs.sorted().map { id in

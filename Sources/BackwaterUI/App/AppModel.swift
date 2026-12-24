@@ -47,6 +47,7 @@ public final class AppModel {
     @ObservationIgnored var syncTask: Task<Bool, Never>?
     @ObservationIgnored var syncLoop: Task<Void, Never>?
     @ObservationIgnored var needsAnotherSync = false
+    @ObservationIgnored var isKeepingPopularSongs = false
     @ObservationIgnored var lastSyncAttempt = Date.distantPast
     @ObservationIgnored var syncFailures = 0
     @ObservationIgnored var isInBackground = false
@@ -87,7 +88,7 @@ public final class AppModel {
         library.onStarsChanged = { [weak self] in
             Task { await self?.updateFavoriteDownloads(removing: false) }
         }
-        library.onSongsLoaded = { [weak self] in self?.downloads.adoptReplayGain(from: $0) }
+        library.onSongsLoaded = { [weak self] in self?.downloads.adoptTags(from: $0) }
         player.hooks.volume = { [weak self] song in
             guard let self, preferences.evenVolume else { return 1 }
             return EvenVolume.volume(for: song, inAlbum: player.queue.isPlayingAlbum)
@@ -423,6 +424,7 @@ public final class AppModel {
         guard let detail = try? await library.albumDetail(id: album.id) else { return }
         releaseFavorites(songs: detail.songs, albumID: album.id)
         downloads.download(album: detail)
+        if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, albumID: album.id) }
         await library.cacheLyrics(for: detail.songs)
     }
 

@@ -72,7 +72,10 @@ extension AppModel {
         if succeeded {
             preferences.lastSync = Date()
             let removing = library.hasServerStars
-            Task { await updateFavoriteDownloads(removing: removing) }
+            Task {
+                await updateFavoriteDownloads(removing: removing)
+                await keepPopularSongs()
+            }
             Task { await checkConversion(after: trigger) }
         }
         return succeeded
@@ -152,6 +155,7 @@ extension AppModel {
             try? await favoritesStore.save(favoriteDownloads)
             songs += detail.songs
         }
+        if !plan.albums.isEmpty { await keepPopularSongs() }
         await library.cacheLyrics(for: songs)
     }
 

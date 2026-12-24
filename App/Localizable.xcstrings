@@ -331,12 +331,12 @@
         }
       }
     },
-    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open. Music without MusicBrainz tags gets no stars.": {
+    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download. Music without MusicBrainz tags gets no stars.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri. La musica senza tag MusicBrainz non ha stelle."
+            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri o scarichi. La musica senza tag MusicBrainz non ha stelle."
           }
         }
       }

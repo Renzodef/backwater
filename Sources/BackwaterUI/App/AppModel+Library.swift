@@ -95,4 +95,18 @@ extension AppModel {
         guard preferences.popularSongs else { return [] }
         return await library.popularSongs(of: songs, albumID: albumID)
     }
+
+    /// Keeps the listen counts of downloaded albums on the device, so their stars are there without a connection.
+    /// Also finds the albums downloaded before the stars were turned on, or while ListenBrainz did not answer.
+    func keepPopularSongs() async {
+        guard !isKeepingPopularSongs, !isPreview else { return }
+        isKeepingPopularSongs = true
+        defer { isKeepingPopularSongs = false }
+        for id in downloads.index.pinnedAlbums.keys.sorted() {
+            guard preferences.popularSongs, phase == .ready, !isOffline else { return }
+            guard await !library.hasKeptListens(albumID: id), let detail = try? await library.albumDetail(id: id) else { continue }
+            // Without an answer the rest waits for the next sync.
+            guard await library.keepListens(of: detail.songs, albumID: id) else { return }
+        }
+    }
 }

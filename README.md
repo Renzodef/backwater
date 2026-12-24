@@ -110,7 +110,8 @@ so other servers that implement them may work, but only Navidrome is tested.
 **Does it send anything to anyone?**
 Only to the server you type in. There is no analytics and no account. If you turn
 on the stars for popular songs, it also asks ListenBrainz about the albums you
-open. Your password is never stored: the app keeps a salted token in the keychain.
+open or download. Your password is never stored: the app keeps a salted token in
+the keychain.
 
 **Where are my playlists and favorites kept?**
 On your Navidrome server. Backwater keeps no private copy, so other clients

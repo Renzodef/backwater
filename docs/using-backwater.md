@@ -224,10 +224,14 @@ most. Up to three songs get one:
   any that comes within 10% of it. It needs at least 10 plays.
 
 The numbers come from [ListenBrainz](https://listenbrainz.org), an open record of
-what its users listen to. Backwater asks for them when you open an album and keeps
-the answer for a month. This is the only thing in the app that talks to a service
-other than your server. The [privacy policy](privacy.md#popular-songs) says what is
-sent.
+what its users listen to. Backwater asks for them when you open or download an
+album. It uses the answer for a month, and then asks again the next time you open
+the album. This is the only thing in the app that talks to a service other than your
+server. The [privacy policy](privacy.md#popular-songs) says what is sent.
+
+Without a connection you see the stars of the albums you have downloaded, and of
+those you have opened before. When you turn the switch on, albums that are already
+downloaded get their stars too.
 
 Songs are recognized by the MusicBrainz recording in their tags, which programs
 like MusicBrainz Picard write. If more than one song in five has none, the album

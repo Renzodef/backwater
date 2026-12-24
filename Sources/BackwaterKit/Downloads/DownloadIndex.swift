@@ -73,13 +73,19 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedAlbums[albumID] != nil || playlistSongs.values.contains { $0.contains(songID) }
     }
 
-    /// Fills in the loudness data of songs downloaded before it was stored. Returns whether anything changed.
-    public mutating func adoptReplayGain(from fresh: [Song]) -> Bool {
+    /// Fills in the loudness and the MusicBrainz recording of songs downloaded before they were stored. Returns whether anything changed.
+    public mutating func adoptTags(from fresh: [Song]) -> Bool {
         var changed = false
         for song in fresh {
-            guard let gain = song.replayGain, let stored = songs[song.id], stored.song.replayGain != gain else { continue }
-            songs[song.id]?.song.replayGain = gain
-            changed = true
+            guard let stored = songs[song.id]?.song else { continue }
+            if let gain = song.replayGain, stored.replayGain != gain {
+                songs[song.id]?.song.replayGain = gain
+                changed = true
+            }
+            if let recording = song.musicBrainzId, stored.musicBrainzId != recording {
+                songs[song.id]?.song.musicBrainzId = recording
+                changed = true
+            }
         }
         return changed
     }

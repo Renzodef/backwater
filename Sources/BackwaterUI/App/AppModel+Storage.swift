@@ -47,6 +47,6 @@ extension AppModel {
             favoriteDownloads.removedAll(library.starred)
             try? await favoritesStore.save(favoriteDownloads)
         }
-        await library.removeKeptLyrics()
+        await library.removeKept()
     }
 }
