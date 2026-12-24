@@ -72,8 +72,8 @@ screen, so that screen is a build option. See
 ### Why does an album have no stars?
 
 Stars are off until you turn on **Popular songs** in Settings. After that, an album
-stays without them when its files have no MusicBrainz tags, or when no song stands
-out. See [Popular songs](using-backwater.md#popular-songs).
+stays without them when its files have no MusicBrainz tags, or when almost nobody
+on ListenBrainz has played it. See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?
 

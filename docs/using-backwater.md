@@ -216,9 +216,12 @@ make a quiet song louder than its file.
 ### Popular songs
 
 Turn this on and a small star appears beside the songs of an album that people play
-most. Up to three songs get one. A song needs at least 100 plays and half as many
-again as the middle song of the album, so an album where everything is played alike
-has no stars.
+most. Up to three songs get one:
+
+- First come the songs that stand out, with at least 100 plays and half as many
+  again as the middle song of the album.
+- On an album where none does, the most played song gets the star, together with
+  any that comes within 10% of it. It needs at least 10 plays.
 
 The numbers come from [ListenBrainz](https://listenbrainz.org), an open record of
 what its users listen to. Backwater asks for them when you open an album and keeps

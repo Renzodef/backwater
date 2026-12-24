@@ -45,9 +45,24 @@ struct PopularSongsTests {
         #expect(PopularSongs.pick(from: album(9), listens: listens) == ["s1", "s2", "s3"])
     }
 
-    @Test func marksNothingWhenAllAreAlikeOrBarelyPlayed() {
-        #expect(PopularSongs.pick(from: album(5), listens: counts([1000, 1100, 1200, 1050, 990])).isEmpty)
-        #expect(PopularSongs.pick(from: album(5), listens: counts([90, 3, 2, 1, 0])).isEmpty)
+    @Test func marksTheFirstWhenNothingStandsOut() {
+        #expect(PopularSongs.pick(from: album(5), listens: counts([1000, 1050, 1300, 1100, 990])) == ["s3"])
+        #expect(PopularSongs.pick(from: album(5), listens: counts([90, 3, 2, 1, 0])) == ["s1"])
+        #expect(PopularSongs.pick(from: album(5), listens: counts([10, 3, 2, 1, 0])) == ["s1"])
+    }
+
+    @Test func marksWhatIsCloseToTheFirst() {
+        #expect(PopularSongs.pick(from: album(5), listens: counts([1000, 1080, 1200, 1050, 990])) == ["s2", "s3"])
+        #expect(PopularSongs.pick(from: album(5), listens: counts([1000, 1001, 1002, 1003, 1004])) == ["s3", "s4", "s5"])
+    }
+
+    @Test func leavesTheFirstAloneWhenSomethingStandsOut() {
+        #expect(PopularSongs.pick(from: album(5), listens: counts([150, 145, 100, 90, 80])) == ["s1"])
+    }
+
+    @Test func marksNothingWhenAlmostNobodyListens() {
+        #expect(PopularSongs.pick(from: album(5), listens: counts([9, 3, 2, 1, 0])).isEmpty)
+        #expect(PopularSongs.pick(from: album(5), listens: counts([0, 0, 0, 0, 0])).isEmpty)
         #expect(PopularSongs.pick(from: album(5), listens: [:]).isEmpty)
     }
 

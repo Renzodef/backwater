@@ -16,11 +16,14 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public func isFresh(at date: Date = Date()) -> Bool { date.timeIntervalSince(checked) < Self.lifetime }
 }
 
-/// Picks the songs that stand out on their own album. An album where everything is played alike has none.
+/// Picks the songs that stand out on their own album. Where everything is played alike, picks the first one and those close to it.
 public enum PopularSongs {
     static let limit = 3
     static let minimumListens = 100
     static let timesTheMedian = 1.5
+    /// Fewer plays than this say more about one listener than about the song.
+    static let minimumForFirst = 10
+    static let closeToFirst = 0.9
     static let minimumSongs = 4
     static let minimumShare = 0.8
 
@@ -43,7 +46,9 @@ public enum PopularSongs {
         let middle = sorted.count / 2
         let median = sorted.count.isMultiple(of: 2) ? Double(sorted[middle - 1] + sorted[middle]) / 2 : Double(sorted[middle])
         let standing = counted.filter { $0.listens >= minimumListens && Double($0.listens) >= timesTheMedian * median }
-        return Set(standing.sorted { $0.listens > $1.listens }.prefix(limit).map(\.id))
+        let first = sorted[sorted.count - 1]
+        let close = counted.filter { first >= minimumForFirst && Double($0.listens) >= closeToFirst * Double(first) }
+        return Set((standing.isEmpty ? close : standing).sorted { $0.listens > $1.listens }.prefix(limit).map(\.id))
     }
 }
 
