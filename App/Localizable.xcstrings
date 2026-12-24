@@ -331,6 +331,16 @@
         }
       }
     },
+    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open. Music without MusicBrainz tags gets no stars.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri. La musica senza tag MusicBrainz non ha stelle."
+          }
+        }
+      }
+    },
     "About": {
       "localizations": {
         "it": {
@@ -1947,6 +1957,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parte dopo questa canzone"
+          }
+        }
+      }
+    },
+    "Popular": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Popolare"
+          }
+        }
+      }
+    },
+    "Popular songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canzoni popolari"
           }
         }
       }

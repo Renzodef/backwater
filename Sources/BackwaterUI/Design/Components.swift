@@ -212,6 +212,7 @@ struct SongRow: View {
     var leading: SongRowLeading = .artwork
     var showsArtist = true
     var showsAlbumLink = true
+    var isPopular = false
     var extraMenu: (() -> AnyView)?
     let action: () -> Void
 
@@ -278,6 +279,17 @@ struct SongRow: View {
                 }
             }
             .frame(width: 26)
+            .overlay(alignment: .leading) {
+                // In the margin, so the numbers stay in line.
+                if isPopular {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 8))
+                        .foregroundStyle(Theme.accent)
+                        .offset(x: -9)
+                        .accessibilityLabel("Popular")
+                        .transition(.opacity)
+                }
+            }
         case .artwork:
             ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 4)
                 .frame(width: 44, height: 44)

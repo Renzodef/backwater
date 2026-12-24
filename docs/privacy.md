@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
 
 Backwater is a music player for a Navidrome server that you choose. The people
 who make Backwater do not receive any data from it. There is no analytics, no
@@ -18,17 +18,33 @@ of your library. Deleting the app removes its files as well.
 
 ## What goes to your server
 
-Backwater sends requests to the server you type in, and only there. They
-contain your username and the token, and what the feature needs: what you play,
-search and download, your playlists and your hearts. If your server keeps a
-play history and the switch in the settings is on, Backwater also reports the
-songs you play.
+Backwater sends requests to the server you type in, and nowhere else unless you
+turn on [Popular songs](#popular-songs). They contain your username and the
+token, and what the feature needs: what you play, search and download, your
+playlists and your hearts. If your server keeps a play history and the switch
+in the settings is on, Backwater also reports the songs you play.
 
 Whoever runs the server decides what it stores and whether it passes anything
 on. To see or delete that data, ask them.
 
 The demo server that you can try from the first screen belongs to the Navidrome
 project. It is public, so do not put anything personal there.
+
+## Popular songs
+
+From version 1.1, the settings have a switch called **Popular songs**. It is off
+until you turn it on. While it is on, Backwater asks
+[ListenBrainz](https://listenbrainz.org), a service of the MetaBrainz Foundation,
+how often the songs of an album are played.
+
+When you open an album, the request contains the public MusicBrainz identifiers of
+its songs and the name and version of the app. Like any website, ListenBrainz also
+sees your IP address. It does not get your username, your server address or what
+you play, and Backwater sends no cookies. What ListenBrainz does with requests is
+in the [MetaBrainz privacy policy](https://metabrainz.org/privacy).
+
+The answers are kept on your device for a month, with the copy of your library.
+Turn the switch off and the requests stop.
 
 ## Microphone and speech
 
@@ -41,7 +57,7 @@ settings, and everything except voice search keeps working.
 
 ## Children
 
-Backwater collects no data from anyone, children included.
+The people who make Backwater collect no data from anyone, children included.
 
 ## Changes and questions
 

@@ -143,7 +143,9 @@ python3 Tools/appstore.py submit               # sends it to App Review
 `prepare` can run as often as you like and shows nothing to the public.
 `submit` needs one more key in the signing configuration, `review_contact`,
 with `first_name`, `last_name`, `phone` and `email` for Apple's reviewers. The
-App Privacy answers can only be given on the App Store Connect site.
+App Privacy answers can only be given on the App Store Connect site. Check them
+again before the first release with **Popular songs**, which can contact
+ListenBrainz.
 
 Set the version in `Tools/generate_project.py` and run it before a release.
 

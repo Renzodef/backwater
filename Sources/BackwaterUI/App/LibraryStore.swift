@@ -30,6 +30,7 @@ public final class LibraryStore {
 
     @ObservationIgnored var client: SubsonicClient?
     @ObservationIgnored var cache: DiskCache
+    @ObservationIgnored let listenBrainz: ListenBrainz
     @ObservationIgnored var isOffline: () -> Bool = { false }
     @ObservationIgnored var onSongChanged: (Song) -> Void = { _ in }
     @ObservationIgnored var offlinePlaylist: (String) -> PlaylistDetail? = { _ in nil }
@@ -51,7 +52,8 @@ public final class LibraryStore {
     @ObservationIgnored private var homeTask: Task<Bool, Never>?
     @ObservationIgnored private var libraryTask: Task<Bool, Never>?
 
-    public init(paths: AppPaths) {
+    public init(paths: AppPaths, listenBrainz: ListenBrainz = ListenBrainz(userAgent: AppInfo.userAgent)) {
+        self.listenBrainz = listenBrainz
         let cache = DiskCache(directory: paths.apiCache)
         self.cache = cache
         // Builds 5 and 6 kept a copy of every song here.
@@ -254,6 +256,23 @@ public final class LibraryStore {
     public func cachedAlbumDetail(id: String) async -> AlbumDetail? {
         if let cached = detailCache[id] { return cached }
         return await cache.value(AlbumDetail.self, for: "album.\(id)")
+    }
+
+    /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
+    func popularSongs(of songs: [Song], albumID: String) async -> Set<String> {
+        let recordings = PopularSongs.recordings(of: songs)
+        guard !recordings.isEmpty else { return [] }
+        let key = "listens.\(albumID)"
+        let cache = cache
+        var stored = seeded[key] as? ListenCounts
+        if stored == nil { stored = await cache.value(ListenCounts.self, for: key) }
+        if let counts = stored, !counts.covers(recordings) { stored = nil }
+        if stored?.isFresh() != true, !isOffline(), let listens = await listenBrainz.listens(of: recordings) {
+            let fresh = ListenCounts(listens: listens)
+            stored = fresh
+            await cache.store(fresh, for: key)
+        }
+        return stored.map { PopularSongs.pick(from: songs, listens: $0.listens) } ?? []
     }
 
     public func artistDetail(id: String) async throws -> ArtistDetail {

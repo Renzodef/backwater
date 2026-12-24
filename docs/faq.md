@@ -27,8 +27,9 @@ iOS 26, iPadOS 26 or macOS 26.
 
 ### Does Backwater collect anything?
 
-No. It talks only to the server you type in. There is no analytics, no account
-and no third-party service. See the [privacy policy](privacy.md).
+No. It talks only to the server you type in. There is no analytics and no account.
+One switch in Settings, off at first, also asks ListenBrainz which songs are
+popular. See the [privacy policy](privacy.md#popular-songs).
 
 ### Is my password stored?
 
@@ -67,6 +68,12 @@ CarPlay audio apps need an entitlement from Apple. See [CarPlay](carplay.md).
 Only in a build you make for yourself. Apple does not allow lyrics on the car
 screen, so that screen is a build option. See
 [Lyrics in the car](carplay.md#lyrics-in-the-car).
+
+### Why does an album have no stars?
+
+Stars are off until you turn on **Popular songs** in Settings. After that, an album
+stays without them when its files have no MusicBrainz tags, or when no song stands
+out. See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?
 

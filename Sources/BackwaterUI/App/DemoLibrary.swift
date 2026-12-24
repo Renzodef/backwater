@@ -73,7 +73,8 @@ enum DemoLibrary {
         return source.tracks.enumerated().map { index, title in
             Song(id: "\(album.id)-\(index)", title: title, album: album.name, albumId: album.id, artist: album.artist,
                  artistId: album.artistId, track: index + 1, discNumber: 1, year: album.year, coverArt: album.coverArt,
-                 duration: duration(parts[0] * 3 + parts[1], index), bitRate: 1411, suffix: "flac")
+                 duration: duration(parts[0] * 3 + parts[1], index), bitRate: 1411, suffix: "flac",
+                 musicBrainzId: String(format: "00000000-0000-4000-8000-%04d%04d%04d", parts[0], parts[1], index))
         }
     }
 
@@ -125,7 +126,12 @@ enum DemoLibrary {
         library.mostPlayed = Array(albums.sorted(by: SortChoice(key: .playCount, ascending: false)).prefix(8))
         library.playlists = playlists
         for album in albums {
-            library.seed("album.\(album.id)", AlbumDetail(album: album, songs: songs(for: album)))
+            let songs = songs(for: album)
+            library.seed("album.\(album.id)", AlbumDetail(album: album, songs: songs))
+            // The song that names the album is the one people know.
+            library.seed("listens.\(album.id)", ListenCounts(listens: Dictionary(uniqueKeysWithValues: songs.compactMap { song in
+                PopularSongs.recording(of: song).map { ($0, song.title == album.name ? 9000 : 2000) }
+            })))
         }
         for artist in artists {
             library.seed("artist.\(artist.id)", ArtistDetail(artist: artist, albums: albums.filter { $0.artistId == artist.id }))

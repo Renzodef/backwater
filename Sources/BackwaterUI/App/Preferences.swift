@@ -46,6 +46,8 @@ public final class Preferences {
     public var libraryKind: LibraryKind { didSet { defaults.set(libraryKind.rawValue, forKey: "libraryKind") } }
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
     public var evenVolume: Bool { didSet { defaults.set(evenVolume, forKey: "evenVolume") } }
+    /// Off until someone asks for it, because it is the only thing that talks to a service other than the server.
+    public var popularSongs: Bool { didSet { defaults.set(popularSongs, forKey: "popularSongs") } }
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
     /// Seconds. Positive values show the words earlier.
     public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
@@ -72,6 +74,7 @@ public final class Preferences {
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
         // Before build 7 there was a choice between songs and albums.
         evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
+        popularSongs = defaults.bool(forKey: "popularSongs")
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard

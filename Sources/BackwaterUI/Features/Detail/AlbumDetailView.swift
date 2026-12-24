@@ -51,6 +51,7 @@ struct AlbumDetailView: View {
     @State private var detail: AlbumDetail?
     @State private var didFail = false
     @State private var related: [Album] = []
+    @State private var popular: Set<String> = []
 
     init(album: Album) {
         self.album = album
@@ -71,7 +72,15 @@ struct AlbumDetailView: View {
         }
         .screenTitle(verbatim: current.name)
         .task(id: album.id) { await load() }
+        .task(id: comparable) {
+            let found = await model.popularSongs(of: songs, albumID: album.id)
+            guard !Task.isCancelled, found != popular else { return }
+            withAnimation(Theme.Motion.settle) { popular = found }
+        }
     }
+
+    /// The recordings to compare. None while the stars are turned off.
+    private var comparable: [String] { model.preferences.popularSongs ? PopularSongs.recordings(of: songs) : [] }
 
     private func load() async {
         do {
@@ -203,7 +212,7 @@ struct AlbumDetailView: View {
                     }
                     ForEach(disc) { song in
                         SongRow(song: song, leading: .number(song.track), showsArtist: song.artist != current.artist,
-                                showsAlbumLink: false) {
+                                showsAlbumLink: false, isPopular: popular.contains(song.id)) {
                             model.play(songs: songs, startAt: song)
                         }
                         Hairline().padding(.leading, 38)

@@ -4,8 +4,10 @@ import SwiftUI
 public enum AppInfo {
     public static let sourceURL = URL(string: "https://github.com/Renzodef/backwater")
     public static let privacyURL = URL(string: "https://github.com/Renzodef/backwater/blob/main/docs/privacy.md")
+    private static var short: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+    /// Services that are free to use ask apps to say who they are and where to find their makers.
+    public static var userAgent: String { "Backwater/\(short) ( https://github.com/Renzodef/backwater )" }
     public static var version: String {
-        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
         return "\(short) (\(build))"
     }
@@ -74,6 +76,11 @@ public struct SettingsView: View {
                     Toggle("Even volume", isOn: $preferences.evenVolume)
                 } footer: {
                     Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
+                }
+                Section {
+                    Toggle("Popular songs", isOn: $preferences.popularSongs)
+                } footer: {
+                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open. Music without MusicBrainz tags gets no stars.")
                 }
                 Section {
                     NavigationLink(value: SettingsPage.downloads) {

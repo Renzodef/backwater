@@ -88,3 +88,11 @@ private extension Array where Element: Identifiable, Element.ID == String {
         return missing.isEmpty ? self : self + missing
     }
 }
+
+extension AppModel {
+    /// The songs of an album to mark with a star. Nothing is asked while the stars are turned off.
+    func popularSongs(of songs: [Song], albumID: String) async -> Set<String> {
+        guard preferences.popularSongs else { return [] }
+        return await library.popularSongs(of: songs, albumID: albumID)
+    }
+}

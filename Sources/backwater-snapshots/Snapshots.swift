@@ -64,6 +64,8 @@ enum Snapshots {
         await shot("05-artists", phone, dark: true) { $0.show(.artists) }
         await shot("06-album", phone, dark: false) { $0.path = [.album(album)] }
         await shot("07-album-dark", phone, dark: true) { $0.path = [.album(album)] }
+        await shot("27-popular", phone, dark: false, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
+        await shot("28-popular-dark", phone, dark: true, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("08-artist", phone, dark: false) { $0.path = [.artist(artist)] }
         await shot("09-playlists", phone, dark: false) { $0.show(.playlists) }
         await shot("10-playlist", phone, dark: true) { $0.path = [.playlist(playlist)] }
@@ -99,6 +101,7 @@ enum Snapshots {
         await shot("30-mac-home", desktop, dark: false, layout: .regular) { _ in }
         await shot("31-mac-home-dark", desktop, dark: true, layout: .regular) { _ in }
         await shot("32-mac-album", desktop, dark: false, layout: .regular) { $0.path = [.album(album)] }
+        await shot("35-mac-popular", desktop, dark: false, layout: .regular, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("33-mac-downloads", desktop, dark: true, layout: .regular) { $0.choose(.downloads) }
         await shot("34-mac-now-playing", desktop, dark: false, layout: .regular) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
     }

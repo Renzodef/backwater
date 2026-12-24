@@ -136,6 +136,8 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
     public var created: Date?
     public var played: Date?
     public var replayGain: ReplayGain?
+    /// The MusicBrainz recording from the tags of the file. Navidrome sends an empty text when there is none.
+    public var musicBrainzId: String?
 
     public init(id: String, title: String, album: String? = nil, albumId: String? = nil,
                 artist: String? = nil, artistId: String? = nil, track: Int? = nil,
@@ -143,7 +145,7 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
                 coverArt: String? = nil, duration: Int? = nil, bitRate: Int? = nil,
                 suffix: String? = nil, contentType: String? = nil, size: Int64? = nil,
                 playCount: Int? = nil, starred: Date? = nil, created: Date? = nil,
-                played: Date? = nil, replayGain: ReplayGain? = nil) {
+                played: Date? = nil, replayGain: ReplayGain? = nil, musicBrainzId: String? = nil) {
         self.id = id
         self.title = title
         self.album = album
@@ -165,6 +167,7 @@ public struct Song: Codable, Identifiable, Hashable, Sendable {
         self.created = created
         self.played = played
         self.replayGain = replayGain
+        self.musicBrainzId = musicBrainzId
     }
 }
 

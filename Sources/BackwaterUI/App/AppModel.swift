@@ -58,11 +58,12 @@ public final class AppModel {
     @ObservationIgnored private(set) var isPreview = false
 
     public init(paths: AppPaths = .standard, secrets: any SecretStore = KeychainSecretStore(),
-                defaults: UserDefaults = .standard, backgroundDownloads: Bool = true) {
+                defaults: UserDefaults = .standard, backgroundDownloads: Bool = true,
+                listenBrainz: ListenBrainz = ListenBrainz(userAgent: AppInfo.userAgent)) {
         self.paths = paths
         self.secrets = secrets
         preferences = Preferences(defaults: defaults)
-        library = LibraryStore(paths: paths)
+        library = LibraryStore(paths: paths, listenBrainz: listenBrainz)
         downloads = DownloadManager(paths: paths, backgroundIdentifier: backgroundDownloads ? "app.backwater.downloads" : nil)
         artwork = ArtworkLoader(cacheDirectory: paths.artworkCache, pinnedDirectory: paths.pinnedArtwork)
         profileStore = JSONFileStore(url: paths.profile)

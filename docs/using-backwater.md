@@ -170,6 +170,7 @@ further.
 | Audio quality | Quality on Wi-Fi, on mobile data and for downloads. Fixed on **Original** when your server does not [convert music](#quality). |
 | Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
 | Even volume | On or off. See [below](#even-volume). |
+| Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
 | Downloads | **Download favorites**, downloads on mobile data, and a button to remove every download. |
 | Covers | A button to get every cover again, the size of the cache and its limit, and a button to clear it. |
 | Appearance | Follow the system, or always light or dark. |
@@ -211,6 +212,24 @@ each song is lowered on its own.
 Songs without tags are lowered by 8 dB, which is what a typical modern recording
 needs. For an accurate result, add ReplayGain tags to your files. The app cannot
 make a quiet song louder than its file.
+
+### Popular songs
+
+Turn this on and a small star appears beside the songs of an album that people play
+most. Up to three songs get one. A song needs at least 100 plays and half as many
+again as the middle song of the album, so an album where everything is played alike
+has no stars.
+
+The numbers come from [ListenBrainz](https://listenbrainz.org), an open record of
+what its users listen to. Backwater asks for them when you open an album and keeps
+the answer for a month. This is the only thing in the app that talks to a service
+other than your server. The [privacy policy](privacy.md#popular-songs) says what is
+sent.
+
+Songs are recognized by the MusicBrainz recording in their tags, which programs
+like MusicBrainz Picard write. If more than one song in five has none, the album
+gets no stars. MusicBrainz sometimes lists one song under several recordings, so
+now and then a well-known song is missing its star.
 
 ### Quality
 

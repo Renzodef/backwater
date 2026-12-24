@@ -42,6 +42,8 @@ with no account, no analytics and no service in the middle.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line when your
   server has timings. Tap a line to jump to it, and adjust the timing if your
   headphones or your car run late.
+- **Stars for popular songs.** If you like, a small star marks the songs of an
+  album that people play most, with open data from ListenBrainz.
 - **Offline when you need it.** Download albums, playlists or single songs, or
   keep your favorites on the device automatically.
   When the server is out of reach the app shows what is on the device.
@@ -97,7 +99,7 @@ No server at hand? Tap **Try the public demo server** on the first screen.
 | [Screenshots](docs/screenshots.md) | More screens |
 | [FAQ](docs/faq.md) | Common questions |
 | [Support](docs/support.md) | Where to ask for help |
-| [Privacy policy](docs/privacy.md) | What stays on your device and what goes to your server |
+| [Privacy policy](docs/privacy.md) | What stays on your device and what leaves it |
 
 ## FAQ
 
@@ -106,9 +108,9 @@ Navidrome. Backwater speaks the Subsonic API with the OpenSubsonic extensions,
 so other servers that implement them may work, but only Navidrome is tested.
 
 **Does it send anything to anyone?**
-Only to the server you type in. There is no analytics, no account and no
-third-party service. Your password is never stored: the app keeps a salted
-token in the keychain.
+Only to the server you type in. There is no analytics and no account. If you turn
+on the stars for popular songs, it also asks ListenBrainz about the albums you
+open. Your password is never stored: the app keeps a salted token in the keychain.
 
 **Where are my playlists and favorites kept?**
 On your Navidrome server. Backwater keeps no private copy, so other clients
