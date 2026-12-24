@@ -25,11 +25,10 @@ extension AppModel {
         )
     }
 
-    /// Names that speech recognition should expect: favorite and recent artists first, then the rest of the library.
+    /// Names that speech recognition should expect: the artists of favorite and recent music first, then the rest of the library.
     var spokenHints: [String] {
-        let names = library.starred.artists.map(\.name)
+        let names = library.starred.songs.compactMap(\.artist)
             + (library.recentlyPlayed + library.recentlyAdded).compactMap(\.artist)
-            + library.starred.albums.map(\.name)
             + visibleArtists.sorted { ($0.albumCount ?? 0) > ($1.albumCount ?? 0) }.map(\.name)
         var seen = Set<String>()
         return Array(names.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }.prefix(100))

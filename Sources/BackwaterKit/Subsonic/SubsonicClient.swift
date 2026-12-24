@@ -195,8 +195,7 @@ public struct SubsonicClient: Sendable {
     // MARK: Favourites
 
     public func starred() async throws -> Starred {
-        let result = try await body("getStarred2", as: StarredBody.self).starred2
-        return Starred(artists: result.artist, albums: result.album, songs: result.song)
+        Starred(songs: try await body("getStarred2", as: StarredBody.self).starred2.song)
     }
 
     public func setStarred(_ starred: Bool, _ target: StarTarget) async throws {

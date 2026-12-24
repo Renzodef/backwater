@@ -231,12 +231,7 @@ public final class DownloadManager {
 
     /// Applies the changes that the list of favorites asks for and returns what is left to download.
     func apply(_ starred: Starred, to favorites: inout FavoriteDownloads, removing: Bool) -> FavoriteDownloads.Plan {
-        var updated = index
-        let plan = favorites.plan(for: starred, index: &updated, removing: removing)
-        if updated != index {
-            index = updated
-            saveIndex()
-        }
+        let plan = favorites.plan(for: starred, index: index, removing: removing)
         if !plan.removedSongs.isEmpty { remove(songIDs: plan.removedSongs) }
         return plan
     }

@@ -31,7 +31,9 @@ louder than the music.
 - **No list of every song.** Nobody scrolls through thousands of titles. Search
   finds one, albums and playlists hold the rest, and songs with a heart are a
   playlist that is always there.
-- **Filters instead of folders.** Favorites, downloads and unheard albums are
+- **One kind of heart.** Only songs have one, because it does something: it puts the
+  song in a playlist.
+- **Filters instead of folders.** Downloads, decades and unheard albums are
   ways to look at the library, so they combine with each other, with the order
   and with search.
 - **One place for each choice.** Order and cover size are set where you see them,

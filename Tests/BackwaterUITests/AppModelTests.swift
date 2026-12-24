@@ -160,20 +160,21 @@ extension AppModelTesting {
         await model.download(songs: [first])
         #expect(await eventually { model.downloads.index.contains("a11") })
         model.setDownloadsFavorites(true)
-        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
-        model.library.toggleStar(album: Album(id: "a2", name: "Album a2"))
-        #expect(await eventually { model.downloads.index.count == 4 })
+        let second = Song(id: "a12", title: "Song", albumId: "a1", suffix: "wav")
+        let third = Song(id: "a21", title: "Song", albumId: "a2", suffix: "wav")
+        for song in [first, second, third] { model.library.toggleStar(song: song) }
+        #expect(await eventually { model.downloads.index.count == 3 })
 
-        // The second album is removed and downloaded again by hand.
-        model.downloads.remove(album: Album(id: "a2", name: "Album a2"))
-        await model.download(album: Album(id: "a2", name: "Album a2"))
-        #expect(await eventually { model.downloads.index.count == 4 })
+        // The third song is removed and downloaded again by hand.
+        model.downloads.remove(songIDs: ["a21"])
+        await model.download(songs: [third])
+        #expect(await eventually { model.downloads.index.count == 3 })
 
-        await eventually { server.count("star") == 2 }
-        server.update { $0.starredAlbums = [] }
+        await eventually { server.count("star") == 3 }
+        server.update { $0.starredSongs = [] }
         #expect(await model.sync(.automatic))
         #expect(await eventually { !model.downloads.index.contains("a12") })
-        #expect(Set(model.downloads.index.songs.keys) == ["a11", "a21", "a22"])
+        #expect(Set(model.downloads.index.songs.keys) == ["a11", "a21"])
     }
 
     @Test func aHeartDuringTheSyncDoesNotRemoveTheOthers() async throws {
@@ -197,19 +198,17 @@ extension AppModelTesting {
         #expect(model.downloads.index.count == 3)
     }
 
-    @Test func removingEverythingStopsFavoritesThatAreStillBeingListed() async throws {
+    @Test func removingEverythingStopsFavoritesThatAreStillWaiting() async throws {
         let server = try await FakeServer()
-        server.update { $0.starredAlbums = ["a1", "a2"] }
+        server.update { $0.starredSongs = ["a11", "a21"]; $0.delays = ["stream": 0.8, "download": 0.8] }
         let model = try await signedIn(server)
-        server.update { $0.delays["getAlbum"] = 0.3 }
         model.setDownloadsFavorites(true)
-        #expect(await eventually { !model.downloads.index.pinnedAlbums.isEmpty })
+        #expect(await eventually { model.downloads.activeCount == 2 })
         await model.removeAllDownloads()
         try await Task.sleep(for: .milliseconds(900))
         await model.sync(.automatic)
         try await Task.sleep(for: .milliseconds(500))
         #expect(model.downloads.index.count == 0)
-        #expect(model.downloads.index.pinnedAlbums.isEmpty)
         #expect(model.downloads.activeCount == 0)
     }
 
@@ -218,10 +217,11 @@ extension AppModelTesting {
         let model = try await signedIn(server)
         server.update { $0.delays = ["stream": 1.5, "download": 1.5] }
         model.setDownloadsFavorites(true)
-        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
-        #expect(await eventually { model.downloads.activeCount == 2 })
+        let song = Song(id: "a11", title: "Song", albumId: "a1", suffix: "wav")
+        model.library.toggleStar(song: song)
+        #expect(await eventually { model.downloads.activeCount == 1 })
         await eventually { server.count("star") == 1 }
-        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
+        model.library.toggleStar(song: song)
         await eventually { server.count("unstar") == 1 }
         #expect(await model.sync(.automatic))
         #expect(await eventually { model.downloads.activeCount == 0 })
@@ -313,16 +313,15 @@ extension AppModelTesting {
     @Test func aNewAddressWithoutFavoritesKeepsDownloads() async throws {
         let old = try await FakeServer()
         let new = try await FakeServer()
-        old.update { $0.starredSongs = ["a21"]; $0.starredAlbums = ["a1"] }
+        old.update { $0.starredSongs = ["a21", "a11"] }
         let model = try await signedIn(old)
         model.setDownloadsFavorites(true)
-        #expect(await eventually { model.downloads.index.count == 3 })
+        #expect(await eventually { model.downloads.index.count == 2 })
         try await model.updateAccount(remote: new.url, local: "", password: "")
         #expect(await eventually { new.count("getStarred2") > 0 && !model.isSyncing && model.library.starredSongs.isEmpty })
         #expect(await model.sync(.automatic))
         try await Task.sleep(for: .milliseconds(300))
-        #expect(model.downloads.index.count == 3)
-        #expect(model.downloads.index.pinnedAlbums["a1"] != nil)
+        #expect(model.downloads.index.count == 2)
     }
 
     @Test func aHeartThatWasNotSentYetKeepsItsDownload() async throws {

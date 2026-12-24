@@ -205,7 +205,7 @@ struct PlaylistDetailView: View {
     }
 }
 
-/// Asked wherever favorites can be downloaded, because albums with a heart come along.
+/// Asked wherever favorites can be downloaded, because from then on every heart also downloads.
 struct FavoritesDownloadDialog: ViewModifier {
     @Binding var isPresented: Bool
 
@@ -215,7 +215,7 @@ struct FavoritesDownloadDialog: ViewModifier {
         content.confirmationDialog("Download your favorites?", isPresented: $isPresented, titleVisibility: .visible) {
             Button("Download") { model.setDownloadsFavorites(true) }
         } message: {
-            Text("Favorite songs: \(model.library.starred.songs.count). Favorite albums: \(model.library.starred.albums.count). Make sure there is enough space.")
+            Text("Favorite songs: \(model.library.starred.songs.count). Make sure there is enough space.")
         }
     }
 }

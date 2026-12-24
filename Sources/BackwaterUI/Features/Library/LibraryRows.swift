@@ -172,14 +172,9 @@ struct ArtistMenuItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let isStarred = model.library.starredArtists.contains(artist.id)
         Button("Play", systemImage: "play") { Task { await model.play(artist: artist) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
         QueueButtons { await model.songs(of: artist) }
-        Divider()
-        Button(isStarred ? "Remove from favorites" : "Add to favorites", systemImage: isStarred ? "heart.slash" : "heart") {
-            model.library.toggleStar(artist: artist)
-        }
     }
 }
 
@@ -276,9 +271,7 @@ struct ListingPlaceholder: View {
     }
 
     @ViewBuilder private var filtered: some View {
-        if listing.filters == [.favorites] {
-            ContentUnavailableView("No favorites here", systemImage: "heart", description: Text("Tap the heart on what you like to keep it here."))
-        } else if listing.filters == [.downloaded] {
+        if listing.filters == [.downloaded] {
             ContentUnavailableView("Nothing downloaded", systemImage: "arrow.down.circle",
                                    description: Text("Download an album or a playlist to listen without a connection."))
         } else {

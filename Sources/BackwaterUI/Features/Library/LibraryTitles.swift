@@ -80,7 +80,6 @@ extension GroupTitle {
 extension LibraryFilter {
     var title: Text {
         switch self {
-        case .favorites: Text("Favorites")
         case .downloaded: Text(LocalizedStringResource("filter.downloaded", defaultValue: "Downloaded"))
         case .neverPlayed: Text("Never played")
         case .notPlayedLately: Text("Not heard lately")
@@ -93,7 +92,6 @@ extension LibraryFilter {
     /// Chips keep their places while others come and go.
     var order: String {
         switch self {
-        case .favorites: "0"
         case .downloaded: "1"
         case .neverPlayed: "2"
         case .notPlayedLately: "3"

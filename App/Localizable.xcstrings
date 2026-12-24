@@ -331,12 +331,12 @@
         }
       }
     },
-    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download. Music without MusicBrainz tags gets no stars.": {
+    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri o scarichi. La musica senza tag MusicBrainz non ha stelle."
+            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri o scarichi."
           }
         }
       }
@@ -997,12 +997,12 @@
         }
       }
     },
-    "Favorite songs: %lld. Favorite albums: %lld. Make sure there is enough space.": {
+    "Favorite songs: %lld. Make sure there is enough space.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canzoni preferite: %lld. Album preferiti: %lld. Controlla di avere abbastanza spazio."
+            "value": "Canzoni preferite: %lld. Controlla di avere abbastanza spazio."
           }
         }
       }
@@ -1379,16 +1379,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun album"
-          }
-        }
-      }
-    },
-    "No favorites here": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun preferito qui"
           }
         }
       }
@@ -2333,6 +2323,16 @@
         }
       }
     },
+    "Show picture": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra immagine"
+          }
+        }
+      }
+    },
     "Shuffle": {
       "localizations": {
         "it": {
@@ -2525,16 +2525,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tocca il cuore di una canzone e la trovi qui."
-          }
-        }
-      }
-    },
-    "Tap the heart on what you like to keep it here.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tocca il cuore su ciò che ti piace per ritrovarlo qui."
           }
         }
       }
@@ -2923,12 +2913,12 @@
         }
       }
     },
-    "With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
+    "With “Download favorites”, a heart on a song also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con «Scarica i preferiti» il cuore su una canzone o un album fa anche partire il download. Senza il cuore il download viene rimosso alla sincronizzazione successiva, a meno che non sia stato avviato da te."
+            "value": "Con «Scarica i preferiti» il cuore su una canzone fa anche partire il download. Senza il cuore il download viene rimosso alla sincronizzazione successiva, a meno che non sia stato avviato da te."
           }
         }
       }

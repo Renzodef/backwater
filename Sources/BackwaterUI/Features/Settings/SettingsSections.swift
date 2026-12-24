@@ -274,7 +274,7 @@ struct DownloadSettings: View {
                     .modifier(FavoritesDownloadDialog(isPresented: $confirmsFavorites))
                 Toggle("Download on mobile data", isOn: $preferences.downloadOverCellular)
             } footer: {
-                Text("With “Download favorites”, a heart on a song or an album also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.")
+                Text("With “Download favorites”, a heart on a song also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.")
             }
             Section {
                 LabeledContent("On this device") { ByteCount(bytes: downloads.index.totalBytes) }

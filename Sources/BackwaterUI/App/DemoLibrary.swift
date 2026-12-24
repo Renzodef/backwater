@@ -142,6 +142,6 @@ enum DemoLibrary {
             library.seed("playlist.\(playlist.id)", PlaylistDetail(playlist: playlist, songs: Array(picked)))
         }
         let favourites = songs(for: albums[0]).prefix(3) + songs(for: albums[3]).prefix(2)
-        library.setStarred(Starred(artists: Array(artists.prefix(2)), albums: [albums[1], albums[4]], songs: Array(favourites)))
+        library.setStarred(Starred(songs: Array(favourites)))
     }
 }

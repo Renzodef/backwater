@@ -86,7 +86,7 @@ extension CarPlayController {
 
     /// Without `playsAll` a tap plays that song alone, not the ones after it.
     func songList(title: String, songs: [Song], playsAll: Bool = true, showsArtwork: Bool = true, header: String? = nil,
-                  before: [CPListSection] = [], after: [CPListSection] = [], actions: [CarPlayAction]) -> CPListTemplate {
+                  before: [CPListSection] = [], actions: [CarPlayAction]) -> CPListTemplate {
         let template = CPListTemplate(title: title, sections: [])
         // A song can be in a playlist more than once, so its place in the list tells which one is meant.
         let list = CarPlaySongList(template: template, controller: self) {
@@ -98,7 +98,6 @@ extension CarPlayController {
         list.header = header
         list.showsArtwork = showsArtwork
         list.sectionsBefore = before
-        list.sectionsAfter = after
         list.actions = actions
         list.commands = QueuePlace.allCases.map { place in
             .init(titles: [place.title, place.shortTitle], symbol: place.symbol) { [weak self] ticked in

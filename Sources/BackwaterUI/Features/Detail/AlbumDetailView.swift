@@ -73,14 +73,16 @@ struct AlbumDetailView: View {
         .screenTitle(verbatim: current.name)
         .task(id: album.id) { await load() }
         .task(id: comparable) {
-            let found = await model.popularSongs(of: songs, albumID: album.id)
+            let found = await model.popularSongs(of: songs, on: current)
             guard !Task.isCancelled, found != popular else { return }
             withAnimation(Theme.Motion.settle) { popular = found }
         }
     }
 
-    /// The recordings to compare. None while the stars are turned off.
-    private var comparable: [String] { model.preferences.popularSongs ? PopularSongs.recordings(of: songs) : [] }
+    /// What to compare the songs by. Nil while the stars are turned off.
+    private var comparable: PopularSongs.Comparison? {
+        model.preferences.popularSongs ? PopularSongs.comparison(of: songs, on: current) : nil
+    }
 
     private func load() async {
         do {
@@ -159,12 +161,6 @@ struct AlbumDetailView: View {
             }
             .disabled(model.playable(songs).isEmpty)
             HStack(spacing: Theme.Space.large) {
-                let isStarred = model.library.starredAlbums.contains(current.id)
-                Button(isStarred ? "Remove from favorites" : "Add to favorites", systemImage: isStarred ? "heart.fill" : "heart") {
-                    model.library.toggleStar(album: current)
-                }
-                .buttonStyle(IconButtonStyle())
-                .foregroundStyle(isStarred ? Theme.accent : Theme.inkSoft)
                 downloadControl
                 Menu {
                     AlbumMenuItems(album: current)

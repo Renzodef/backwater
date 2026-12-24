@@ -131,7 +131,7 @@ extension AppModel {
         Task { await updateFavoriteDownloads(removing: false) }
     }
 
-    /// Removes what the hearts have brought, also albums. What the user downloaded stays.
+    /// Removes what the hearts have brought. What the user downloaded stays.
     public func removeFavoriteDownloads() {
         preferences.downloadFavorites = false
         _ = downloads.apply(Starred(), to: &favoriteDownloads, removing: true)
@@ -146,26 +146,13 @@ extension AppModel {
         favoriteDownloads.own(plan.songs.filter(downloads.isUnknown))
         if !plan.songs.isEmpty { downloads.download(plan.songs) }
         try? await favoritesStore.save(favoriteDownloads)
-        var songs = plan.songs
-        for album in plan.albums {
-            // An album that is skipped here is tried again at the next sync.
-            guard let detail = try? await library.albumDetail(id: album.id) else { continue }
-            guard preferences.downloadFavorites, phase == .ready, !isOffline else { break }
-            guard favoriteDownloads.needs(albumID: album.id), library.starredAlbums.contains(album.id) else { continue }
-            favoriteDownloads.handle(albumID: album.id, isOwned: downloads.index.pinnedAlbums[album.id] == nil)
-            favoriteDownloads.own(detail.songs.filter(downloads.isUnknown))
-            downloads.download(album: detail)
-            try? await favoritesStore.save(favoriteDownloads)
-            songs += detail.songs
-        }
-        if !plan.albums.isEmpty { await keepPopularSongs() }
-        await library.cacheLyrics(for: songs)
+        await library.cacheLyrics(for: plan.songs)
     }
 
     /// Downloads that the user starts belong to the user, also when a heart had started them before.
-    func releaseFavorites(songs: [Song], albumID: String? = nil) {
+    func releaseFavorites(songs: [Song]) {
         var updated = favoriteDownloads
-        updated.release(songs: songs, albumID: albumID)
+        updated.release(songs: songs)
         guard updated != favoriteDownloads else { return }
         favoriteDownloads = updated
         Task { try? await favoritesStore.save(updated) }

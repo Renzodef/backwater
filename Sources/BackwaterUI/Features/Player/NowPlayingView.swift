@@ -52,9 +52,8 @@ public struct NowPlayingView: View {
             topBar(song)
             HStack(spacing: 0) {
                 VStack(spacing: Theme.Space.large) {
-                    ArtworkView(id: song.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
+                    cover(song)
                         .frame(maxWidth: 420)
-                        .shadow(color: .black.opacity(0.35), radius: 30, y: 18)
                     titleRow(song)
                     Scrubber(clock: model.player.clock) { model.player.seek(to: $0) }
                     TransportControls()
@@ -83,33 +82,52 @@ public struct NowPlayingView: View {
         }
     }
 
+    /// The cover leads to its album, like the name above it.
+    private func cover(_ song: Song) -> some View {
+        Button { open(song.albumRoute) } label: {
+            ArtworkView(id: song.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
+                .shadow(color: .black.opacity(0.35), radius: 30, y: 18)
+        }
+        .buttonStyle(PressableStyle(scale: 0.98))
+        .disabled(song.albumRoute == nil)
+        .accessibilityLabel("Go to album")
+    }
+
+    private func open(_ route: Route?) {
+        if let route { router.open(route) }
+    }
+
     private func topBar(_ song: Song) -> some View {
         HStack {
             Button("Close", systemImage: "chevron.down") { router.isNowPlayingPresented = false }
                 .buttonStyle(IconButtonStyle())
                 .font(.body.weight(.semibold))
             Spacer()
-            VStack(spacing: 2) {
-                Group {
-                    if model.player.sleepTimer == nil {
-                        Text("Playing from")
-                            .textCase(.uppercase)
-                            .tracking(1.4)
-                    } else {
-                        HStack(spacing: Theme.Space.tight) {
-                            Image(systemName: "moon.zzz.fill")
-                                .accessibilityLabel("Sleep timer")
-                            SleepTimerStatus()
+            Button { open(song.albumRoute) } label: {
+                VStack(spacing: 2) {
+                    Group {
+                        if model.player.sleepTimer == nil {
+                            Text("Playing from")
+                                .textCase(.uppercase)
+                                .tracking(1.4)
+                        } else {
+                            HStack(spacing: Theme.Space.tight) {
+                                Image(systemName: "moon.zzz.fill")
+                                    .accessibilityLabel("Sleep timer")
+                                SleepTimerStatus()
+                            }
                         }
                     }
+                    .font(.caption2.weight(.semibold))
+                    .opacity(model.player.sleepTimer == nil ? 0.55 : 0.85)
+                    LinkedName(name: song.album ?? "", isLink: song.albumRoute != nil)
+                        .font(.footnote.weight(.medium))
                 }
-                .font(.caption2.weight(.semibold))
-                .opacity(model.player.sleepTimer == nil ? 0.55 : 0.85)
-                Text(verbatim: song.album ?? "")
-                    .font(.footnote.weight(.medium))
-                    .lineLimit(1)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .accessibilityElement(children: .combine)
+            .buttonStyle(PressableStyle(scale: 0.98))
+            .disabled(song.albumRoute == nil)
             Spacer()
             Menu {
                 Menu("Sleep timer", systemImage: "moon.zzz") { SleepTimerOptions() }
@@ -129,8 +147,7 @@ public struct NowPlayingView: View {
     @ViewBuilder private func panel(_ song: Song) -> some View {
         switch router.panel {
         case .artwork:
-            ArtworkView(id: song.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
-                .shadow(color: .black.opacity(0.35), radius: 30, y: 18)
+            cover(song)
                 .padding(.horizontal, 28)
                 .padding(.vertical, Theme.Space.large)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -150,17 +167,15 @@ public struct NowPlayingView: View {
                     .font(Theme.Typeface.heading)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                Button {
-                    guard let artistID = song.artistId else { return }
-                    router.open(.artist(Artist(id: artistID, name: song.artist ?? "")))
-                } label: {
-                    Text(song.artist ?? "")
+                Button { open(song.artistRoute) } label: {
+                    LinkedName(name: song.artist ?? "", isLink: song.artistRoute != nil)
                         .font(.body)
                         .opacity(0.7)
-                        .lineLimit(1)
+                        .padding(.vertical, Theme.Space.tight)
+                        .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .disabled(song.artistId == nil)
+                .buttonStyle(PressableStyle(scale: 0.98))
+                .disabled(song.artistRoute == nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             FavoriteButton(song: song, size: 44)
@@ -175,6 +190,25 @@ public struct NowPlayingView: View {
             RoutePicker().frame(width: 44, height: 44)
             Spacer()
             PanelToggle(title: "Queue", panel: .queue, fallback: .artwork)
+        }
+    }
+}
+
+/// A name with a small arrow when it leads to a page.
+private struct LinkedName: View {
+    let name: String
+    let isLink: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Space.tight) {
+            Text(verbatim: name)
+                .lineLimit(1)
+            if isLink, !name.isEmpty {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .opacity(0.6)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }

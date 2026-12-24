@@ -263,14 +263,11 @@ public struct SearchResults: Codable, Hashable, Sendable {
     public var isEmpty: Bool { artists.isEmpty && albums.isEmpty && songs.isEmpty }
 }
 
+/// The songs with a heart. Navidrome also keeps hearts for albums and artists, which mean nothing here.
 public struct Starred: Codable, Hashable, Sendable {
-    public var artists: [Artist]
-    public var albums: [Album]
     public var songs: [Song]
 
-    public init(artists: [Artist] = [], albums: [Album] = [], songs: [Song] = []) {
-        self.artists = artists
-        self.albums = albums
+    public init(songs: [Song] = []) {
         self.songs = songs
     }
 }

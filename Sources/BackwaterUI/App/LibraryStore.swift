@@ -21,8 +21,6 @@ public final class LibraryStore {
     public internal(set) var playlists: [Playlist] = []
     public internal(set) var starred = Starred()
     public private(set) var starredSongs: Set<String> = []
-    public private(set) var starredAlbums: Set<String> = []
-    public private(set) var starredArtists: Set<String> = []
     public private(set) var isLoadingHome = false
     public private(set) var isLoadingLibrary = false
     public private(set) var hasLoadedHome = false
@@ -201,8 +199,6 @@ public final class LibraryStore {
         starred = value
         starred.songs.sort { ($0.starred ?? .distantPast) > ($1.starred ?? .distantPast) }
         starredSongs = Set(value.songs.map(\.id))
-        starredAlbums = Set(value.albums.map(\.id))
-        starredArtists = Set(value.artists.map(\.id))
     }
 
     func seed<Value>(_ key: String, _ value: Value) {
@@ -260,31 +256,38 @@ public final class LibraryStore {
     }
 
     /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
-    func popularSongs(of songs: [Song], albumID: String) async -> Set<String> {
-        guard let counts = await listens(of: PopularSongs.recordings(of: songs), albumID: albumID) else { return [] }
-        return PopularSongs.pick(from: songs, listens: counts.listens)
+    func popularSongs(of songs: [Song], on album: Album) async -> Set<String> {
+        guard let comparison = PopularSongs.comparison(of: songs, on: album),
+              let counts = await listens(for: comparison, albumID: album.id) else { return [] }
+        return PopularSongs.pick(from: songs, by: comparison, listens: counts.listens)
     }
 
     /// Keeps the counts of a downloaded album with it. An album that cannot be compared is noted too, so it is not looked up again.
     /// Returns false when ListenBrainz did not answer.
-    func keepListens(of songs: [Song], albumID: String) async -> Bool {
+    func keepListens(of songs: [Song], on album: Album) async -> Bool {
         let generation = keptGeneration
-        guard let counts = await listens(of: PopularSongs.recordings(of: songs), albumID: albumID) else { return false }
-        if generation == keptGeneration { await kept.store(counts, for: "listens.\(albumID)") }
+        var counts = ListenCounts.nothing
+        if let comparison = PopularSongs.comparison(of: songs, on: album) {
+            guard let found = await listens(for: comparison, albumID: album.id) else { return false }
+            counts = found
+        }
+        if generation == keptGeneration { await kept.store(counts, for: "listens.\(album.id)") }
         return true
     }
 
-    func hasKeptListens(albumID: String) async -> Bool { await kept.data(for: "listens.\(albumID)") != nil }
+    func hasKeptListens(albumID: String) async -> Bool {
+        await kept.value(ListenCounts.self, for: "listens.\(albumID)")?.listens.isEmpty == false
+    }
 
-    private func listens(of recordings: [String], albumID: String) async -> ListenCounts? {
-        guard !recordings.isEmpty else { return ListenCounts(listens: [:]) }
+    private func listens(for comparison: PopularSongs.Comparison, albumID: String) async -> ListenCounts? {
+        let keys = comparison.keys
         let key = "listens.\(albumID)"
         let cache = cache
         var stored = seeded[key] as? ListenCounts
         if stored == nil { stored = await cache.value(ListenCounts.self, for: key) }
-        if stored?.covers(recordings) != true { stored = await kept.value(ListenCounts.self, for: key) }
-        if let counts = stored, !counts.covers(recordings) { stored = nil }
-        if stored?.isFresh() != true, !isOffline(), let listens = await listenBrainz.listens(of: recordings) {
+        if stored?.covers(keys) != true { stored = await kept.value(ListenCounts.self, for: key) }
+        if let counts = stored, !counts.covers(keys) { stored = nil }
+        if stored?.isFresh() != true, !isOffline(), let listens = await listenBrainz.listens(for: comparison) {
             let fresh = ListenCounts(listens: listens)
             stored = fresh
             await cache.store(fresh, for: key)
@@ -379,14 +382,6 @@ public final class LibraryStore {
 
     // MARK: Favourites
 
-    public func isStarred(_ target: StarTarget) -> Bool {
-        switch target {
-        case .song(let id): starredSongs.contains(id)
-        case .album(let id): starredAlbums.contains(id)
-        case .artist(let id): starredArtists.contains(id)
-        }
-    }
-
     public func toggleStar(song: Song) {
         let value = !starredSongs.contains(song.id)
         var updated = starred
@@ -396,7 +391,7 @@ public final class LibraryStore {
             copy.starred = Date()
             updated.songs.insert(copy, at: 0)
         }
-        commitStar(updated, [.song(song.id)], value)
+        commitStar(updated, [song.id], value)
     }
 
     /// Gives a heart to the songs that have none, in their order.
@@ -411,32 +406,16 @@ public final class LibraryStore {
             return copy
         } + updated.songs
         // The server dates each heart when it arrives, so the first song goes last.
-        commitStar(updated, missing.reversed().map { .song($0.id) }, true)
+        commitStar(updated, missing.reversed().map(\.id), true)
     }
 
-    public func toggleStar(album: Album) {
-        let value = !starredAlbums.contains(album.id)
-        var updated = starred
-        updated.albums.removeAll { $0.id == album.id }
-        if value { updated.albums.insert(album, at: 0) }
-        commitStar(updated, [.album(album.id)], value)
-    }
-
-    public func toggleStar(artist: Artist) {
-        let value = !starredArtists.contains(artist.id)
-        var updated = starred
-        updated.artists.removeAll { $0.id == artist.id }
-        if value { updated.artists.insert(artist, at: 0) }
-        commitStar(updated, [.artist(artist.id)], value)
-    }
-
-    private func commitStar(_ updated: Starred, _ targets: [StarTarget], _ value: Bool) {
+    private func commitStar(_ updated: Starred, _ songIDs: [String], _ value: Bool) {
         setStarred(updated)
         starChanges += 1
         starsInFlight += 1
         Task {
             await cache.store(updated, for: "starred")
-            for target in targets { await send(.star(target, value)) }
+            for id in songIDs { await send(.star(.song(id), value)) }
             starsInFlight -= 1
             starChanges += 1
             if starsDiscarded, starsInFlight == 0 { await refreshStarred(quietly: true) }

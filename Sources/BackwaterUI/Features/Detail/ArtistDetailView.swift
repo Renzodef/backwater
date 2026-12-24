@@ -10,6 +10,8 @@ struct ArtistDetailView: View {
     @State private var info: ArtistInfo?
     @State private var isLoaded = false
     @State private var showsFullBiography = false
+    @State private var showsPicture = false
+    @Namespace private var namespace
 
     init(artist: Artist) {
         self.artist = artist
@@ -36,6 +38,32 @@ struct ArtistDetailView: View {
         }
         .screenTitle(verbatim: artist.name)
         .task(id: artist.id) { await load() }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showsPicture) {
+            viewer.navigationTransition(.zoom(sourceID: "picture", in: namespace))
+        }
+        #else
+        .sheet(isPresented: $showsPicture) { viewer }
+        #endif
+    }
+
+    @ViewBuilder private var viewer: some View {
+        if let cover { PictureViewer(id: cover, name: artist.name).environment(model) }
+    }
+
+    private var picture: some View {
+        let side: CGFloat = layoutMode == .compact ? 104 : 148
+        return Button { showsPicture = true } label: {
+            ArtworkView(id: cover, size: .medium, isCircle: true)
+                .frame(width: side)
+                #if os(iOS)
+                .matchedTransitionSource(id: "picture", in: namespace) { $0.clipShape(.rect(cornerRadius: side / 2)) }
+                #endif
+                .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(cover == nil)
+        .accessibilityLabel("Show picture")
     }
 
     private func load() async {
@@ -71,22 +99,13 @@ struct ArtistDetailView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                ArtworkView(id: cover, size: .medium, isCircle: true)
-                    .frame(width: layoutMode == .compact ? 104 : 148)
-                    .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
+                picture
             }
             HStack(spacing: Theme.Space.medium) {
                 Button("Play", systemImage: "play.fill") { Task { await model.play(artist: artist) } }
                     .buttonStyle(CapsuleActionStyle(.filled))
                 Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
                     .buttonStyle(CapsuleActionStyle(.outlined))
-                let isStarred = model.library.starredArtists.contains(artist.id)
-                Button(isStarred ? "Remove from favorites" : "Add to favorites", systemImage: isStarred ? "heart.fill" : "heart") {
-                    model.library.toggleStar(artist: artist)
-                }
-                .buttonStyle(IconButtonStyle(size: 48))
-                .font(.title3)
-                .foregroundStyle(isStarred ? Theme.accent : Theme.inkSoft)
             }
             .frame(maxWidth: 520)
             .disabled(albums.isEmpty)

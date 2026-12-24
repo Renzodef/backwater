@@ -7,14 +7,13 @@ public enum LibraryKind: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 public enum LibraryFilter: Codable, Hashable, Sendable {
-    case favorites
     case downloaded
     case neverPlayed
     case notPlayedLately
     case decade(Int)
     case genre(String)
 
-    /// Playlists have no year, genre or heart.
+    /// Playlists have no year or genre.
     public func applies(to kind: LibraryKind) -> Bool {
         kind != .playlists || self == .downloaded
     }
@@ -24,9 +23,6 @@ public enum LibraryFilter: Codable, Hashable, Sendable {
 public struct LibraryFacts: Equatable, Sendable {
     public static let quietPeriod: TimeInterval = 180 * 86_400
 
-    public var favoriteSongs: Set<String> = []
-    public var favoriteAlbums: Set<String> = []
-    public var favoriteArtists: Set<String> = []
     public var downloadedSongs: Set<String> = []
     public var downloadedAlbums: Set<String> = []
     public var downloadedArtists: Set<String> = []
@@ -42,9 +38,8 @@ public struct LibraryFacts: Equatable, Sendable {
     }
 }
 
-/// Filters of the same sort widen the choice (1980s or 1990s), different sorts narrow it (favorites from the 1990s).
+/// Filters of the same sort widen the choice (1980s or 1990s), different sorts narrow it (jazz from the 1990s).
 struct FilterRule {
-    var needsFavorite = false
     var needsDownload = false
     var isUnplayed = false
     var isQuiet = false
@@ -54,7 +49,6 @@ struct FilterRule {
     init(_ filters: Set<LibraryFilter>, kind: LibraryKind) {
         for filter in filters where filter.applies(to: kind) {
             switch filter {
-            case .favorites: needsFavorite = true
             case .downloaded: needsDownload = true
             case .neverPlayed: isUnplayed = true
             case .notPlayedLately: isQuiet = true
@@ -66,9 +60,7 @@ struct FilterRule {
 
     var readsAlbums: Bool { isUnplayed || isQuiet || !decades.isEmpty || !genres.isEmpty }
 
-    func allows(isFavorite: @autoclosure () -> Bool, isDownloaded: @autoclosure () -> Bool) -> Bool {
-        (!needsFavorite || isFavorite()) && (!needsDownload || isDownloaded())
-    }
+    func allows(isDownloaded: @autoclosure () -> Bool) -> Bool { !needsDownload || isDownloaded() }
 
     func allows(year: Int?, genre: String?) -> Bool {
         (decades.isEmpty || year.map { $0 > 0 && decades.contains($0 / 10 * 10) } == true)
@@ -88,7 +80,7 @@ public extension Array where Element == Album {
         guard !filters.isEmpty else { return self }
         let rule = FilterRule(filters, kind: .albums)
         return filter {
-            rule.allows(isFavorite: facts.favoriteAlbums.contains($0.id), isDownloaded: facts.downloadedAlbums.contains($0.id))
+            rule.allows(isDownloaded: facts.downloadedAlbums.contains($0.id))
                 && rule.allows(year: $0.year, genre: $0.genre)
                 && rule.allows(playCount: $0.playCount ?? 0, played: $0.played, quietSince: facts.quietSince)
         }
@@ -108,7 +100,7 @@ public extension Array where Element == Song {
         guard !filters.isEmpty else { return self }
         let rule = FilterRule(filters, kind: .albums)
         return filter {
-            rule.allows(isFavorite: facts.favoriteSongs.contains($0.id), isDownloaded: facts.downloadedSongs.contains($0.id))
+            rule.allows(isDownloaded: facts.downloadedSongs.contains($0.id))
                 && rule.allows(year: $0.year, genre: $0.genre)
                 && rule.allows(playCount: $0.playCount ?? 0, played: $0.played, quietSince: facts.quietSince)
         }
@@ -122,7 +114,7 @@ public extension Array where Element == Artist {
         let rule = FilterRule(filters, kind: .artists)
         let byArtist = rule.readsAlbums ? Dictionary(grouping: albums.filter { $0.artistId != nil }) { $0.artistId! } : [:]
         return filter { artist in
-            guard rule.allows(isFavorite: facts.favoriteArtists.contains(artist.id), isDownloaded: facts.downloadedArtists.contains(artist.id)) else { return false }
+            guard rule.allows(isDownloaded: facts.downloadedArtists.contains(artist.id)) else { return false }
             guard rule.readsAlbums else { return true }
             guard let albums = byArtist[artist.id] else { return false }
             return albums.contains { rule.allows(year: $0.year, genre: $0.genre) }
@@ -141,8 +133,6 @@ public extension LibraryFilter {
     /// The filters that would show something, most useful first.
     static func suggestions(albums: [Album], facts: LibraryFacts, decades decadeLimit: Int = 6, genres genreLimit: Int = 8) -> [LibraryFilter] {
         var result: [LibraryFilter] = []
-        // Songs with a heart have their own playlist, so they are not a reason to filter albums.
-        if !facts.favoriteAlbums.isEmpty || !facts.favoriteArtists.isEmpty { result.append(.favorites) }
         if !facts.downloadedSongs.isEmpty || !facts.downloadedPlaylists.isEmpty { result.append(.downloaded) }
         if facts.hasPlayHistory {
             let unplayed = albums.filtered(by: [.neverPlayed], facts: facts).count

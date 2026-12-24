@@ -10,7 +10,6 @@ final class FakeServer: @unchecked Sendable {
         var starredSongs: Set<String> = []
         /// When each song got its heart. The last one is the newest.
         var heartOrder: [String] = []
-        var starredAlbums: Set<String> = []
         var coverShade = 0.2
         var albums = ["a1", "a2"]
         var token: String?
@@ -18,10 +17,11 @@ final class FakeServer: @unchecked Sendable {
         var songsPerAlbum = 2
         /// Whether the files name their MusicBrainz recording. Navidrome sends an empty text when they do not.
         var isTagged = false
+        /// Albums without these names although the others have them.
+        var untagged: Set<String> = []
         var isDown = false
         /// Albums played on some device, by the time of the last play.
         var played: [String: String] = [:]
-        var extraArtist = false
         /// The picture of the artist. Navidrome leaves it out when it knows there is none.
         var artistCover: String?
         /// Seconds to wait before answering, by endpoint.
@@ -146,14 +146,13 @@ final class FakeServer: @unchecked Sendable {
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
         case "getAlbum": return json(["album": album(id).merging(["song": (1...state.songsPerAlbum).map { number in
                 song(id + "\(number)", seconds: state.songSeconds)
-                    .merging(["musicBrainzId": state.isTagged ? "00000000-0000-4000-8000-0000000000\(id.suffix(1))\(number)" : ""]) { $1 }
+                    .merging(["musicBrainzId": state.isTagged && !state.untagged.contains(id) ? "00000000-0000-4000-8000-0000000000\(id.suffix(1))\(number)" : ""]) { $1 }
                     .merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
             }]) { $1 }])
         case "getStarred2":
             return json(["starred2": ["song": state.starredSongs.sorted().map { id in
                 song(id).merging(["starred": String(format: "2026-12-20T10:00:%02dZ", state.heartOrder.firstIndex(of: id) ?? 0)]) { $1 }
-            }, "album": state.starredAlbums.sorted().map(album),
-                                         "artist": state.extraArtist ? [["id": "guest", "name": "Guest"]] : []]])
+            }]])
         case "search3":
             let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
             return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
@@ -166,12 +165,10 @@ final class FakeServer: @unchecked Sendable {
         case "star":
             update {
                 if let id = query["id"] { $0.starredSongs.insert(id); $0.heartOrder.append(id) }
-                if let id = query["albumId"] { $0.starredAlbums.insert(id) }
             }
         case "unstar":
             update {
                 if let id = query["id"] { $0.starredSongs.remove(id) }
-                if let id = query["albumId"] { $0.starredAlbums.remove(id) }
             }
         case "getLyricsBySongId":
             return json(["lyricsList": ["structuredLyrics": [["lang": "en", "synced": true, "line": [

@@ -49,7 +49,7 @@ import Testing
 
     @Test func downloadsWithTheSettingAndTakesBackOnlyWhatItBrought() async throws {
         let server = try await FakeServer()
-        server.update { $0.starredSongs = ["a11", "a12"]; $0.starredAlbums = ["a2"] }
+        server.update { $0.starredSongs = ["a11", "a12", "a21"] }
         let model = try await signedIn(server)
         await model.download(songs: [song("a12")])
         #expect(await eventually { model.downloads.index.contains("a12") })
@@ -57,7 +57,7 @@ import Testing
 
         await model.download(playlist: model.library.favorites)
         #expect(model.preferences.downloadFavorites)
-        #expect(await eventually { model.downloads.index.count == 4 })
+        #expect(await eventually { model.downloads.index.count == 3 })
         #expect(model.isDownloaded(model.library.favorites))
         #expect(model.listingInput(kind: .playlists, filters: [.downloaded]).facts.downloadedPlaylists == [Playlist.favoritesID])
 
@@ -70,8 +70,7 @@ import Testing
         model.removeFavoriteDownloads()
         #expect(!model.preferences.downloadFavorites)
         #expect(Set(model.downloads.index.songs.keys) == ["a12"])
-        #expect(model.downloads.index.pinnedAlbums.isEmpty)
-        #expect(model.library.favorites.songCount == 2)
+        #expect(model.library.favorites.songCount == 3)
     }
 
     @Test func hasItsOwnCover() async throws {

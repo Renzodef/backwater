@@ -137,8 +137,6 @@ struct SearchBody: Decodable {
 
 struct StarredBody: Decodable {
     struct Result: Decodable {
-        @Lenient var artist: [Artist]
-        @Lenient var album: [Album]
         @Lenient var song: [Song]
     }
     var starred2: Result

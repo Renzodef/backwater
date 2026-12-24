@@ -33,6 +33,26 @@ public enum Route: Hashable, Sendable {
     case artist(Artist)
     case playlist(Playlist)
     case shelf(HistoryRow)
+
+    /// True for the same album or artist, also when one of the two knows less about it.
+    func isSamePage(as other: Route) -> Bool {
+        switch (self, other) {
+        case (.album(let one), .album(let two)): one.id == two.id
+        case (.artist(let one), .artist(let two)): one.id == two.id
+        default: self == other
+        }
+    }
+}
+
+extension Song {
+    /// Where the names under a playing song lead. Nil when the server does not say.
+    var albumRoute: Route? {
+        albumId.map { .album(Album(id: $0, name: album ?? "", artist: artist, artistId: artistId, coverArt: coverArt)) }
+    }
+
+    var artistRoute: Route? {
+        artistId.map { .artist(Artist(id: $0, name: artist ?? "")) }
+    }
 }
 
 public enum SidebarItem: Hashable, Sendable {
@@ -94,7 +114,8 @@ public final class Router {
     public func open(_ route: Route) {
         isNowPlayingPresented = false
         isSearchFocused = false
-        path.append(route)
+        // The player may lead to the page that is already open behind it.
+        if path.last?.isSamePage(as: route) != true { path.append(route) }
     }
 
     /// Another part of the library with the same filters.

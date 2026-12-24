@@ -70,107 +70,66 @@ import Testing
 
     private func stored(_ song: Song) -> DownloadedSong { DownloadedSong(song: song, fileName: song.id, bytes: 1) }
 
-    /// A favorite album whose songs were listed and downloaded.
-    private func download(_ songs: [Song], of album: Album, _ favorites: inout FavoriteDownloads, _ index: inout DownloadIndex) {
-        favorites.handle(albumID: album.id, isOwned: index.pinnedAlbums[album.id] == nil)
-        favorites.own(songs.filter { !index.contains($0.id) })
-        index.pin(album)
-        for song in songs { index.add(stored(song)) }
-    }
-
     @Test func downloadsEachFavoriteOnce() {
         var favorites = FavoriteDownloads()
-        var index = DownloadIndex()
-        let starred = Starred(albums: [album], songs: [two])
-        let first = favorites.plan(for: starred, index: &index, removing: true)
-        #expect(first.songs == [two])
-        #expect(first.albums == [album])
-        // The album could not be listed yet, so it is asked for again. The song is not.
-        let second = favorites.plan(for: starred, index: &index, removing: true)
-        #expect(second.songs.isEmpty)
-        #expect(second.albums == [album])
-        favorites.handle(albumID: "a1", isOwned: true)
-        let third = favorites.plan(for: starred, index: &index, removing: true)
-        #expect(third.isEmpty)
+        let index = DownloadIndex()
+        let starred = Starred(songs: [two])
+        #expect(favorites.plan(for: starred, index: index, removing: true).songs == [two])
+        #expect(favorites.plan(for: starred, index: index, removing: true).isEmpty)
         // Turning the setting off and on again brings back what is missing.
         favorites.forgetMissing(from: index)
-        let afterForgetting = favorites.plan(for: starred, index: &index, removing: true)
-        #expect(afterForgetting.songs == [two])
-        #expect(afterForgetting.albums == [album])
+        #expect(favorites.plan(for: starred, index: index, removing: true).songs == [two])
     }
 
     @Test func removesOnlyWhatTheHeartDownloaded() {
         var favorites = FavoriteDownloads()
         var index = DownloadIndex()
         index.add(stored(one))
-        let first = favorites.plan(for: Starred(songs: [one, two]), index: &index, removing: true)
+        let first = favorites.plan(for: Starred(songs: [one, two]), index: index, removing: true)
         #expect(first.songs == [two])
         favorites.own(first.songs)
         index.add(stored(two))
-        let untouched = favorites.plan(for: Starred(), index: &index, removing: false)
-        #expect(untouched.isEmpty)
-        let removal = favorites.plan(for: Starred(), index: &index, removing: true)
-        #expect(removal.removedSongs == ["s2"])
-    }
-
-    @Test func keepsSongsThatWereThereBeforeTheAlbumBecameAFavorite() {
-        var favorites = FavoriteDownloads()
-        var index = DownloadIndex()
-        let other = Song(id: "s3", title: "Three", albumId: "a1")
-        index.add(stored(one))
-        _ = favorites.plan(for: Starred(albums: [album]), index: &index, removing: true)
-        download([one, other], of: album, &favorites, &index)
-        let removal = favorites.plan(for: Starred(), index: &index, removing: true)
-        #expect(removal.removedSongs == ["s3"])
-        #expect(index.pinnedAlbums.isEmpty)
+        #expect(favorites.plan(for: Starred(), index: index, removing: false).isEmpty)
+        #expect(favorites.plan(for: Starred(), index: index, removing: true).removedSongs == ["s2"])
     }
 
     @Test func keepsWhatTheUserDownloadedAgain() {
         var favorites = FavoriteDownloads()
         var index = DownloadIndex()
-        _ = favorites.plan(for: Starred(albums: [album], songs: [two]), index: &index, removing: true)
-        favorites.own([two])
-        download([one], of: album, &favorites, &index)
+        _ = favorites.plan(for: Starred(songs: [one, two]), index: index, removing: true)
+        favorites.own([one, two])
+        index.add(stored(one))
         index.add(stored(two))
-        favorites.release(songs: [one], albumID: "a1")
-        favorites.release(songs: [two])
-        let removal = favorites.plan(for: Starred(), index: &index, removing: true)
-        #expect(removal.isEmpty)
-        #expect(index.pinnedAlbums["a1"] != nil)
+        favorites.release(songs: [one])
+        #expect(favorites.plan(for: Starred(), index: index, removing: true).removedSongs == ["s2"])
     }
 
     @Test func keepsSongsThatSomethingElseNeeds() {
         var favorites = FavoriteDownloads()
         var index = DownloadIndex()
-        let inAlbum = Song(id: "s2", title: "Two", albumId: "a1")
-        _ = favorites.plan(for: Starred(albums: [album], songs: [one]), index: &index, removing: true)
-        favorites.own([one])
-        download([one, inAlbum], of: album, &favorites, &index)
-        index.pin(Playlist(id: "p", name: "Mix"), songIDs: ["s2"])
-        let first = favorites.plan(for: Starred(songs: [one]), index: &index, removing: true)
-        #expect(first.removedSongs.isEmpty)
-        #expect(index.pinnedAlbums.isEmpty)
-    }
-
-    @Test func cancelsSongsThatAreStillWaiting() {
-        var favorites = FavoriteDownloads()
-        var index = DownloadIndex()
-        _ = favorites.plan(for: Starred(albums: [album]), index: &index, removing: true)
-        favorites.handle(albumID: "a1", isOwned: true)
-        favorites.own([one])
+        _ = favorites.plan(for: Starred(songs: [one, two]), index: index, removing: true)
+        favorites.own([one, two])
+        index.add(stored(one))
+        index.add(stored(two))
         index.pin(album)
-        let removal = favorites.plan(for: Starred(), index: &index, removing: true)
-        #expect(removal.removedSongs == ["s1"])
+        index.pin(Playlist(id: "p", name: "Mix"), songIDs: ["s2"])
+        #expect(favorites.plan(for: Starred(), index: index, removing: true).removedSongs.isEmpty)
     }
 
     @Test func removingEverythingIsFinal() {
         var favorites = FavoriteDownloads()
-        var index = DownloadIndex()
-        let starred = Starred(albums: [album], songs: [two])
+        let starred = Starred(songs: [two])
         favorites.removedAll(starred)
-        #expect(!favorites.needs(albumID: "a1"))
-        let next = favorites.plan(for: starred, index: &index, removing: true)
-        #expect(next.isEmpty)
+        #expect(favorites.plan(for: starred, index: DownloadIndex(), removing: true).isEmpty)
+    }
+
+    /// Version 1.0 wrote which albums had a heart, and whether that heart had brought them to the device.
+    @Test func keepsAlbumsThatAnOlderVersionDownloaded() throws {
+        let old = #"{"songs":["s2"],"albums":{"a1":true},"owned":{"s1":"a1","s2":"a2","s3":"a1"}}"#
+        var favorites = try JSONDecoder().decode(FavoriteDownloads.self, from: Data(old.utf8))
+        #expect(favorites.plan(for: Starred(), index: DownloadIndex(), removing: true).removedSongs == ["s2"])
+        let again = try JSONDecoder().decode(FavoriteDownloads.self, from: JSONEncoder().encode(favorites))
+        #expect(again == favorites)
     }
 
     @Test func adoptsTagsForOlderDownloads() {

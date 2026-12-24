@@ -38,7 +38,7 @@ Subsonic API uses to sign in. Signing out deletes it.
 
 ### Where are playlists and favorites stored?
 
-On your server. Favorites are Navidrome's starred items. Other clients see the
+On your server. Favorites are Navidrome's starred songs. Other clients see the
 same playlists and the same hearts.
 
 ### Can I use it without a connection?
@@ -88,8 +88,8 @@ screen, so that screen is a build option. See
 ### Why does an album have no stars?
 
 Stars are off until you turn on **Popular songs** in Settings. After that, an album
-stays without them when its files have no MusicBrainz tags, or when almost nobody
-on ListenBrainz has played it. See [Popular songs](using-backwater.md#popular-songs).
+stays without them when it has fewer than four songs, when ListenBrainz does not
+recognize them, or when almost nobody there has played it. See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?
 

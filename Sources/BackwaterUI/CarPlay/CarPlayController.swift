@@ -382,10 +382,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private func showPlaylist(_ playlist: Playlist) async {
         let songs = (try? await model.library.playlistDetail(id: playlist.id))?.songs ?? []
-        // Albums with a heart have no other place in the car.
-        let albums = playlist.isFavorites ? Array(model.library.starred.albums.prefix(max(4, CPListTemplate.maximumItemCount / 4))) : []
-        await pushNow(songList(title: playlist.name, songs: songs, after: section(String(localized: "Albums"), albums.map { albumItem($0) }),
-                               actions: songs.isEmpty ? [] : playActions { songs }))
+        await pushNow(songList(title: playlist.name, songs: songs, actions: songs.isEmpty ? [] : playActions { songs }))
     }
 
     private func showArtist(_ artist: Artist) async {

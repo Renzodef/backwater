@@ -474,9 +474,9 @@ public final class AppModel {
 
     public func download(album: Album) async {
         guard let detail = try? await library.albumDetail(id: album.id) else { return }
-        releaseFavorites(songs: detail.songs, albumID: album.id)
+        releaseFavorites(songs: detail.songs)
         downloads.download(album: detail)
-        if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, albumID: album.id) }
+        if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, on: detail.album) }
         await library.cacheLyrics(for: detail.songs)
     }
 

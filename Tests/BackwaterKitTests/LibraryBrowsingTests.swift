@@ -23,8 +23,6 @@ private let albums = [
 
 private var facts: LibraryFacts {
     var facts = LibraryFacts(today: today, calendar: calendar)
-    facts.favoriteAlbums = ["new", "silent"]
-    facts.favoriteArtists = ["b"]
     facts.downloadedAlbums = ["new"]
     facts.downloadedSongs = ["1"]
     return facts
@@ -35,7 +33,6 @@ private var facts: LibraryFacts {
 
     @Test func showsWhatEachFilterSays() {
         #expect(ids([]).count == 4)
-        #expect(ids([.favorites]) == ["new", "silent"])
         #expect(ids([.downloaded]) == ["new"])
         #expect(ids([.neverPlayed]) == ["silent"])
         #expect(ids([.notPlayedLately]) == ["old"])
@@ -45,7 +42,7 @@ private var facts: LibraryFacts {
 
     @Test func addsUpDifferentFiltersAndWidensEqualOnes() {
         #expect(ids([.decade(1990), .decade(2020)]) == ["old", "new", "silent"])
-        #expect(ids([.decade(1990), .favorites]) == ["new"])
+        #expect(ids([.decade(1990), .downloaded]) == ["new"])
         #expect(ids([.genre("Jazz"), .decade(1990)]).isEmpty)
     }
 
@@ -55,20 +52,19 @@ private var facts: LibraryFacts {
         #expect(names([.neverPlayed]) == ["Beta"])
         #expect(names([.notPlayedLately]).isEmpty)
         #expect(names([.decade(1990)]) == ["Alpha"])
-        #expect(names([.favorites]) == ["Beta"])
     }
 
     @Test func ignoresFiltersThatPlaylistsDoNotHave() {
         var facts = facts
         facts.downloadedPlaylists = ["p2"]
         let playlists = [Playlist(id: "p1", name: "One"), Playlist(id: "p2", name: "Two")]
-        #expect(playlists.filtered(by: [.favorites, .decade(1990)], facts: facts).count == 2)
+        #expect(playlists.filtered(by: [.genre("Jazz"), .decade(1990)], facts: facts).count == 2)
         #expect(playlists.filtered(by: [.downloaded], facts: facts).map(\.id) == ["p2"])
     }
 
     @Test func suggestsOnlyFiltersWithSomethingToShow() {
         let all = LibraryFilter.suggestions(albums: albums, facts: facts)
-        #expect(all == [.favorites, .downloaded, .neverPlayed, .notPlayedLately, .decade(2020), .decade(1990), .genre("Doom Metal"), .genre("Jazz")])
+        #expect(all == [.downloaded, .neverPlayed, .notPlayedLately, .decade(2020), .decade(1990), .genre("Doom Metal"), .genre("Jazz")])
         #expect(LibraryFilter.suggestions(albums: [albums[3]], facts: LibraryFacts(today: today, calendar: calendar)).isEmpty)
     }
 

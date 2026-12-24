@@ -117,9 +117,9 @@ extension AppModel {
         player.glance.write()
     }
 
-    /// Artists that an assistant should learn to recognize, the ones with most albums first after the favorites.
+    /// Artists that an assistant should learn to recognize, those of favorite songs first and then the ones with most albums.
     public var spokenArtists: [String] {
-        let names = library.starred.artists.map(\.name) + visibleArtists.sorted { ($0.albumCount ?? 0) > ($1.albumCount ?? 0) }.map(\.name)
+        let names = library.starred.songs.compactMap(\.artist) + visibleArtists.sorted { ($0.albumCount ?? 0) > ($1.albumCount ?? 0) }.map(\.name)
         var seen = Set<String>()
         return Array(names.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }.prefix(500))
     }

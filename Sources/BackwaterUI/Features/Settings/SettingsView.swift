@@ -81,7 +81,7 @@ public struct SettingsView: View {
                     Toggle("Popular songs", isOn: $preferences.popularSongs)
                         .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
                 } footer: {
-                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download. Music without MusicBrainz tags gets no stars.")
+                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download.")
                 }
                 #if os(iOS)
                 SiriSection()

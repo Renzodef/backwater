@@ -8,13 +8,20 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var asked = 0
     var isDown = false
+    var namesAreDown = false
     var calls: Int { lock.withLock { asked } }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         lock.withLock { asked += 1 }
         if isDown { throw URLError(.notConnectedToInternet) }
-        let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: [String]]
-        let answer = (body?["recording_mbids"] ?? []).map { ["recording_mbid": $0, "total_listen_count": $0.hasSuffix("2") ? 5000 : 1000] as [String: Any] }
+        let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data())
+        let answer: [[String: Any]]
+        if let names = body as? [[String: String]] {
+            if namesAreDown { throw URLError(.timedOut) }
+            answer = names.enumerated().map { ["index": $0.offset, "recording_mbid": String(format: "00000000-0000-4000-8000-%012d", Int($0.element["recording_name"]!.suffix(1))!)] }
+        } else {
+            answer = ((body as? [String: [String]])?["recording_mbids"] ?? []).map { ["recording_mbid": $0, "total_listen_count": $0.hasSuffix("2") ? 5000 : 1000] }
+        }
         return (try JSONSerialization.data(withJSONObject: answer),
                 HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
@@ -24,6 +31,7 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
 @Suite struct PopularSongsTests: AppModelTesting {
     private let songs = (1...6).map { Song(id: "s\($0)", title: "Song \($0)", musicBrainzId: String(format: "00000000-0000-4000-8000-%012d", $0)) }
     private let transport = ListenTransport()
+    private func album(_ id: String) -> Album { Album(id: id, name: "Album \(id)", artist: "Artist") }
 
     private func model(paths: AppPaths = .temporary()) -> AppModel {
         AppModel(paths: paths, secrets: MemorySecretStore(), defaults: UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!,
@@ -33,53 +41,59 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     @Test func asksNobodyUntilItIsTurnedOn() async {
         let model = model()
         #expect(!model.preferences.popularSongs)
-        #expect(await model.popularSongs(of: songs, albumID: "a").isEmpty)
+        #expect(await model.popularSongs(of: songs, on: album("a")).isEmpty)
         #expect(transport.calls == 0)
         model.preferences.popularSongs = true
-        #expect(await model.popularSongs(of: songs, albumID: "a") == ["s2"])
+        #expect(await model.popularSongs(of: songs, on: album("a")) == ["s2"])
         #expect(transport.calls == 1)
         model.preferences.popularSongs = false
-        #expect(await model.popularSongs(of: songs, albumID: "a").isEmpty)
+        #expect(await model.popularSongs(of: songs, on: album("a")).isEmpty)
     }
 
     @Test func remembersTheAnswerAlsoOffline() async {
         let paths = AppPaths.temporary()
         let first = model(paths: paths)
         first.preferences.popularSongs = true
-        _ = await first.popularSongs(of: songs, albumID: "a")
+        _ = await first.popularSongs(of: songs, on: album("a"))
         // The app was closed and opened again.
         let second = model(paths: paths)
         second.preferences.popularSongs = true
-        #expect(await second.popularSongs(of: songs, albumID: "a") == ["s2"])
+        #expect(await second.popularSongs(of: songs, on: album("a")) == ["s2"])
         #expect(transport.calls == 1)
         second.preferences.offlineMode = true
-        #expect(await second.popularSongs(of: songs, albumID: "a") == ["s2"])
-        #expect(await second.popularSongs(of: songs, albumID: "b").isEmpty)
+        #expect(await second.popularSongs(of: songs, on: album("a")) == ["s2"])
+        #expect(await second.popularSongs(of: songs, on: album("b")).isEmpty)
         #expect(transport.calls == 1)
     }
 
     @Test func asksAgainWhenTheTagsChangeOrAMonthHasPassed() async {
         let model = model()
         model.preferences.popularSongs = true
-        let recordings = PopularSongs.recordings(of: songs)
-        let old = ListenCounts(checked: Date(timeIntervalSinceNow: -31 * 86_400), listens: Dictionary(uniqueKeysWithValues: recordings.map { ($0, $0.hasSuffix("3") ? 900 : 200) }))
+        let old = ListenCounts(checked: Date(timeIntervalSinceNow: -31 * 86_400), listens: Dictionary(uniqueKeysWithValues: songs.compactMap(\.musicBrainzId).map { ($0, $0.hasSuffix("3") ? 900 : 200) }))
         await model.library.cache.store(old, for: "listens.a")
         transport.isDown = true
-        #expect(await model.popularSongs(of: songs, albumID: "a") == ["s3"])
+        #expect(await model.popularSongs(of: songs, on: album("a")) == ["s3"])
         transport.isDown = false
-        #expect(await model.popularSongs(of: songs, albumID: "a") == ["s2"])
+        #expect(await model.popularSongs(of: songs, on: album("a")) == ["s2"])
         #expect(transport.calls == 2)
         var changed = songs
         changed[0].musicBrainzId = "00000000-0000-4000-8000-000000000012"
-        #expect(await model.popularSongs(of: changed, albumID: "a") == ["s1", "s2"])
+        #expect(await model.popularSongs(of: changed, on: album("a")) == ["s1", "s2"])
         #expect(transport.calls == 3)
     }
 
-    @Test func leavesAlbumsWithoutTagsAlone() async {
+    @Test func findsAlbumsWithoutTagsByName() async {
         let model = model()
         model.preferences.popularSongs = true
-        #expect(await model.popularSongs(of: songs.map { Song(id: $0.id, title: $0.title, musicBrainzId: "") }, albumID: "a").isEmpty)
-        #expect(transport.calls == 0)
+        let untagged = songs.map { Song(id: $0.id, title: $0.title, musicBrainzId: "") }
+        #expect(await model.popularSongs(of: untagged, on: album("a")) == ["s2"])
+        #expect(transport.calls == 2)
+        #expect(await model.popularSongs(of: untagged, on: album("a")) == ["s2"])
+        #expect(transport.calls == 2)
+        // Nothing to look for without an artist, or with too few songs to compare.
+        #expect(await model.popularSongs(of: untagged, on: Album(id: "b", name: "Album b")).isEmpty)
+        #expect(await model.popularSongs(of: Array(untagged.prefix(3)), on: album("c")).isEmpty)
+        #expect(transport.calls == 2)
     }
 
     private func taggedServer() async throws -> FakeServer {
@@ -93,11 +107,11 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     }
 
     /// What an album shows on a plane, after the system or the user has emptied the caches.
-    private func starsWithoutConnection(_ model: AppModel, album: String) async -> Set<String> {
+    private func starsWithoutConnection(_ model: AppModel, album id: String) async -> Set<String> {
         await model.clearLibraryData()
         model.preferences.offlineMode = true
         defer { model.preferences.offlineMode = false }
-        return await model.popularSongs(of: model.downloads.index.songs(inAlbum: album), albumID: album)
+        return await model.popularSongs(of: model.downloads.index.songs(inAlbum: id), on: album(id))
     }
 
     private func waitForDownload(_ model: AppModel, songs: Int) async {
@@ -152,18 +166,36 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await starsWithoutConnection(model, album: "a1") == ["a12"])
     }
 
-    @Test func comeWithAFavoriteAlbum() async throws {
+    @Test func comeWithADownloadedAlbumWithoutTags() async throws {
         let server = try await taggedServer()
-        server.update { $0.starredAlbums = ["a2"] }
+        server.update { $0.isTagged = false }
         let model = try await signedIn(server)
         model.preferences.popularSongs = true
-        model.setDownloadsFavorites(true)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
         await waitForDownload(model, songs: 5)
-        #expect(await eventually { transport.calls == 1 && !model.isKeepingPopularSongs })
-        #expect(await starsWithoutConnection(model, album: "a2") == ["a22"])
+        #expect(transport.calls == 2)
+        #expect(await starsWithoutConnection(model, album: "a1") == ["a12"])
+        #expect(transport.calls == 2)
     }
 
-    @Test func looksOnceAtADownloadWithoutTags() async throws {
+    @Test func comeForTaggedAlbumsWhileNamesAreNotAnswered() async throws {
+        let server = try await taggedServer()
+        server.update { $0.untagged = ["a1"] }
+        let model = try await signedIn(server)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        await waitForDownload(model, songs: 10)
+        transport.namesAreDown = true
+        model.preferences.popularSongs = true
+        await model.keepPopularSongs()
+        #expect(await !model.library.hasKeptListens(albumID: "a1"))
+        #expect(await model.library.hasKeptListens(albumID: "a2"))
+        transport.namesAreDown = false
+        await model.keepPopularSongs()
+        #expect(await model.library.hasKeptListens(albumID: "a1"))
+    }
+
+    @Test func looksOnceAtADownloadThatIsTooShort() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
         model.preferences.popularSongs = true

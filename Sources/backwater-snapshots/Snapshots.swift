@@ -68,6 +68,7 @@ enum Snapshots {
         await shot("27-popular", phone, dark: false, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("28-popular-dark", phone, dark: true, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("08-artist", phone, dark: false) { $0.path = [.artist(artist)] }
+        await shot("08-artist-picture", CGSize(width: 720, height: 560), dark: false, content: .picture(id: artist.coverArt ?? "", name: artist.name)) { _ in }
         await shot("09-playlists", phone, dark: false) { $0.show(.playlists) }
         await shot("10-playlist", phone, dark: true) { $0.path = [.playlist(playlist)] }
         await shot("11-favorites", phone, dark: false) { $0.path = [.playlist(favorites)] }
@@ -113,6 +114,7 @@ enum Snapshots {
         case root
         case settings([SettingsPage])
         case account
+        case picture(id: String, name: String)
     }
 
     static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false,
@@ -139,6 +141,8 @@ enum Snapshots {
             view = AnyView(SettingsView(path: path).environment(model).environment(router).tint(Theme.accent))
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
+        case .picture(let id, let name):
+            view = AnyView(PictureViewer(id: id, name: name).environment(model))
         }
         return view
             .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: top) }

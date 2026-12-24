@@ -281,17 +281,10 @@ private func date(_ year: Int, _ month: Int) -> Date {
 @Suite struct LibraryBrowsingTests: AppModelTesting {
     @Test func aHeartDoesNotMakeTheListAgain() async throws {
         let server = try await FakeServer()
-        server.update { $0.starredAlbums = ["a1"]; $0.extraArtist = true }
         let model = try await signedIn(server)
-        let before = model.listingInput(kind: .albums, filters: [])
-        let favorites = model.listingInput(kind: .albums, filters: [.favorites])
-        model.library.toggleStar(album: Album(id: "a2", name: "Album a2"))
-        #expect(model.listingInput(kind: .albums, filters: []) == before)
-        #expect(model.listingInput(kind: .albums, filters: [.favorites]) != favorites)
-        #expect(Listing(before).suggestions.contains(.favorites))
-        // The server does not list this artist among those with albums.
-        #expect(Listing(model.listingInput(kind: .artists, filters: [])).artists.map(\.id) == ["ar1"])
-        #expect(Listing(model.listingInput(kind: .artists, filters: [.favorites])).artists.map(\.id) == ["guest"])
+        let before = LibraryKind.allCases.filter { $0 != .playlists }.map { model.listingInput(kind: $0, filters: []) }
+        model.library.toggleStar(song: Song(id: "a11", title: "Song", albumId: "a1"))
+        #expect(LibraryKind.allCases.filter { $0 != .playlists }.map { model.listingInput(kind: $0, filters: []) } == before)
     }
 
     @Test func listsDownloadsWithTheFilter() async throws {
@@ -307,16 +300,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(all.suggestions.contains(.downloaded))
         #expect(Listing(model.listingInput(kind: .albums, filters: [.downloaded])).albums.map(\.id) == ["a1"])
         #expect(server.count("search3") == 0)
-    }
-
-    @Test func offersTheFavoritesFilterOnlyWhereItShowsSomething() async throws {
-        let server = try await FakeServer()
-        server.update { $0.starredSongs = ["a11"] }
-        let model = try await signedIn(server)
-        #expect(!Listing(model.listingInput(kind: .albums, filters: [])).suggestions.contains(.favorites))
-        model.library.toggleStar(album: Album(id: "a1", name: "Album a1"))
-        #expect(Listing(model.listingInput(kind: .albums, filters: [])).suggestions.contains(.favorites))
-        #expect(!Listing(model.listingInput(kind: .artists, filters: [])).suggestions.contains(.favorites))
     }
 
     @Test func artistsWithoutAPictureShowAnAlbum() async throws {

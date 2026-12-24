@@ -22,7 +22,6 @@ final class CarPlaySongList<ID: Hashable> {
     var actions: [CarPlayAction] = []
     var commands: [Command] = []
     var sectionsBefore: [CPListSection] = []
-    var sectionsAfter: [CPListSection] = []
     var header: String?
     var choosingTitle = String(localized: "Select")
     var showsArtwork = true
@@ -51,10 +50,9 @@ final class CarPlaySongList<ID: Hashable> {
         let isChoosing = ticked != nil
         let extra = controller.section(nil, controller.show(buttons(for: entries), above: template))
         let before = extra + (isChoosing ? [] : sectionsBefore)
-        let after = isChoosing ? [] : sectionsAfter
-        let others = (before + after).reduce(0) { $0 + $1.items.count }
+        let others = before.reduce(0) { $0 + $1.items.count }
         let rows = entries.prefix(max(1, CPListTemplate.maximumItemCount - others)).map { row($0, in: controller) }
-        template.updateSections(before + controller.section(isChoosing ? nil : header, rows) + after)
+        template.updateSections(before + controller.section(isChoosing ? nil : header, rows))
         template.trailingNavigationBarButtons = entries.isEmpty ? [] : [
             CPBarButton(title: isChoosing ? String(localized: "Done") : choosingTitle) { [weak self] _ in self?.setChoosing(!isChoosing) },
         ]

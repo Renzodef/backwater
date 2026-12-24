@@ -90,10 +90,6 @@ struct AlbumMenuItems: View {
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(album: album, shuffled: true) } }
         QueueButtons { await model.songs(of: album) }
         Divider()
-        Button(model.library.starredAlbums.contains(album.id) ? "Remove from favorites" : "Add to favorites",
-               systemImage: model.library.starredAlbums.contains(album.id) ? "heart.slash" : "heart") {
-            model.library.toggleStar(album: album)
-        }
         Button("Add to playlist…", systemImage: "text.badge.plus") {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
         }
@@ -140,15 +136,11 @@ struct SongMenuItems: View {
         }
         if showsAlbumLink {
             Divider()
-            if let albumID = song.albumId {
-                Button("Go to album", systemImage: "square.stack") {
-                    router.open(.album(Album(id: albumID, name: song.album ?? "", artist: song.artist, artistId: song.artistId, coverArt: song.coverArt)))
-                }
+            if let route = song.albumRoute {
+                Button("Go to album", systemImage: "square.stack") { router.open(route) }
             }
-            if let artistID = song.artistId {
-                Button("Go to artist", systemImage: "music.microphone") {
-                    router.open(.artist(Artist(id: artistID, name: song.artist ?? "")))
-                }
+            if let route = song.artistRoute {
+                Button("Go to artist", systemImage: "music.microphone") { router.open(route) }
             }
         }
         if let extra {

@@ -57,8 +57,7 @@ to jump to a year or a letter.
 
 Filters are in the same menu, and above the search field when you tap it:
 
-- **Favorites** and **Downloaded**,
-- **Never played** and **Not heard lately**,
+- **Downloaded**, **Never played** and **Not heard lately**,
 - decades and the genres you have most of.
 
 Two decades or two genres show both. Other filters narrow each other down.
@@ -66,16 +65,14 @@ Active filters stay visible above the list. Tap one to remove it.
 
 ### Favorites
 
-Tap the heart on a song, an album or an artist.
+Tap the heart on a song and it goes into **Favorites**, which is always the first
+playlist, with the newest heart on top. You can play it, download it and add songs
+to it like to any other playlist. It cannot be renamed or deleted. Swipe a song away
+and it loses its heart.
 
-Songs with a heart are in **Favorites**, which is always the first playlist, with
-the newest heart on top. You can play it, download it and add songs to it
-like to any other playlist. It cannot be renamed or deleted. Swipe a song away and
-it loses its heart.
-
-To see albums or artists with a heart, use the **Favorites** filter there.
-
-Hearts are Navidrome's "starred" items, so they appear in every other client too.
+Hearts are Navidrome's "starred" songs, so they appear in every other client too.
+Navidrome can also star albums and artists. Backwater does not show those stars and
+leaves them as they are.
 If you tap a heart while offline, the change is sent when the server is reachable
 again.
 
@@ -99,10 +96,17 @@ play button to hear it.
 On iPhone and iPad, tap the microphone to say what you want instead. The music
 pauses while Backwater listens.
 
+### Artists
+
+An artist's page has their albums, similar artists and a short biography when your
+server knows one. Tap the round picture to see it whole and large. Pinch or
+double-tap to look closer.
+
 ## The player
 
-The player shows the artwork, a scrubber and the transport controls. Two
-buttons at the bottom switch the panel:
+The player shows the artwork, a scrubber and the transport controls. Tap the artist
+to go to their page. Tap the cover, or the album name at the top, to go to the album.
+Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
@@ -162,12 +166,11 @@ music stays on your server. Downloads in progress, and any that failed, are show
 above the library with a button to retry.
 
 Tap the download button in **Favorites**, or turn on **Download favorites** in
-Settings, to keep them on the device: from then on a heart
-on a song or an album also downloads it. When you take the heart away, the
+Settings, to keep them on the device: from then on a heart also downloads the
+song. When you take the heart away, the
 download is removed at the next sync, unless you downloaded it yourself or a
 downloaded playlist needs it. A favorite whose download you remove by hand does
 not come back on its own. Tap the download button in Favorites to get it again.
-Favorite artists are not downloaded.
 
 When you change the server address, everything on the device stays, whatever the
 favorites on the new server are.
@@ -308,9 +311,11 @@ those you have opened before. When you turn the switch on, albums that are alrea
 downloaded get their stars too.
 
 Songs are recognized by the MusicBrainz recording in their tags, which programs
-like MusicBrainz Picard write. If more than one song in five has none, the album
-gets no stars. MusicBrainz sometimes lists one song under several recordings, so
-now and then a well-known song is missing its star.
+like MusicBrainz Picard write. If more than one song in five has none, Backwater
+looks the album up by the names of the artist, the album and its songs. When too many
+of those names are unknown, for example because they are spelled in another way, the
+album gets no stars. MusicBrainz sometimes lists one song under several recordings,
+so now and then a well-known song is missing its star.
 
 ### Quality
 
