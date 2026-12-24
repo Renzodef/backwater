@@ -65,7 +65,8 @@ public final class Player {
     @ObservationIgnored public var onTrackChange: (() -> Void)?
     @ObservationIgnored public var nowPlayingSubtitleOverride: String? { didSet { nowPlaying.refresh() } }
     @ObservationIgnored public var onLyricLineChange: (() -> Void)?
-    /// Shown instead of the cover in the car. The lock screen keeps the cover, see `LockScreenCover`.
+    /// Shown instead of the cover in the car and on the lock screen, because iOS has one picture for both.
+    /// With the real cover next to it as animated artwork, for the lock screen, karaoke went missing in the car.
     @ObservationIgnored public var nowPlayingArtworkOverride: CGImage? { didSet { nowPlaying.refresh() } }
 
     @ObservationIgnored private let engine = AVQueuePlayer()

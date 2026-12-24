@@ -86,9 +86,8 @@ like on the phone. It needs synced lyrics, and the button only appears when the
 song has them. The choice is remembered.
 
 iOS uses one picture of the current song for the car and for the phone. While
-karaoke is on, Backwater gives the lock screen the real cover separately, as
-animated artwork that does not move. Small players on the phone, such as the
-one in Control Center, may still show the picture with the lyrics.
+karaoke is on in the car, the lock screen and Control Center show the lyrics
+too. The cover returns when you turn karaoke off or the car disconnects.
 
 CarPlay does not let an audio app draw its own full screen, so karaoke uses the
 space of the cover.
@@ -107,5 +106,8 @@ build with the flag on, the lyrics are for your passengers.
 ## Status
 
 CarPlay, karaoke and the queue have been used in a real car up to build 8. The
-single page, editing the queue in the car and the separate lock screen cover
-are newer and have not been tried in a car yet.
+single page and editing the queue in the car are newer.
+
+Builds 9 to 16 gave the lock screen the real cover as animated artwork, to keep
+the lyrics off the phone. Karaoke then stopped showing in the car, so build 17
+went back to one picture for both.

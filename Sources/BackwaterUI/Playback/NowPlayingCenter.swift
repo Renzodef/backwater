@@ -17,7 +17,6 @@ final class NowPlayingCenter {
     private var installed = false
     private var artworkKey: ObjectIdentifier?
     private var artworkItem: MPMediaItemArtwork?
-    private var lockScreenCover: (cover: CGImage?, items: [String: MPMediaItemAnimatedArtwork])?
 
     init(player: Player) {
         self.player = player
@@ -109,25 +108,10 @@ final class NowPlayingCenter {
             artworkKey = nil
             artworkItem = nil
         }
-        if player.nowPlayingArtworkOverride != nil {
-            info.merge(coverForLockScreen()) { $1 }
-        } else {
-            lockScreenCover = nil
-        }
         return info
     }
 
-    /// The same items for the same cover, or the lock screen would start over with every line.
-    private func coverForLockScreen() -> [String: MPMediaItemAnimatedArtwork] {
-        let cover = player.artwork?.image
-        if let lockScreenCover, lockScreenCover.cover === cover { return lockScreenCover.items }
-        let items = LockScreenCover.items(cover: cover, palette: player.artwork?.palette ?? .neutral)
-        lockScreenCover = (cover, items)
-        return items
-    }
-
     func clear() {
-        lockScreenCover = nil
         let center = MPNowPlayingInfoCenter.default()
         center.nowPlayingInfo = nil
         #if os(macOS)
@@ -135,7 +119,7 @@ final class NowPlayingCenter {
         #endif
     }
 
-    nonisolated static func platformImage(_ image: CGImage) -> PlatformImage {
+    static func platformImage(_ image: CGImage) -> PlatformImage {
         #if canImport(UIKit)
         UIImage(cgImage: image)
         #else
