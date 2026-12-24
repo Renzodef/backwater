@@ -6,7 +6,8 @@
 - A [Navidrome](https://www.navidrome.org) server you can reach from the device.
 - Your Navidrome username and password.
 
-Backwater is not on the App Store yet. Build it from source as described in the
+Get Backwater for iPhone and iPad from the [App Store](https://apps.apple.com/app/id6850771382).
+For the Mac, or for the newest version, build it from source as described in the
 [README](../README.md#quick-start).
 
 ## Connecting

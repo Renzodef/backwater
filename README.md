@@ -75,11 +75,12 @@ server, on an iPhone and in a car with CarPlay, but it has spent little time on
 real devices. Siri, the widget and the watch app are the newest parts and the least
 tried. Expect rough edges, and please report what you find.
 
-It is not on the App Store. For now you build it yourself.
+Backwater for iPhone and iPad is free on the [App Store](https://apps.apple.com/app/id6850771382). The version there is 1.0. This page
+describes 1.1, which you can build yourself. The Mac app is not on the App Store.
 
 ## Quick start
 
-You need a Mac with Xcode 27 or later, and a Navidrome server.
+To build it you need a Mac with Xcode 27 or later, and a Navidrome server.
 
 ```sh
 git clone https://github.com/Renzodef/backwater.git

@@ -13,7 +13,8 @@ services, and it is quiet there.
 
 ### Is it on the App Store?
 
-Not yet. For now you build it from source. See the
+Yes, for iPhone and iPad, on the [App Store](https://apps.apple.com/app/id6850771382). It is
+free. The Mac app is not there: you build it from source. See the
 [README](../README.md#quick-start).
 
 ### Which servers does it work with?
