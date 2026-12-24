@@ -29,10 +29,16 @@ public struct ArtworkPalette: Equatable, Sendable {
     }
 
     public func backdrop(_ index: Int) -> Color {
-        let value = colors[index % colors.count]
-        let depth = luminance(value)
-        let toned = mix(value, SIMD3(0.04, 0.04, 0.05), depth > 0.28 ? min(0.82, 0.45 + depth * 0.5) : 0.35)
+        let toned = backdropValues(index)[0]
         return Color(red: toned.x, green: toned.y, blue: toned.z)
+    }
+
+    func backdropValues(_ indexes: Int...) -> [SIMD3<Double>] {
+        indexes.map { index in
+            let value = colors[index % colors.count]
+            let depth = luminance(value)
+            return mix(value, SIMD3(0.04, 0.04, 0.05), depth > 0.28 ? min(0.82, 0.45 + depth * 0.5) : 0.35)
+        }
     }
 
     private func luminance(_ value: SIMD3<Double>) -> Double {

@@ -125,6 +125,29 @@ the volume fades out during the last seconds.
 Playback continues when the app is in the background. The lock screen, Control
 Center and headphone buttons control it.
 
+### When the connection drops
+
+While a song plays, Backwater fetches the next ten and keeps them on the device
+until they have played. In a tunnel the music goes on with those. They are not
+downloads: they take no more than 800 MB and are deleted as the queue moves on. With
+Low Data Mode on, nothing is fetched ahead.
+
+If a song cannot go on, Backwater waits and takes it up again from the same second
+when your server answers. After about twenty seconds it moves on to a song of the
+queue that is on the device, if there is one. When the screen is locked and nothing
+has played for a while, iOS may put the app to sleep. Then press play yourself.
+
+### Continue on another device
+
+When you pause, change song or edit the queue, Backwater saves the queue on your
+server. Open the app on another device within a day, and a row in the place of the
+mini player offers to continue from the same second: **Continue from iPhone**. Tap
+it, or tap the cross to leave it. Nothing is offered while music plays.
+
+The server keeps one queue for each user, with the 150 songs around the current
+one. Other Navidrome apps that save it are offered too, under their own name. With
+[Play history](#play-history) turned off, Backwater neither saves nor reads it.
+
 Backwater tells the server what you played, so play counts and any scrobbling set
 up in Navidrome keep working. You can turn this off with [Play history](#play-history).
 
@@ -157,6 +180,56 @@ When the server cannot be reached, Backwater shows only what is on the device
 and says so at the top of the screen. You can also turn on **Offline mode** in
 Settings to stay on downloads on purpose, for example to save mobile data.
 
+## Siri
+
+Tap **Use with Siri** in Settings and allow it. Then ask, for example:
+
+- "Hey Siri, play Marea Bassa on Backwater"
+- "Hey Siri, play the album Field Recordings on Backwater"
+- "Hey Siri, play my playlist Slow Mornings on Backwater"
+- "Hey Siri, play jazz on Backwater"
+
+An artist or a genre plays shuffled, an album or a playlist in its order. Without a
+name, the music goes on from where it was. Siri needs to learn the names of your
+artists and playlists, which can take a while after you turn it on. Hey Siri works
+in the car too.
+
+The app you build yourself needs a paid developer account for this. See
+[Development](development.md#siri-the-widget-and-the-watch).
+
+The Shortcuts app has two actions, **Play or pause** and **Next song**. You can also
+give them to the Action button.
+
+## Widget
+
+![The small widget, and three screens of the watch app](assets/screenshots/widget-watch.png)
+
+Touch and hold the Home Screen, tap **Edit**, then **Add Widget**, and look for
+Backwater. The small one shows the cover and a play button, the medium one also skips to
+the next song. A round one with only the play button fits under the clock of the
+Lock Screen. When nothing was playing, the button starts your favorites.
+
+## Apple Watch
+
+The watch app installs with the iPhone app, or from the Watch app on the iPhone.
+Open Backwater on the iPhone once, so that the watch gets your server.
+
+**What plays on the iPhone** is the row marked **On iPhone**. It opens the cover with
+play, previous and next, and the Digital Crown sets the volume.
+
+**Music on the watch** plays without the iPhone. Tap **Add music**, then a playlist,
+your favorites or an album. The newest albums are listed, and the search finds the
+others. The watch downloads the files from your server over Wi-Fi, in their original
+quality, also while your wrist is down. It goes much faster on the charger. An album
+of large files can take a few hundred megabytes.
+
+Tap an album or a playlist to play it, then choose your headphones. Playlists and
+favorites follow the changes you make elsewhere. **Remove from this watch**
+frees the space.
+
+Songs played from the watch are not counted in your play history. When you sign out
+on the iPhone, the watch deletes its music too.
+
 ## Settings
 
 The first page has what you may want to change on the go. The rest is one tap
@@ -171,6 +244,7 @@ further.
 | Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
 | Even volume | On or off. See [below](#even-volume). |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
+| Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Downloads | **Download favorites**, downloads on mobile data, and a button to remove every download. |
 | Covers | A button to get every cover again, the size of the cache and its limit, and a button to clear it. |
 | Appearance | Follow the system, or always light or dark. |

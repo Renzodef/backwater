@@ -76,6 +76,9 @@ extension AppModel {
                 await updateFavoriteDownloads(removing: removing)
                 await keepPopularSongs()
             }
+            #if os(iOS)
+            SiriAccess.teach(self)
+            #endif
             Task { await checkConversion(after: trigger) }
         }
         return succeeded

@@ -122,6 +122,10 @@ struct RandomSongsBody: Decodable {
     var randomSongs: Songs
 }
 
+struct GenreSongsBody: Decodable {
+    var songsByGenre: RandomSongsBody.Songs
+}
+
 struct SearchBody: Decodable {
     struct Result: Decodable {
         @Lenient var artist: [Artist]
@@ -160,6 +164,17 @@ struct PlaylistBody: Decodable {
         }
     }
     var playlist: Payload
+}
+
+struct PlayQueueBody: Decodable {
+    struct Queue: Decodable {
+        @Lenient var entry: [Song]
+        var current: String?
+        var position: Double?
+        var changed: Date?
+        var changedBy: String?
+    }
+    var playQueue: Queue?
 }
 
 struct OptionalPlaylistBody: Decodable {

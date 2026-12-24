@@ -21,7 +21,8 @@ API = "https://api.appstoreconnect.apple.com"
 def load_config():
     path = Path(os.environ.get("BACKWATER_SIGNING_CONFIG", DEFAULT_CONFIG)).expanduser()
     config = json.loads(path.read_text())
-    missing = [key for key in ("key_id", "issuer_id", "key_path", "team_id", "app_id", "profile") if not config.get(key)]
+    missing = [key for key in ("key_id", "issuer_id", "key_path", "team_id", "app_id", "profile", "widget_profile", "watch_profile")
+               if not config.get(key)]
     if missing:
         sys.exit(f"{path} lacks: {', '.join(missing)}")
     config["key_path"] = str(Path(config["key_path"]).expanduser())
@@ -124,14 +125,16 @@ def main():
         "-derivedDataPath", BUILD / "DerivedData", "-archivePath", archive,
         f"CURRENT_PROJECT_VERSION={number}", "BACKWATER_SIGN_STYLE=Manual",
         f"BACKWATER_SIGN_IDENTITY={identity}", f"BACKWATER_TEAM={config['team_id']}",
-        f"BACKWATER_PROFILE={config['profile']}",
+        f"BACKWATER_PROFILE={config['profile']}", f"BACKWATER_WIDGET_PROFILE={config['widget_profile']}",
+        f"BACKWATER_WATCH_PROFILE={config['watch_profile']}",
         "BACKWATER_FEATURE_FLAGS=" + ("CARPLAY_LYRICS" if arguments.carplay_lyrics else ""),
-        *(["BACKWATER_IOS_ENTITLEMENTS=Config/Backwater-iOS-CarPlay.entitlements"] if config.get("carplay") else []))
+        *(["BACKWATER_IOS_ENTITLEMENTS=Config/Backwater-iOS-CarPlay.entitlements", "BACKWATER_SIRI=YES"] if config.get("carplay") else []))
 
     options.write_bytes(plistlib.dumps({
         "method": "app-store-connect", "destination": "upload", "teamID": config["team_id"],
         "signingStyle": "manual", "signingCertificate": identity,
-        "provisioningProfiles": {bundle_id: config["profile"]},
+        "provisioningProfiles": {bundle_id: config["profile"], bundle_id + ".widget": config["widget_profile"],
+                                 bundle_id + ".watchkitapp": config["watch_profile"]},
         "manageAppVersionAndBuildNumber": False, "uploadSymbols": True,
     }))
     print(f"build {number}: uploading")

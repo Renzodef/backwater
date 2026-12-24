@@ -1,0 +1,117 @@
+import BackwaterGlance
+import BackwaterKit
+import Foundation
+import Testing
+@testable import BackwaterUI
+@testable import BackwaterWatch
+
+@MainActor
+@Suite(.serialized) struct WatchTests: AppModelTesting {
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "watch-\(UUID().uuidString)")
+
+    private func account(_ server: FakeServer, id: UUID = UUID(), username: String = "listener") throws -> WristAccount {
+        WristAccount(id: id, addresses: [URL(string: "http://127.0.0.1:9")!, URL(string: server.url)!],
+                     credentials: try JSONEncoder().encode(SubsonicCredentials(username: username, password: "secret")))
+    }
+
+    /// A watch next to an iPhone where this account is signed in.
+    private func watch(_ account: WristAccount?, secrets: any SecretStore = MemorySecretStore()) async -> WatchModel {
+        let model = WatchModel(folder: folder, secrets: secrets, backgroundIdentifier: nil)
+        model.send = { _ in WristReply(state: WristState(isSignedIn: account != nil), account: account) }
+        await model.opened()
+        return model
+    }
+
+    private let album = WatchItem.album(Album(id: "a1", name: "Album a1"))
+
+    @Test func keepsAnAlbumAndPlaysItWithoutTheServer() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let secrets = MemorySecretStore()
+        let model = await watch(try account(server), secrets: secrets)
+        await model.loadChoices()
+        #expect(model.albums.map(\.title) == ["Album a1", "Album a2"])
+        #expect(await model.keep(album))
+        #expect(await eventually { model.music.missing.isEmpty })
+        #expect(model.music.progress(of: album) == (2, 2))
+
+        // Another day, far from everything.
+        server.update { $0.isDown = true }
+        let later = WatchModel(folder: folder, secrets: secrets, backgroundIdentifier: nil)
+        await later.opened()
+        #expect(later.account != nil)
+        let songs = later.music.songs(of: album)
+        #expect(songs.map(\.id) == ["a11", "a12"])
+        later.player.play(songs)
+        #expect(await eventually { later.player.isPlaying })
+        #expect(await eventually { later.player.current?.id == "a12" })
+        #expect(await eventually { !later.player.isPlaying && later.player.time == 0 })
+        later.player.stop()
+    }
+
+    @Test func finishesADownloadThatWasInterrupted() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let secrets = MemorySecretStore()
+        let account = try account(server)
+        let model = await watch(account, secrets: secrets)
+        server.update { $0.broken = ["stream"] }
+        #expect(await model.keep(album))
+        #expect(model.music.progress(of: album) == (0, 2))
+        try await Task.sleep(for: .milliseconds(300))
+        server.update { $0.broken = [] }
+        let later = await watch(account, secrets: secrets)
+        #expect(await eventually { later.music.progress(of: album) == (2, 2) })
+    }
+
+    @Test func removingMusicFreesItsSpaceButNotWhatAnotherListNeeds() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        server.update { $0.starredSongs = ["a11"] }
+        let model = await watch(try account(server))
+        await model.loadChoices()
+        let favorites = try #require(model.playlists.first)
+        #expect(favorites.isFavorites)
+        #expect(await model.keep(album))
+        #expect(await model.keep(favorites))
+        #expect(await eventually { model.music.missing.isEmpty })
+        model.remove(album)
+        #expect(model.music.index.count == 1)
+        #expect(model.music.songs(of: favorites).map(\.id) == ["a11"])
+        let files = folder.appending(path: "music/files")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.path).count == 1)
+
+        // The heart went away on the iPhone, so the song goes too.
+        server.update { $0.starredSongs = ["a22"] }
+        #expect(await model.keep(favorites))
+        #expect(await eventually { model.music.songs(of: favorites).map(\.id) == ["a22"] })
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.path).count == 1)
+    }
+
+    @Test func onlySigningOutEmptiesTheWatch() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let account = try account(server)
+        let model = await watch(account)
+        #expect(await model.keep(album))
+        #expect(await eventually { model.music.missing.isEmpty })
+
+        // An iPhone that was just restarted cannot tell yet who is signed in.
+        await model.take(WristState(isSignedIn: false))
+        #expect(model.music.index.count == 2)
+        // Signed out of something else, long ago.
+        await model.take(WristState(isSignedIn: true, signedOut: UUID()))
+        #expect(model.music.index.count == 2)
+        // The same person signed in once more.
+        let again = try self.account(server)
+        model.send = { _ in WristReply(state: WristState(isSignedIn: true), account: again) }
+        await model.greet()
+        #expect(model.account == again)
+        #expect(model.music.index.count == 2)
+
+        await model.take(WristState(isSignedIn: false, signedOut: again.id))
+        #expect(model.account == nil)
+        #expect(model.music.index.count == 0)
+        #expect(model.music.items.isEmpty)
+    }
+}

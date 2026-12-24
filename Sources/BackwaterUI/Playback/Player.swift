@@ -40,10 +40,18 @@ public final class Player {
         public var artwork: (Song) async -> LoadedArtwork? = { _ in nil }
         public var report: (Song, Bool) -> Void = { _, _ in }
         public var persist: (PlayerSnapshot) -> Void = { _ in }
+        /// The queue, the current song or the place where the music stopped is another one.
+        public var queueChanged: () -> Void = {}
         public var setStarred: (Song, Bool) -> Void = { _, _ in }
         public var isStarred: (Song) -> Bool = { _ in false }
         /// Runs before a song that failed is tried again, to find out whether another source is needed.
-        public var prepareRetry: (Song) async -> Void = { _ in }
+        /// False when the server does not answer, so trying again makes no sense yet.
+        public var prepareRetry: (Song) async -> Bool = { _ in true }
+        /// False when a song without a source stays without one, because the user wants to be offline.
+        public var canReturn: () -> Bool = { false }
+        public var isOnDevice: (Song) -> Bool = { _ in false }
+        /// Called every few seconds while music plays and enough of the current song is there.
+        public var fetchAhead: () -> Void = {}
         public var volume: (Song) -> Float = { _ in 1 }
         public var lyricsOffset: () -> TimeInterval = { 0 }
 
@@ -57,6 +65,8 @@ public final class Player {
     public private(set) var lyricIndex: Int?
     public private(set) var artwork: LoadedArtwork?
     public private(set) var failure: String?
+    /// The music goes on by itself as soon as the server answers.
+    public private(set) var isWaitingForConnection = false
     public private(set) var sleepTimer: SleepTimer?
     public let clock = PlaybackClock()
 
@@ -78,12 +88,19 @@ public final class Player {
     @ObservationIgnored private var reportedSubmission: UUID?
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private var retriedItem: UUID?
+    @ObservationIgnored private var startCount = 0
     @ObservationIgnored private var statusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     @ObservationIgnored private var trackTask: Task<Void, Never>?
+    @ObservationIgnored private var reconnection: Task<Void, Never>?
+    @ObservationIgnored private var lastFetchAhead = Date.distantPast
     @ObservationIgnored private var lastPersist = Date.distantPast
     @ObservationIgnored private var pendingSeek: TimeInterval?
     @ObservationIgnored private static let fadeDuration: TimeInterval = 8
+    /// Seconds of silence without a connection before a later song that is on the device plays instead.
+    @ObservationIgnored static var patience: TimeInterval = 20
+    @ObservationIgnored static var fetchAheadDelay: TimeInterval = 5
     @ObservationIgnored private lazy var nowPlaying = NowPlayingCenter(player: self)
+    @ObservationIgnored private(set) lazy var glance = GlanceWriter(player: self)
 
     public init() {
         engine.actionAtItemEnd = .advance
@@ -131,6 +148,10 @@ public final class Player {
     }
 
     public func sourcesChanged() {
+        if reconnection != nil, wantsToPlay, engine.timeControlStatus != .playing, let current = queue.current, hooks.url(current.song) != nil {
+            startCurrent(play: true, at: clock.time)
+            return
+        }
         refreshUpcoming()
         guard wantsToPlay, let item = engine.currentItem, let current = queue.current,
               itemIDs[ObjectIdentifier(item)] == current.id, engine.timeControlStatus != .playing,
@@ -138,14 +159,22 @@ public final class Player {
         startCurrent(play: true, at: clock.time)
     }
 
+    /// The next song is on the device now, so it is played from there. Too close to its start a change could be heard.
+    func fileReady(for song: Song) {
+        guard clock.duration - clock.time > 10, let next = queue.nextAutomatic, next.song.id == song.id, sleepTimer != .endOfSong,
+              let item = engine.items().last, itemIDs[ObjectIdentifier(item)] == next.id, item !== engine.currentItem,
+              isStale(item, for: next) else { return }
+        refreshUpcoming()
+    }
+
     // MARK: Queue commands
 
-    public func play(_ songs: [Song], startAt index: Int = 0, shuffled: Bool = false) {
+    public func play(_ songs: [Song], startAt index: Int = 0, shuffled: Bool = false, at position: TimeInterval = 0) {
         guard !songs.isEmpty else { return }
         let mode = queue.repeatMode
         queue.replace(with: songs, startAt: index, shuffled: shuffled)
         queue.repeatMode = mode
-        startByCommand()
+        startByCommand(at: position)
     }
 
     public func playNext(_ songs: [Song]) {
@@ -251,6 +280,7 @@ public final class Player {
 
     public func pause() {
         wantsToPlay = false
+        stopWaiting()
         engine.pause()
         nowPlaying.refresh()
         persist(force: true)
@@ -289,6 +319,7 @@ public final class Player {
 
     public func stop() {
         wantsToPlay = false
+        stopWaiting()
         setSleepTimer(nil)
         engine.pause()
         clearEngine()
@@ -411,13 +442,15 @@ public final class Player {
         return new.isFileURL || old.scheme != new.scheme || old.host != new.host || old.port != new.port
     }
 
-    private func startByCommand() {
+    private func startByCommand(at position: TimeInterval = 0) {
         resetFailures()
         dropExpiredSleepTimer()
-        startCurrent(play: true)
+        startCurrent(play: true, at: position)
     }
 
     private func startCurrent(play: Bool, at position: TimeInterval = 0) {
+        stopWaiting()
+        startCount += 1
         clearEngine()
         pendingSeek = nil
         reportedSubmission = nil
@@ -430,6 +463,13 @@ public final class Player {
             return
         }
         guard let item = makeItem(current) else {
+            if play, hooks.canReturn() {
+                wantsToPlay = true
+                trackChanged()
+                clock.time = position
+                waitForConnection()
+                return
+            }
             failure = String(localized: "This song is not available offline.")
             wantsToPlay = false
             trackChanged()
@@ -523,11 +563,16 @@ public final class Player {
         if retriedItem != id {
             retriedItem = id
             guard let song = currentSong else { return }
+            let start = startCount
             Task {
-                await hooks.prepareRetry(song)
-                // A command given in the meantime has already started something else.
-                guard retriedItem == id, queue.current?.id == id else { return }
-                startCurrent(play: wantsToPlay, at: clock.time)
+                let isConnected = await hooks.prepareRetry(song)
+                // A command or a new address in the meantime has already started something else.
+                guard retriedItem == id, queue.current?.id == id, startCount == start else { return }
+                if isConnected || !wantsToPlay || !hooks.canReturn() {
+                    startCurrent(play: wantsToPlay, at: clock.time)
+                } else {
+                    waitForConnection()
+                }
             }
             return
         }
@@ -541,9 +586,68 @@ public final class Player {
     }
 
     private func itemStalled(_ item: AVPlayerItem?) {
-        guard let item, let current = queue.current, itemIDs[ObjectIdentifier(item)] == current.id,
-              isStale(item, for: current) else { return }
-        startCurrent(play: wantsToPlay, at: clock.time)
+        guard let item, let current = queue.current, itemIDs[ObjectIdentifier(item)] == current.id else { return }
+        if isStale(item, for: current) {
+            startCurrent(play: wantsToPlay, at: clock.time)
+        } else if wantsToPlay, !isWaitingForConnection {
+            // Often the rest of the song arrives a moment later by itself.
+            waitForConnection(after: 8)
+        }
+    }
+
+    /// Asks for the server again and again, and goes on from the same place when it answers.
+    /// When that takes long and a later song of the queue is on the device, that one plays instead of silence.
+    private func waitForConnection(after delay: TimeInterval = 3) {
+        guard let current = queue.current else { return }
+        stopWaiting()
+        // Without a source nothing can come by itself. After a stall the engine may still get the rest.
+        if engine.currentItem == nil || engine.currentItem?.status == .failed { showWaiting() }
+        AudioSessionBridge.holdBackgroundTime()
+        reconnection = Task { [weak self] in
+            let start = Date()
+            var delay = delay
+            while true {
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, !Task.isCancelled, wantsToPlay, queue.current?.id == current.id else { return }
+                if engine.timeControlStatus == .playing { return stopWaiting() }
+                let isConnected = await hooks.prepareRetry(current.song)
+                guard !Task.isCancelled else { return }
+                if engine.timeControlStatus == .playing { return stopWaiting() }
+                if isConnected {
+                    retriedItem = nil
+                    return startCurrent(play: true, at: clock.time)
+                }
+                showWaiting()
+                if Date().timeIntervalSince(start) >= Self.patience, let next = queue.upNext.first(where: { self.hooks.isOnDevice($0.song) }) {
+                    queue.jump(to: next.id)
+                    return startByCommand()
+                }
+                delay = min(delay * 1.5, 20)
+            }
+        }
+    }
+
+    private func showWaiting() {
+        guard !isWaitingForConnection else { return }
+        isWaitingForConnection = true
+        failure = String(localized: "No connection. The music goes on by itself when it is back.")
+        nowPlaying.refresh()
+    }
+
+    private func stopWaiting() {
+        guard reconnection != nil else { return }
+        reconnection?.cancel()
+        reconnection = nil
+        isWaitingForConnection = false
+        AudioSessionBridge.releaseBackgroundTime()
+    }
+
+    /// The whole song, or at least the next minute, is there.
+    private var isWellBuffered: Bool {
+        guard let item = engine.currentItem, engine.timeControlStatus == .playing else { return false }
+        if (item.asset as? AVURLAsset)?.url.isFileURL == true { return true }
+        let end = item.loadedTimeRanges.map { $0.timeRangeValue.end.seconds }.max() ?? 0
+        return end >= min(clock.time + 60, clock.duration - 1)
     }
 
     private func engineItemChanged() {
@@ -579,6 +683,11 @@ public final class Player {
         updateLyricIndex()
         submitIfNeeded(force: false)
         persist(force: false)
+        // Not at once, so looking for something to hear does not fetch ten songs each time.
+        if seconds > Self.fetchAheadDelay, Date().timeIntervalSince(lastFetchAhead) > Self.fetchAheadDelay, isWellBuffered {
+            lastFetchAhead = Date()
+            hooks.fetchAhead()
+        }
     }
 
     private func updateLyricIndex() {
@@ -635,6 +744,7 @@ public final class Player {
     private func persist(force: Bool) {
         guard force || Date().timeIntervalSince(lastPersist) > 10 else { return }
         lastPersist = Date()
+        if force { hooks.queueChanged() }
         hooks.persist(PlayerSnapshot(queue: queue, position: clock.time))
     }
 }

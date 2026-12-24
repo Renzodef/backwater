@@ -5,12 +5,12 @@
 <h1 align="center">Backwater</h1>
 
 <p align="center">
-  <strong>A quiet music player for your own Navidrome server, on iPhone, iPad, Mac and CarPlay.</strong>
+  <strong>A quiet music player for your own Navidrome server, on iPhone, iPad, Mac, Apple Watch and CarPlay.</strong>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Renzodef/backwater" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platforms-iOS%2026%20%C2%B7%20iPadOS%2026%20%C2%B7%20macOS%2026-informational" alt="Platforms: iOS 26, iPadOS 26, macOS 26">
+  <img src="https://img.shields.io/badge/platforms-iOS%2026%20%C2%B7%20iPadOS%2026%20%C2%B7%20macOS%2026%20%C2%B7%20watchOS%2026-informational" alt="Platforms: iOS 26, iPadOS 26, macOS 26, watchOS 26">
   <img src="https://img.shields.io/badge/server-Navidrome-0f6e62" alt="Server: Navidrome">
 </p>
 
@@ -38,7 +38,12 @@ with no account, no analytics and no service in the middle.
   genre. They work together, with search and with every order.
 - **Playback that keeps going.** Background audio, lock screen and Control
   Center controls, AirPlay, a queue you can edit, shuffle, repeat, even
-  volume and a sleep timer.
+  volume and a sleep timer. The next songs are fetched ahead, so a tunnel does not
+  stop the music.
+- **Start here, go on there.** Pause on the iPhone and the Mac offers to continue
+  from the same second. The queue travels through your own server.
+- **Siri, a widget and Apple Watch.** Ask Siri for an artist, start the music from
+  the Home Screen, or leave the iPhone at home with an album on your wrist.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line when your
   server has timings. Tap a line to jump to it, and adjust the timing if your
   headphones or your car run late.
@@ -67,7 +72,8 @@ app tries to be, which is calm, and a little out of the way.
 
 Backwater is new. It builds, passes its tests and plays from a real Navidrome
 server, on an iPhone and in a car with CarPlay, but it has spent little time on
-real devices. Expect rough edges, and please report what you find.
+real devices. Siri, the widget and the watch app are the newest parts and the least
+tried. Expect rough edges, and please report what you find.
 
 It is not on the App Store. For now you build it yourself.
 
@@ -92,7 +98,7 @@ No server at hand? Tap **Try the public demo server** on the first screen.
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Connecting to your server, the home network address, the demo server, signing out |
-| [Using Backwater](docs/using-backwater.md) | The library, play history, zoom, filters, search, playlists, the player, lyrics, downloads, settings, the Mac app |
+| [Using Backwater](docs/using-backwater.md) | The library, play history, zoom, filters, search, playlists, the player, lyrics, downloads, the shared queue, Siri, the widget, Apple Watch, settings, the Mac app |
 | [CarPlay](docs/carplay.md) | What you get in the car, the Apple entitlement, and why lyrics are a build option |
 | [Development](docs/development.md) | Project layout, building, tests, the screenshot tool, translations, build settings |
 | [Design notes](docs/design.md) | The visual language and the reasons behind it |

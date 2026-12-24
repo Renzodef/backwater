@@ -68,6 +68,16 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         }
     }
 
+    /// What plays next by itself. When one song repeats, that is the song itself.
+    public func upcoming(_ count: Int) -> [QueueItem] {
+        guard let currentIndex else { return [] }
+        return switch repeatMode {
+        case .one: [items[currentIndex]]
+        case .all: Array((upNext + items[..<currentIndex]).prefix(count))
+        case .off: Array(upNext.prefix(count))
+        }
+    }
+
     public mutating func replace(with songs: [Song], startAt index: Int = 0, shuffled: Bool = false) {
         var generator = SystemRandomNumberGenerator()
         replace(with: songs, startAt: index, shuffled: shuffled, using: &generator)
@@ -201,4 +211,14 @@ public struct PlayQueue: Codable, Equatable, Sendable {
             items[index].song = song
         }
     }
+}
+
+/// The queue that the server keeps for a user, whichever app saved it last.
+public struct SavedQueue: Equatable, Sendable {
+    public var songs: [Song]
+    public var currentID: String?
+    public var position: TimeInterval
+    public var changed: Date?
+    /// The name of the app that saved it.
+    public var changedBy: String?
 }

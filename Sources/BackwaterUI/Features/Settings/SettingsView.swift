@@ -83,6 +83,9 @@ public struct SettingsView: View {
                 } footer: {
                     Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download. Music without MusicBrainz tags gets no stars.")
                 }
+                #if os(iOS)
+                SiriSection()
+                #endif
                 Section {
                     NavigationLink(value: SettingsPage.downloads) {
                         LabeledContent("Downloads") { ByteCount(bytes: model.downloads.index.totalBytes) }

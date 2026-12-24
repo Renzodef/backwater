@@ -1,3 +1,4 @@
+import BackwaterGlance
 import BackwaterUI
 import SwiftUI
 
@@ -6,6 +7,10 @@ struct BackwaterApp: App {
     #if os(iOS)
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     #endif
+
+    init() {
+        PlaybackActions.perform = { await AppModel.shared.perform($0) }
+    }
 
     var body: some Scene {
         WindowGroup {

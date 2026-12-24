@@ -360,11 +360,21 @@ public final class LibraryStore {
 
     public func songs(forArtist artist: Artist) async -> [Song] {
         guard let detail = try? await artistDetail(id: artist.id) else { return [] }
-        var result: [Song] = []
-        for album in detail.albums.sorted(by: SortChoice(key: .year, ascending: true)) {
-            result += await songs(forAlbum: album)
+        let albums = detail.albums.sorted(by: SortChoice(key: .year, ascending: true))
+        // A few at a time, because someone may be waiting for a long discography.
+        var result: [Int: [Song]] = [:]
+        await withTaskGroup(of: (Int, [Song]).self) { group in
+            for (index, album) in albums.enumerated() {
+                if index >= 4, let (done, songs) = await group.next() { result[done] = songs }
+                group.addTask { (index, await self.songs(forAlbum: album)) }
+            }
+            for await (done, songs) in group { result[done] = songs }
         }
-        return result
+        return albums.indices.flatMap { result[$0] ?? [] }
+    }
+
+    func songs(ofGenre genre: String) async -> [Song] {
+        (try? await client?.songs(ofGenre: genre)) ?? []
     }
 
     // MARK: Favourites

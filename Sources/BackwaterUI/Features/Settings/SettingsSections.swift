@@ -370,3 +370,26 @@ struct AboutLine: View {
         .padding(.top, Theme.Space.large)
     }
 }
+
+#if os(iOS)
+/// Only there until someone has decided, because after that the choice is in the settings of iOS.
+struct SiriSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var canAsk = SiriAccess.canAsk
+
+    var body: some View {
+        if canAsk {
+            Section {
+                Button("Use with Siri") {
+                    Task {
+                        await SiriAccess.ask(for: model)
+                        canAsk = SiriAccess.canAsk
+                    }
+                }
+            } footer: {
+                Text("Say “Play” with an artist, an album or a playlist, then “on Backwater”. Siri learns the names of your artists and playlists.")
+            }
+        }
+    }
+}
+#endif

@@ -1,9 +1,9 @@
 # Working in this repository
 
-- Core logic goes in `Sources/BackwaterKit` with unit tests. Views, playback and platform code go in `Sources/BackwaterUI`. The `App` target stays a thin shell.
+- Core logic goes in `Sources/BackwaterKit` with unit tests. Views, playback and platform code go in `Sources/BackwaterUI`, the watch app in `Sources/BackwaterWatch`. The `App`, `Widget` and `Watch` targets stay thin shells.
 - Run `swift test`, then build the `Backwater` scheme for `generic/platform=iOS` and `generic/platform=macOS` before committing.
 - Views that have both inputs and `@State` need an explicit `init`. Keep `@State` private and seed it in `init` without a default at the declaration.
-- Every user-facing string needs an Italian entry in `App/Localizable.xcstrings`.
+- Every user-facing string needs an Italian entry: `App/Localizable.xcstrings` for the app, `Widget/` and `Watch/` have their own catalogue.
 - Use `Theme` colours, spacing and type. Do not add a second accent colour.
 - Demo and test data must be invented. No real artists, albums or personal details.
 - Never commit signing material: keys, certificates, provisioning profiles, export options.

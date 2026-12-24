@@ -259,6 +259,27 @@ public struct SubsonicClient: Sendable {
         ])
     }
 
+    public func songs(ofGenre genre: String, count: Int = 200) async throws -> [Song] {
+        try await body("getSongsByGenre", [URLQueryItem(name: "genre", value: genre), URLQueryItem(name: "count", value: String(count))],
+                       as: GenreSongsBody.self).songsByGenre.song
+    }
+
+    // MARK: Shared queue
+
+    public func savePlayQueue(songIDs: [String], currentID: String, position: TimeInterval) async throws {
+        _ = try await send("savePlayQueue", songIDs.map { URLQueryItem(name: "id", value: $0) } + [
+            URLQueryItem(name: "current", value: currentID),
+            URLQueryItem(name: "position", value: String(Int(max(0, position) * 1000))),
+        ])
+    }
+
+    /// Nil when nothing was saved yet.
+    public func playQueue() async throws -> SavedQueue? {
+        guard let queue = try await send("getPlayQueue", as: PlayQueueBody.self).body?.playQueue, !queue.entry.isEmpty else { return nil }
+        return SavedQueue(songs: queue.entry, currentID: queue.current, position: (queue.position ?? 0) / 1000,
+                          changed: queue.changed, changedBy: queue.changedBy)
+    }
+
     // MARK: Media URLs
 
     public func needsTranscoding(_ song: Song) -> Bool {

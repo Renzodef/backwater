@@ -27,6 +27,7 @@ enum Snapshots {
         } else {
             if !arguments.contains("--karaoke") { await catalogue() }
             if only.isEmpty { await karaoke() }
+            if !arguments.contains("--karaoke") { await glances() }
         }
     }
 
@@ -98,6 +99,8 @@ enum Snapshots {
         await shot("17-onboarding", phone, dark: false, signedOut: true) { _ in }
         await shot("18-onboarding-dark", phone, dark: true, signedOut: true) { _ in }
 
+        await shot("29-continue", phone, dark: false, prepare: BackwaterPreview.leaveQueue) { _ in }
+        await shot("36-mac-continue", desktop, dark: true, layout: .regular, prepare: BackwaterPreview.leaveQueue) { _ in }
         await shot("30-mac-home", desktop, dark: false, layout: .regular) { _ in }
         await shot("31-mac-home-dark", desktop, dark: true, layout: .regular) { _ in }
         await shot("32-mac-album", desktop, dark: false, layout: .regular) { $0.path = [.album(album)] }

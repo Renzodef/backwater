@@ -21,8 +21,10 @@ of your library. Deleting the app removes its files as well.
 Backwater sends requests to the server you type in, and nowhere else unless you
 turn on [Popular songs](#popular-songs). They contain your username and the
 token, and what the feature needs: what you play, search and download, your
-playlists and your hearts. If your server keeps a play history and the switch
-in the settings is on, Backwater also reports the songs you play.
+playlists and your hearts. If the **Play history** switch in the settings is on,
+Backwater also reports the songs you play, and saves your queue there so that you can
+go on with it on another device. With the queue goes the kind of device, such as
+"iPhone", and four random characters that tell two of the same kind apart.
 
 Whoever runs the server decides what it stores and whether it passes anything
 on. To see or delete that data, ask them.
@@ -47,6 +49,23 @@ Backwater sends no cookies. What ListenBrainz does with requests is in the
 The answers are kept on your device, with the copy of your library and with your
 downloads. After a month Backwater asks again when you open the album.
 Turn the switch off and the requests stop.
+
+## Siri
+
+If you allow Backwater to work with Siri, it gives the system the names of your
+artists and playlists, so that Siri can recognize them. Apple handles them, and what
+you ask Siri, under [its privacy policy](https://www.apple.com/legal/privacy/).
+Signing out removes the names. You can withdraw the permission in the system settings.
+
+## Widget and Apple Watch
+
+The widget shows the title, the artist and the cover of the last song. The app hands
+them over through the keychain of the device.
+
+The watch app gets the addresses of your server, your username and the token from
+your iPhone, directly from one device to the other, and keeps them in its own
+keychain. After that it asks your server by itself. The music you put on the watch
+stays there until you remove it or sign out on the iPhone.
 
 ## Microphone and speech
 

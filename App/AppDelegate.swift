@@ -1,5 +1,6 @@
 #if os(iOS)
 import BackwaterUI
+import Intents
 import UIKit
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -8,7 +9,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #if CARPLAY_LYRICS
         CarPlayLyrics.install()
         #endif
+        WristLink.open(for: .shared)
         return true
+    }
+
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        intent is INPlayMediaIntent ? SiriPlayback(model: .shared) : nil
     }
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,

@@ -122,12 +122,6 @@ public final class DownloadManager {
     }
 
     /// Errors arrive as JSON or XML, often with a successful status.
-    nonisolated static func isMedia(_ response: URLResponse?) -> Bool {
-        guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else { return false }
-        let type = response.value(forHTTPHeaderField: "Content-Type") ?? ""
-        return !type.contains("json") && !type.contains("xml")
-    }
-
     // MARK: State
 
     public func state(for songID: String) -> DownloadState {
@@ -386,7 +380,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard DownloadManager.isMedia(downloadTask.response) else { return }
+        guard downloadTask.response?.isMedia == true else { return }
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         let target = staging.appending(path: UUID().uuidString)
         guard (try? FileManager.default.moveItem(at: location, to: target)) != nil else { return }

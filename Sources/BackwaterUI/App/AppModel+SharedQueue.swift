@@ -1,0 +1,113 @@
+import BackwaterKit
+import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// Music that was playing somewhere else and can go on here.
+public struct QueueElsewhere: Equatable, Sendable {
+    var songs: [Song]
+    var index: Int
+    var position: TimeInterval
+    var client: String
+    var changed: Date
+
+    var song: Song { songs[index] }
+
+    /// The kind of device for Backwater, or the name of another app.
+    var place: String {
+        let words = client.split(separator: " ")
+        guard words.first == "Backwater", words.count > 2 else { return client }
+        return words.dropFirst().dropLast().joined(separator: " ")
+    }
+
+    var symbol: String {
+        switch place {
+        case "iPhone": "iphone"
+        case "iPad": "ipad"
+        case "Mac": "macbook"
+        case "Apple Watch": "applewatch"
+        default: "music.note.list"
+        }
+    }
+}
+
+@MainActor
+enum ThisDevice {
+    static var kind: String {
+        #if os(iOS)
+        if ProcessInfo.processInfo.isiOSAppOnMac { return "Mac" }
+        return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        #else
+        return "Mac"
+        #endif
+    }
+}
+
+extension AppModel {
+    /// An address has a limited length, so the server gets the songs around the current one.
+    private static let sharedHistory = 20
+    private static let sharedCount = 150
+    /// Older music is not worth asking about.
+    private static let sharedAge: TimeInterval = 86_400
+
+    /// Tells the server which device it is, so each one knows its own queue from the others.
+    private var queueClient: SubsonicClient? {
+        guard let client = library.client else { return nil }
+        return SubsonicClient(baseURL: client.baseURL, credentials: client.credentials,
+                              clientName: "Backwater \(ThisDevice.kind) \(preferences.deviceTag)")
+    }
+
+    /// The queue changed here, or the music was paused. Several changes in a row are sent once.
+    func queueChanged() {
+        if queueElsewhere != nil { queueElsewhere = nil }
+        guard preferences.scrobble, !isPreview else { return }
+        hasQueueToShare = true
+        shareQueue(after: .seconds(1))
+    }
+
+    func shareQueue(after delay: Duration = .zero) {
+        guard hasQueueToShare else { return }
+        shareTask?.cancel()
+        shareTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled, !isOffline, let client = queueClient, let current = player.queue.current else { return }
+            let queue = player.queue
+            let songs = queue.history.suffix(Self.sharedHistory) + [current] + queue.upNext.prefix(Self.sharedCount - Self.sharedHistory)
+            hasQueueToShare = false
+            do {
+                try await client.savePlayQueue(songIDs: songs.map(\.song.id), currentID: current.song.id, position: player.clock.time)
+            } catch SubsonicError.unreachable {
+                hasQueueToShare = true
+            } catch {}
+        }
+    }
+
+    /// Looks for music that was left on another device. Nothing is offered while something plays here.
+    func lookForQueueElsewhere() async {
+        guard phase == .ready, preferences.scrobble, !isPreview, !isOffline, !player.intendsToPlay, !hasQueueToShare, let client = queueClient,
+              Date().timeIntervalSince(lastQueueCheck) > 30 else { return }
+        lastQueueCheck = Date()
+        guard let saved = try? await client.playQueue(), !player.intendsToPlay, !hasQueueToShare else { return }
+        queueElsewhere = offer(saved, ownClient: client.clientName)
+    }
+
+    private func offer(_ saved: SavedQueue, ownClient: String) -> QueueElsewhere? {
+        guard let client = saved.changedBy, client != ownClient, let changed = saved.changed,
+              changed > preferences.dismissedQueue ?? .distantPast, Date().timeIntervalSince(changed) < Self.sharedAge,
+              let index = saved.songs.firstIndex(where: { $0.id == saved.currentID }) ?? saved.songs.indices.first else { return nil }
+        return QueueElsewhere(songs: saved.songs, index: index, position: saved.position, client: client, changed: changed)
+    }
+
+    func continueFromElsewhere() {
+        guard let offer = queueElsewhere else { return }
+        queueElsewhere = nil
+        preferences.dismissedQueue = offer.changed
+        player.play(offer.songs, startAt: offer.index, at: offer.position)
+    }
+
+    func dismissQueueElsewhere() {
+        preferences.dismissedQueue = queueElsewhere?.changed
+        queueElsewhere = nil
+    }
+}

@@ -193,6 +193,132 @@ import Testing
         model.player.stop()
     }
 
+    /// Seconds are short here, so that nobody has to wait for them.
+    private func hurry(fetchAhead: TimeInterval = 0.2, patience: TimeInterval = 20) {
+        Player.fetchAheadDelay = fetchAhead
+        Player.patience = patience
+    }
+
+    @Test func nextSongsPlayWithoutTheServer() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songsPerAlbum = 5; $0.songSeconds = 3 }
+        let model = try await signedIn(server)
+        hurry()
+        defer { Player.fetchAheadDelay = 5; Player.patience = 20; withExtendedLifetime(server) {} }
+        let songs = try await model.library.albumDetail(id: "a1").songs
+        model.player.play(songs)
+        #expect(await eventually { songs.dropFirst().allSatisfy { model.songsAhead.file(for: $0) != nil } })
+        server.update { $0.isDown = true }
+        model.isReachable = false
+        #expect(await eventually { model.player.currentSong?.id == "a13" && model.player.isPlaying })
+        #expect(model.player.failure == nil)
+        #expect(!model.downloads.index.contains("a12"))
+
+        // Another album takes their place.
+        server.update { $0.isDown = false }
+        model.isReachable = true
+        model.player.play(try await model.library.albumDetail(id: "a2").songs)
+        #expect(await eventually { songs.allSatisfy { model.songsAhead.file(for: $0) == nil } })
+        await model.signOut()
+        #expect(!FileManager.default.fileExists(atPath: model.paths.songsAhead.path))
+    }
+
+    @Test func waitsForTheServerAndGoesOnWithTheSameSong() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songsPerAlbum = 5; $0.songSeconds = 3 }
+        let model = try await signedIn(server)
+        hurry(fetchAhead: 100)
+        defer { Player.fetchAheadDelay = 5; withExtendedLifetime(server) {} }
+        let songs = try await model.library.albumDetail(id: "a1").songs
+        server.update { $0.isDown = true }
+        model.player.play(songs)
+        #expect(await eventually { model.player.isWaitingForConnection })
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(!model.isReachable)
+        server.update { $0.isDown = false }
+        await model.refreshConnection()
+        #expect(await eventually { model.player.isPlaying })
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(!model.player.isWaitingForConnection)
+
+        // Someone who stops the music does not want it to come back.
+        server.update { $0.isDown = true }
+        model.player.jump(to: model.player.queue.items[4].id)
+        #expect(await eventually { model.player.isWaitingForConnection })
+        model.player.pause()
+        server.update { $0.isDown = false }
+        await model.refreshConnection()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(!model.player.isPlaying && !model.player.isWaitingForConnection)
+        model.player.stop()
+    }
+
+    @Test func playsALaterSongThatIsOnTheDeviceWhenTheServerStaysAway() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 3 }
+        let model = try await signedIn(server)
+        hurry(fetchAhead: 100, patience: 0.1)
+        defer { Player.fetchAheadDelay = 5; Player.patience = 20; withExtendedLifetime(server) {} }
+        let stored = try await downloadedSongs(model)
+        let missing = try await model.library.albumDetail(id: "a2").songs
+        server.update { $0.isDown = true }
+        model.player.play(missing + stored)
+        #expect(await eventually { model.player.currentSong?.id == "a11" && model.player.isPlaying })
+        model.player.stop()
+    }
+
+    @Test func musicGoesOnOnAnotherDevice() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        server.update { $0.songsPerAlbum = 4; $0.songSeconds = 8 }
+        let phone = try await signedIn(server)
+        let mac = try await signedIn(server)
+        phone.player.play(try await phone.library.albumDetail(id: "a1").songs, startAt: 2)
+        #expect(await eventually { phone.player.isPlaying })
+        phone.player.seek(to: 5)
+        phone.player.pause()
+        #expect(await eventually { server.savedPosition >= 4900 })
+        await phone.lookForQueueElsewhere()
+        #expect(phone.queueElsewhere == nil)
+
+        await mac.lookForQueueElsewhere()
+        #expect(mac.queueElsewhere?.song.id == "a13")
+        #expect(mac.queueElsewhere?.songs.count == 4)
+        #expect(mac.queueElsewhere?.place == ThisDevice.kind)
+        mac.continueFromElsewhere()
+        #expect(await eventually { mac.player.isPlaying })
+        #expect(mac.player.currentSong?.id == "a13")
+        #expect(mac.player.clock.time > 4.9)
+        #expect(mac.queueElsewhere == nil)
+        mac.player.pause()
+        #expect(await eventually { !mac.hasQueueToShare })
+
+        // What someone does not want is not offered again, and what they start here takes its place.
+        phone.lastQueueCheck = .distantPast
+        #expect(await eventually { server.savedClient.hasSuffix(mac.preferences.deviceTag) })
+        await phone.lookForQueueElsewhere()
+        #expect(phone.queueElsewhere != nil)
+        phone.player.resume()
+        phone.player.next()
+        #expect(phone.queueElsewhere == nil)
+        phone.player.stop()
+        mac.player.stop()
+    }
+
+    @Test func keepsTheQueueToItselfWhenThePlayHistoryIsOff() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let model = try await signedIn(server)
+        model.preferences.scrobble = false
+        model.player.play(try await model.library.albumDetail(id: "a1").songs)
+        model.player.pause()
+        try await Task.sleep(for: .milliseconds(1300))
+        #expect(server.count("savePlayQueue") == 0)
+        await model.lookForQueueElsewhere()
+        #expect(server.count("getPlayQueue") == 0)
+        model.player.stop()
+    }
+
     @Test func finishesQuietlyWhenTheModelIsGone() async throws {
         let server = try await FakeServer()
         server.update { $0.delays["getLyricsBySongId"] = 0.4; $0.delays["getCoverArt"] = 0.4 }

@@ -1,0 +1,249 @@
+import BackwaterGlance
+import BackwaterKit
+import CoreGraphics
+import Foundation
+import ImageIO
+import Observation
+
+@MainActor
+@Observable
+public final class WatchModel {
+    public static let shared = WatchModel(
+        folder: ((try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory).appending(path: "Backwater"),
+        secrets: KeychainSecretStore(), backgroundIdentifier: WatchModel.backgroundIdentifier)
+    public nonisolated static let backgroundIdentifier = "app.backwater.watch.downloads"
+
+    public private(set) var isStarted = false
+    /// What the iPhone plays.
+    public private(set) var phone: WristState?
+    public internal(set) var isPhoneNear = false
+    public private(set) var account: WristAccount?
+    public private(set) var phoneCover: CGImage?
+    public let music: WatchMusic
+    public let player = WatchPlayer()
+
+    // What the server has, for choosing.
+    public private(set) var playlists: [WatchItem] = []
+    public private(set) var albums: [WatchItem] = []
+    public private(set) var isServerAway = false
+
+    @ObservationIgnored var send: (WristMessage) async -> WristReply? = { _ in nil }
+    @ObservationIgnored private let secrets: any SecretStore
+    @ObservationIgnored private let covers: DiskCache
+    @ObservationIgnored private var client: SubsonicClient?
+    @ObservationIgnored private var pictures: [String: CGImage] = [:]
+    @ObservationIgnored private var lastRefresh = Date.distantPast
+    @ObservationIgnored private var connecting: Task<Bool, Never>?
+
+    init(folder: URL, secrets: any SecretStore, backgroundIdentifier: String?) {
+        self.secrets = secrets
+        covers = DiskCache(directory: folder.appending(path: "covers"))
+        music = WatchMusic(folder: folder.appending(path: "music"), backgroundIdentifier: backgroundIdentifier)
+        player.file = { [music] in music.file(for: $0) }
+        player.cover = { [weak self] in await self?.cover($0.coverArt) }
+        music.source = { [weak self] in self?.client?.streamURL(for: $0, quality: .original) }
+    }
+
+    // MARK: Lifecycle
+
+    public func start() async {
+        guard !isStarted else { return }
+        if let data = secrets.read(account: "account"), let saved = try? JSONDecoder().decode(WristAccount.self, from: data) { use(saved) }
+        await music.load()
+        isStarted = true
+    }
+
+    /// The app is on the screen again.
+    public func opened() async {
+        await start()
+        await greet()
+        await refreshKept()
+    }
+
+    public func finishBackgroundWork() async {
+        await start()
+        await music.finishBackgroundWork()
+    }
+
+    // MARK: The iPhone
+
+    func greet() async {
+        guard let reply = await send(.hello) else { return }
+        await take(reply.state)
+        if let account = reply.account, account != self.account {
+            // The same person signed in again: the music stays.
+            if let old = self.account, old.id != account.id, Self.username(old) != Self.username(account) { forget() }
+            if let data = try? JSONEncoder().encode(account) { secrets.write(data, account: "account") }
+            use(account)
+            music.tryAgain()
+        }
+    }
+
+    func take(_ state: WristState) async {
+        if state.cover != phone?.cover { phoneCover = state.cover.flatMap(Self.image) }
+        phone = state
+        if let account, state.signedOut == account.id { forget() }
+    }
+
+    private static func username(_ account: WristAccount) -> String? {
+        (try? JSONDecoder().decode(SubsonicCredentials.self, from: account.credentials))?.username
+    }
+
+    public func perform(_ action: PlaybackAction) async {
+        if case .toggle = action { phone?.glance?.isPlaying.toggle() }
+        if let reply = await send(.perform(action)) { await take(reply.state) }
+    }
+
+    // MARK: The server
+
+    private func use(_ account: WristAccount) {
+        self.account = account
+        client = nil
+        guard let credentials = try? JSONDecoder().decode(SubsonicCredentials.self, from: account.credentials), let first = account.addresses.first else { return }
+        client = SubsonicClient(baseURL: first, credentials: credentials, clientName: "Backwater Apple Watch")
+        connecting = nil
+    }
+
+    private func forget() {
+        player.stop()
+        music.removeAll()
+        secrets.delete(account: "account")
+        account = nil
+        client = nil
+        playlists = []
+        albums = []
+        pictures = [:]
+        Task { await covers.removeAll() }
+    }
+
+    /// Looks for the address that answers: the one at home or the one for everywhere.
+    private func connect() async -> Bool {
+        if let connecting { return await connecting.value }
+        guard let account, let client else { return false }
+        let task = Task {
+            for address in account.addresses {
+                let candidate = SubsonicClient(baseURL: address, credentials: client.credentials, clientName: client.clientName)
+                guard (try? await candidate.ping(timeout: account.addresses.count > 1 && address == account.addresses.first ? 4 : 15)) != nil else { continue }
+                if self.account == account { self.client = candidate }
+                return true
+            }
+            return false
+        }
+        connecting = task
+        let works = await task.value
+        connecting = nil
+        isServerAway = !works
+        return works
+    }
+
+    public func loadChoices() async {
+        guard await connect(), let client else { return }
+        async let lists = client.playlists()
+        async let newest = client.albums(.newest, size: 30)
+        async let starred = client.starred()
+        if let lists = try? await lists, let hearts = try? await starred {
+            playlists = (hearts.songs.isEmpty ? [] : [Self.favorites(hearts.songs)]) + lists.map(WatchItem.playlist)
+        }
+        if let newest = try? await newest { albums = newest.map(WatchItem.album) }
+    }
+
+    public func search(_ text: String) async -> [WatchItem] {
+        guard let client else { return [] }
+        for query in SearchQuery.candidates(for: text) {
+            if let found = try? await client.search(query, artistCount: 0, albumCount: 20, songCount: 0), !found.albums.isEmpty { return found.albums.map(WatchItem.album) }
+        }
+        return []
+    }
+
+    private static func favorites(_ songs: [Song]) -> WatchItem {
+        .playlist(Playlist(id: WatchItem.favoritesID, name: "Favorites", songCount: songs.count))
+    }
+
+    /// False when the server did not answer.
+    @discardableResult
+    public func keep(_ item: WatchItem) async -> Bool {
+        guard await connect(), let client else { return false }
+        switch item {
+        case .album(let album):
+            guard let detail = try? await client.album(id: album.id) else { return false }
+            music.keep(.album(detail.album), songs: detail.songs)
+        case .playlist where item.isFavorites:
+            guard let songs = try? await client.starred().songs else { return false }
+            music.keep(Self.favorites(songs), songs: songs)
+        case .playlist(let playlist):
+            guard let detail = try? await client.playlist(id: playlist.id) else { return false }
+            music.keep(.playlist(detail.playlist), songs: detail.songs)
+        }
+        player.musicChanged()
+        _ = await cover(item.coverArt)
+        return true
+    }
+
+    public func remove(_ item: WatchItem) {
+        music.remove(item)
+        player.musicChanged()
+    }
+
+    /// Playlists change on the server, so the ones on the watch follow, at most once an hour. Songs that failed are tried again each time.
+    private func refreshKept() async {
+        let isDue = Date().timeIntervalSince(lastRefresh) > 3600
+        guard !music.items.isEmpty, isDue || !music.missing.isEmpty, await connect() else { return }
+        if isDue {
+            lastRefresh = Date()
+            for item in music.items {
+                if case .playlist = item { await keep(item) }
+            }
+        }
+        music.tryAgain()
+    }
+
+    // MARK: Covers
+
+    public func cover(_ id: String?) async -> CGImage? {
+        guard let id else { return nil }
+        if let picture = pictures[id] { return picture }
+        var data = await covers.data(for: id)
+        if data == nil, let url = client?.coverArtURL(id: id, size: 400), let (fresh, response) = try? await URLSession.shared.data(from: url), response.isMedia {
+            data = fresh
+            await covers.store(fresh, for: id)
+        }
+        guard let data, let picture = Self.image(data) else { return nil }
+        if pictures.count > 60 { pictures.removeAll() }
+        pictures[id] = picture
+        return picture
+    }
+
+    private static func image(_ data: Data) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
+}
+
+extension WatchModel {
+    /// Invented music, to draw the screens without a watch, an iPhone or a server.
+    public static func preview(phone: WristState?, playlists: [WatchItem] = [], albums: [WatchItem] = [],
+                               covers: [String: CGImage] = [:], kept: [(WatchItem, [Song])] = [], arriving: Int = 0) -> WatchModel {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "backwater-watch-\(UUID().uuidString)")
+        let model = WatchModel(folder: folder, secrets: MemorySecretStore(), backgroundIdentifier: nil)
+        model.phone = phone
+        model.phoneCover = phone?.cover.flatMap(image)
+        model.isPhoneNear = true
+        model.account = WristAccount(id: UUID(), addresses: [], credentials: Data())
+        model.playlists = playlists
+        model.albums = albums
+        model.pictures = covers
+        model.isStarted = true
+        model.music.furnish(kept, arriving: arriving)
+        return model
+    }
+}
+
+extension WatchMusic {
+    /// Pretends that this music is here, except for the last songs of the last item.
+    fileprivate func furnish(_ kept: [(WatchItem, [Song])], arriving: Int) {
+        for (offset, (item, songs)) in kept.enumerated() {
+            keep(item, songs: songs)
+            for song in songs.dropLast(offset == kept.count - 1 ? arriving : 0) { pretend(song) }
+        }
+    }
+}

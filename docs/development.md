@@ -11,15 +11,20 @@
 | --- | --- |
 | `Sources/BackwaterKit` | The core: Subsonic client and models, lyrics parsing, the play queue, sorting, the download index. No UI. Swift 6 language mode. |
 | `Sources/BackwaterUI` | SwiftUI screens, the design system, the playback engine, downloads, CarPlay templates. |
+| `Sources/BackwaterGlance` | What the app shows outside of itself: the widget's views, and the messages between iPhone and watch. |
+| `Sources/BackwaterWatch` | The watch app: screens, downloads and player. It also builds on a Mac, for tests and pictures. |
 | `Sources/CarPlayGuard` | A small Objective-C target that catches the exception CarPlay raises when it refuses a screen. |
 | `Sources/backwater-snapshots` | A command-line tool that renders the screens to PNG files on a Mac. |
 | `App` | The app target: entry point, app delegate, assets, translations, privacy manifest, CarPlay lyrics. |
-| `Config` | `Info.plist` files and entitlements for iOS and macOS. |
+| `Widget` | The widget extension, with its own translations. |
+| `Watch` | The target of the watch app: entry point, icon, translations. |
+| `Shared` | The actions for the widget and the Shortcuts app. Compiled into the app and into the widget. |
+| `Config` | `Info.plist` files and entitlements of every target. |
 | `Tests/BackwaterKitTests` | Unit tests for the core, written with Swift Testing. |
 | `Tests/BackwaterUITests` | Tests of the whole app model against a small server that runs inside the test. |
 | `Tools` | `generate_project.py`, `make_icon.swift` and `testflight.py`. |
 
-The app target is a thin shell. Logic belongs in `BackwaterKit`, where it can
+The app targets are thin shells. Logic belongs in `BackwaterKit`, where it can
 be tested without a simulator. Views and platform code belong in `BackwaterUI`.
 
 ## Building and testing
@@ -42,8 +47,11 @@ only the Python standard library:
 python3 Tools/generate_project.py
 ```
 
-The project uses folder references, so new files under `App/` and `Sources/`
-are picked up without running the script. Run it after you change a build
+It has three targets: the app, the widget and the watch app. The last two are
+built into the iOS app and left out of the Mac app.
+
+The project uses folder references, so new files under `App/`, `Widget/`, `Watch/`,
+`Shared/` and `Sources/` are picked up without running the script. Run it after you change a build
 setting, the version or the bundle identifier, which all live at the top of
 the script.
 
@@ -60,6 +68,9 @@ Add `--live` to sign in to the public Navidrome demo server, load the real
 library and start playback with the sound muted. It prints what it found, which
 makes it a quick end-to-end check of the client and the player.
 
+The widget and the watch app are drawn too, without the frame that the system puts
+around them.
+
 Two things do not render offscreen and are replaced or missing in these
 images: Liquid Glass surfaces, which are drawn as solid panels, and the Mac
 sidebar.
@@ -67,28 +78,46 @@ sidebar.
 ## Translations
 
 The app ships in English and Italian. Strings in the Swift sources are the
-English text. Italian lives in `App/Localizable.xcstrings`, and the text of the
-local network permission prompt in `App/InfoPlist.xcstrings`.
+English text. Italian lives in `App/Localizable.xcstrings`, and the texts of the
+permission prompts in `App/InfoPlist.xcstrings`. The widget and the watch app have
+their own `Localizable.xcstrings` in `Widget/` and `Watch/`. The examples that Siri
+shows are in `AppIntentVocabulary.plist`, one for each language.
 
 Every user-facing string needs an Italian entry. To add another language, add
-it to both catalogues and to `CFBundleLocalizations` in the two `Info.plist`
-files.
+it to all four catalogues and to `CFBundleLocalizations` in the `Info.plist` files.
 
 ## Build settings
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `BACKWATER_FEATURE_FLAGS` | `CARPLAY_LYRICS` | Compilation flags. Set it to nothing to leave the CarPlay lyrics screen out. |
-| `BACKWATER_IOS_ENTITLEMENTS` | `Config/Backwater-iOS.entitlements` | Use `Config/Backwater-iOS-CarPlay.entitlements` once Apple has granted the CarPlay audio entitlement. |
-
+| `BACKWATER_IOS_ENTITLEMENTS` | `Config/Backwater-iOS.entitlements` | Use `Config/Backwater-iOS-CarPlay.entitlements` once Apple has granted the CarPlay audio entitlement. It includes Siri. |
+| `BACKWATER_SIRI` | `NO` | `YES` when the app is signed with the Siri entitlement. Asking for Siri without it would end the app. |
 | `BACKWATER_SIGN_STYLE` | `Automatic` | `Manual` for a distribution build signed with a provisioning profile. |
 | `BACKWATER_SIGN_IDENTITY` | `Apple Development` | The signing certificate, for example `Apple Distribution`. |
 | `BACKWATER_TEAM` | empty | Your Apple Developer team ID. |
 | `BACKWATER_PROFILE` | empty | The name of the provisioning profile, for manual signing. |
+| `BACKWATER_WIDGET_PROFILE`, `BACKWATER_WATCH_PROFILE` | empty | The same for the widget and the watch app. |
 
 All of them can be passed on the `xcodebuild` command line. They only affect
-the app target, so the package targets build as usual. See [CarPlay](carplay.md)
+the app targets, so the package targets build as usual. See [CarPlay](carplay.md)
 for the first two.
+
+## Siri, the widget and the watch
+
+The widget and the watch app work with a free developer account. Set a bundle
+identifier of your own in `BUNDLE_ID` in `Tools/generate_project.py` and run it.
+
+The app hands the current song to the widget through a keychain group, not
+through an App Group, because a keychain group needs no registration with Apple.
+
+Siri needs a paid account, the **Siri** capability on your App ID, an entitlements file
+with `com.apple.developer.siri`, and `BACKWATER_SIRI=YES`. The app answers
+Siri itself, in `Sources/BackwaterUI/Siri`, so there is no Intents extension.
+
+The watch asks the iPhone for the account each time it opens, and keeps it in its
+keychain. What plays on the iPhone travels as application context, which the system
+stores, so that never holds the token. Only an explicit sign-out empties the watch.
 
 ## TestFlight
 
@@ -105,8 +134,8 @@ Before the first run you need, in your own Apple Developer account:
 - an app record in App Store Connect and its bundle identifier, set in
   `Tools/generate_project.py`;
 - an Apple Distribution certificate in your keychain;
-- an App Store provisioning profile for the bundle identifier, installed where
-  Xcode looks for profiles;
+- an App Store provisioning profile for each of the three bundle identifiers,
+  installed where Xcode looks for profiles;
 - an App Store Connect API key that can upload builds.
 
 The script reads them from a JSON file outside the repository,
@@ -118,10 +147,11 @@ in `BACKWATER_SIGNING_CONFIG`:
 | `key_id`, `issuer_id`, `key_path` | The App Store Connect API key and the path of its `.p8` file |
 | `team_id` | Your team ID |
 | `app_id` | The numeric ID of the app in App Store Connect |
-| `profile` | The name of the App Store provisioning profile |
+| `profile` | The name of the App Store provisioning profile of the app |
+| `widget_profile`, `watch_profile` | The same for the widget and the watch app |
 | `bundle_id` | Optional. Default `app.backwater.music` |
 | `identity` | Optional. Default `Apple Distribution` |
-| `carplay` | Optional. Set it to `true` once Apple has granted the CarPlay audio entitlement and your profile includes it |
+| `carplay` | Optional. Set it to `true` once Apple has granted the CarPlay audio entitlement and your profile includes it, together with Siri |
 | `beta_group_id` | Optional. A TestFlight group to add the build to. Not needed for a group that receives every build |
 
 The build number is the highest one on App Store Connect plus one, unless you

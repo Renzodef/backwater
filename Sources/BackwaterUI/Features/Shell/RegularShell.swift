@@ -36,12 +36,19 @@ struct RegularShell: View {
         .onChange(of: isSearchFocused) { _, focused in router.isSearchFocused = focused }
         .onChange(of: router.isSearchFocused) { _, focused in isSearchFocused = focused }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if model.player.currentSong != nil {
+            if let offer = model.queueElsewhere {
+                ContinueRow(offer: offer)
+                    .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
+                    .frame(maxWidth: 520)
+                    .padding(.bottom, Theme.Space.small)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if model.player.currentSong != nil {
                 PlayerBar(namespace: namespace)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(Theme.Motion.settle, value: model.player.currentSong == nil)
+        .animation(Theme.Motion.settle, value: model.queueElsewhere)
     }
 }
 

@@ -7,6 +7,13 @@ public enum BackwaterPreview {
     public static var artists: [Artist] { DemoLibrary.artists }
     public static var playlists: [Playlist] { DemoLibrary.playlists }
 
+    public static func songs(of album: Album) -> [Song] { DemoLibrary.songs(for: album) }
+
+    /// Music that was left on another device.
+    public static func leaveQueue(for model: AppModel) {
+        model.queueElsewhere = QueueElsewhere(songs: DemoLibrary.songs(for: albums[4]), index: 1, position: 62, client: "Backwater iPhone 0000", changed: Date())
+    }
+
     public static func signedOutModel() -> AppModel {
         AppModel.preview(playing: false, signedOut: true)
     }

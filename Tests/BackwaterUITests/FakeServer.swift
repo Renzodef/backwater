@@ -38,6 +38,8 @@ final class FakeServer: @unchecked Sendable {
         /// Endpoints that drop the connection.
         var broken: Set<String> = []
         var requests: [String: Int] = [:]
+        /// The queue that some device saved last.
+        var savedQueue: (ids: [String], current: String, position: Int, client: String)?
     }
 
     private let listener: NWListener
@@ -71,6 +73,8 @@ final class FakeServer: @unchecked Sendable {
     deinit { listener.cancel() }
 
     func update(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
+    var savedPosition: Int { lock.withLock { state.savedQueue?.position ?? -1 } }
+    var savedClient: String { lock.withLock { state.savedQueue?.client ?? "" } }
     func count(_ endpoint: String) -> Int { lock.withLock { state.requests[endpoint] ?? 0 } }
 
     private func serve(_ connection: NWConnection) {
@@ -80,6 +84,7 @@ final class FakeServer: @unchecked Sendable {
                   let target = line.split(separator: " ").dropFirst().first,
                   let parts = URLComponents(string: String(target)) else { return connection.cancel() }
             let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { first, _ in first }
+            let ids = (parts.queryItems ?? []).filter { $0.name == "id" }.compactMap(\.value)
             let endpoint = parts.path.replacingOccurrences(of: "/rest/", with: "")
             let isCover = endpoint == "getCoverArt"
             let (snapshot, isRefused) = lock.withLock {
@@ -91,6 +96,9 @@ final class FakeServer: @unchecked Sendable {
                 return (self.state, isRefused)
             }
             if snapshot.isDown || snapshot.broken.contains(endpoint) { return connection.cancel() }
+            if endpoint == "savePlayQueue" {
+                update { $0.savedQueue = (ids, query["current"] ?? "", Int(query["position"] ?? "") ?? 0, query["c"] ?? "") }
+            }
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
             if isRefused || (snapshot.isBusyConverting && endpoint == "stream" && query["format"] == "mp3") { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
@@ -150,6 +158,10 @@ final class FakeServer: @unchecked Sendable {
             let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
             return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
         case "getRandomSongs": return json(["randomSongs": ["song": [song("a11")]]])
+        case "getPlayQueue":
+            guard let saved = state.savedQueue else { return json([:]) }
+            return json(["playQueue": ["entry": saved.ids.map { song($0, seconds: state.songSeconds) }, "current": saved.current, "position": saved.position,
+                                       "username": "listener", "changed": Date().ISO8601Format(), "changedBy": saved.client]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
         case "star":
             update {

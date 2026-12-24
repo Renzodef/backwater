@@ -32,14 +32,18 @@ struct Dock: View {
 
     var body: some View {
         let isTyping = router.isSearchFocused
-        let showsPlayer = model.player.currentSong != nil && !isTyping
+        let offer = isTyping ? nil : model.queueElsewhere
+        let showsPlayer = model.player.currentSong != nil && !isTyping && offer == nil
         VStack(spacing: Theme.Space.medium) {
             if isTyping {
                 FilterStrip()
                     .transition(.opacity)
             }
             VStack(spacing: 0) {
-                if showsPlayer {
+                if let offer {
+                    ContinueRow(offer: offer)
+                        .transition(.opacity)
+                } else if showsPlayer {
                     MiniPlayer(namespace: namespace)
                         .transition(.opacity)
                     MiniProgress(clock: model.player.clock)
@@ -53,6 +57,7 @@ struct Dock: View {
         .padding(.top, Theme.Space.small)
         .padding(.bottom, isTyping ? Theme.Space.small : Theme.Space.tight)
         .animation(Theme.Motion.settle, value: showsPlayer)
+        .animation(Theme.Motion.settle, value: offer)
         .animation(Theme.Motion.settle, value: isTyping)
     }
 }

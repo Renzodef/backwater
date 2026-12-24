@@ -3,7 +3,7 @@
 ### What is Backwater?
 
 A music player for the music on your own [Navidrome](https://www.navidrome.org)
-server. It runs on iPhone, iPad, Mac and CarPlay.
+server. It runs on iPhone, iPad, Mac, Apple Watch and CarPlay.
 
 ### Why is it called Backwater?
 
@@ -23,7 +23,7 @@ Other servers that implement them may work, but only Navidrome is tested.
 
 ### Which system versions do I need?
 
-iOS 26, iPadOS 26 or macOS 26.
+iOS 26, iPadOS 26, macOS 26 or watchOS 26.
 
 ### Does Backwater collect anything?
 
@@ -45,6 +45,22 @@ same playlists and the same hearts.
 
 Yes, for the music you downloaded. See
 [Downloads](using-backwater.md#downloads).
+
+### Does the music stop where there is no signal?
+
+Not at once. The next ten songs are already on the device while you listen. See
+[When the connection drops](using-backwater.md#when-the-connection-drops).
+
+### Siri does not find an artist. Why?
+
+Siri needs some time to learn the names after you allow it, and unusual names can
+take a few tries. Say "on Backwater" at the end, otherwise Siri asks another music
+app. See [Siri](using-backwater.md#siri).
+
+### Why does the watch download so slowly?
+
+The system decides when an app on the watch may use the network. It is fastest
+with the watch on its charger, on Wi-Fi, and the app open.
 
 ### Why are some lyrics not synced?
 

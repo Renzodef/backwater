@@ -14,7 +14,9 @@ public final class AppModel {
 
     public static let shared = AppModel()
 
-    public private(set) var phase: Phase = .launching
+    public private(set) var phase: Phase = .launching {
+        didSet { player.glance.onChange() }
+    }
     public internal(set) var profile: ServerProfile?
     public private(set) var activeURL: URL?
     public internal(set) var isReachable = true
@@ -26,6 +28,11 @@ public final class AppModel {
     public internal(set) var coverRefreshFailed = false
     /// Changes when covers must be loaded again.
     public internal(set) var artworkRevision = 0
+    /// Music from another device that can go on here.
+    public internal(set) var queueElsewhere: QueueElsewhere?
+    @ObservationIgnored var hasQueueToShare = false
+    @ObservationIgnored var shareTask: Task<Void, Never>?
+    @ObservationIgnored var lastQueueCheck = Date.distantPast
     @ObservationIgnored var probeGeneration = 0
     public private(set) var serverInfo: ServerInfo?
     public private(set) var isOnExpensiveNetwork = false
@@ -35,6 +42,7 @@ public final class AppModel {
     public let library: LibraryStore
     public let downloads: DownloadManager
     public let artwork: ArtworkLoader
+    @ObservationIgnored let songsAhead: SongsAhead
 
     @ObservationIgnored let paths: AppPaths
     @ObservationIgnored let secrets: any SecretStore
@@ -67,6 +75,7 @@ public final class AppModel {
         library = LibraryStore(paths: paths, listenBrainz: listenBrainz)
         downloads = DownloadManager(paths: paths, backgroundIdentifier: backgroundDownloads ? "app.backwater.downloads" : nil)
         artwork = ArtworkLoader(cacheDirectory: paths.artworkCache, pinnedDirectory: paths.pinnedArtwork)
+        songsAhead = SongsAhead(folder: paths.songsAhead)
         profileStore = JSONFileStore(url: paths.profile)
         queueStore = JSONFileStore(url: paths.queue)
         favoritesStore = JSONFileStore(url: paths.favoriteDownloads)
@@ -96,14 +105,37 @@ public final class AppModel {
         player.hooks.lyricsOffset = { [weak self] in self?.preferences.lyricsOffset ?? 0 }
         player.hooks.url = { [weak self] song in
             guard let self else { return nil }
-            if let local = downloads.localURL(for: song) { return local }
+            if let local = downloads.localURL(for: song) ?? songsAhead.file(for: song) { return local }
             guard let client, !isOffline else { return nil }
             return client.streamURL(for: song, quality: streamQuality)
         }
         player.hooks.prepareRetry = { [weak self] song in
-            guard let self, downloads.localURL(for: song) == nil, client?.converts(song, quality: streamQuality) == true else { return }
-            await checkConversion(with: song, quality: streamQuality, isWaiting: true)
+            guard let self, downloads.localURL(for: song) == nil else { return true }
+            songsAhead.discard(song)
+            await refreshConnection()
+            guard !isOffline else { return false }
+            if client?.converts(song, quality: streamQuality) == true {
+                await checkConversion(with: song, quality: streamQuality, isWaiting: true)
+            }
+            return true
         }
+        player.hooks.canReturn = { [weak self] in self.map { !$0.preferences.offlineMode && $0.client != nil } ?? false }
+        player.hooks.isOnDevice = { [weak self] song in
+            guard let self else { return false }
+            return downloads.localURL(for: song) != nil || songsAhead.file(for: song) != nil
+        }
+        player.hooks.fetchAhead = { [weak self] in
+            guard let self else { return }
+            let queue = player.queue
+            songsAhead.keep(queue.upcoming(SongsAhead.count).map(\.song), besides: ([queue.current].compactMap { $0 } + queue.history.suffix(2)).map(\.song))
+        }
+        songsAhead.source = { [weak self] song in
+            guard let self, let client, !isOffline, downloads.localURL(for: song) == nil else { return nil }
+            let quality = streamQuality
+            return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
+                                  isConverted: client.converts(song, quality: quality))
+        }
+        songsAhead.onReady = { [weak self] in self?.player.fileReady(for: $0) }
         player.hooks.lyrics = { [weak self] in await self?.library.lyrics(for: $0) }
         player.hooks.artwork = { [weak self] song in
             guard let self, let id = song.coverArt else { return nil }
@@ -116,6 +148,7 @@ public final class AppModel {
         player.hooks.persist = { [queueStore] snapshot in
             Task { try? await queueStore.save(snapshot) }
         }
+        player.hooks.queueChanged = { [weak self] in self?.queueChanged() }
         player.hooks.isStarred = { [weak self] in self?.library.starredSongs.contains($0.id) ?? false }
         player.hooks.setStarred = { [weak self] song, value in
             guard let self else { return }
@@ -174,7 +207,7 @@ public final class AppModel {
             default: break
             }
             var iterator = bytes.makeAsyncIterator()
-            works = DownloadManager.isMedia(response) ? try await iterator.next() != nil : false
+            works = response.isMedia ? try await iterator.next() != nil : false
         } catch {
             return
         }
@@ -213,6 +246,7 @@ public final class AppModel {
         async let firstSync: Bool = sync(.launch)
         _ = await (connection, firstSync)
         if !isOffline { downloads.retryFailed() }
+        await lookForQueueElsewhere()
     }
 
     func activate(url: URL, credentials: SubsonicCredentials) async {
@@ -245,6 +279,8 @@ public final class AppModel {
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
             await refreshConnection()
+            shareQueue()
+            await lookForQueueElsewhere()
             if isReachable { await syncIfDue(after: Self.syncAfterReturn) }
         }
     }
@@ -283,7 +319,11 @@ public final class AppModel {
                 if switched { await activate(url: candidate, credentials: credentials) }
                 isReachable = true
                 isSignInRefused = false
-                if !wasReachable || switched { await syncAgain() }
+                if !wasReachable || switched {
+                    player.sourcesChanged()
+                    songsAhead.connectionReturned()
+                    await syncAgain()
+                }
                 return
             }
         }
@@ -358,12 +398,24 @@ public final class AppModel {
 
     public func signOut() async {
         player.stop()
+        shareTask?.cancel()
+        hasQueueToShare = false
+        queueElsewhere = nil
+        preferences.dismissedQueue = nil
+        songsAhead.removeAll()
+        player.glance.clear()
+        #if os(iOS)
+        SiriAccess.forget()
+        #endif
         library.cancelLoading()
         preferences.downloadFavorites = false
         favoriteDownloads = FavoriteDownloads()
         await favoritesStore.delete()
         await removeAllDownloads()
-        if let profile { secrets.delete(account: profile.id.uuidString) }
+        if let profile {
+            secrets.delete(account: profile.id.uuidString)
+            preferences.signedOutAccount = profile.id
+        }
         await profileStore.delete()
         await queueStore.delete()
         await DiskCache(directory: paths.apiCache).removeAll()

@@ -68,6 +68,8 @@ final class NowPlayingCenter {
     }
 
     func refresh() {
+        // A model that is only drawn, for a picture or a test, must not change the widget.
+        if installed { player.glance.update() }
         guard let info = describe() else {
             clear()
             return
@@ -188,6 +190,28 @@ enum AudioSessionBridge {
         configurePlayback()
     }
     #endif
+
+    #if os(iOS)
+    private static var backgroundTime = UIBackgroundTaskIdentifier.invalid
+    #endif
+
+    /// Without sound the system stops the app soon after the screen is off. This buys the time to find the server or another song.
+    static func holdBackgroundTime() {
+        #if os(iOS)
+        releaseBackgroundTime()
+        backgroundTime = UIApplication.shared.beginBackgroundTask(withName: "reconnect") {
+            MainActor.assumeIsolated { releaseBackgroundTime() }
+        }
+        #endif
+    }
+
+    static func releaseBackgroundTime() {
+        #if os(iOS)
+        guard backgroundTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTime)
+        backgroundTime = .invalid
+        #endif
+    }
 
     static func activate() {
         #if os(iOS)

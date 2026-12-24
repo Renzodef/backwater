@@ -16,5 +16,9 @@ On a device the dock and the player bar are Liquid Glass.
 
 ![The Favorites playlist, the main screen with the rows made from the play history, the queue while choosing songs and the first screen](assets/screenshots/more.png)
 
+## Widget and Apple Watch
+
+![The small widget, and three screens of the watch app: the music on the watch, an album, and the song that plays on the iPhone](assets/screenshots/widget-watch.png)
+
 To make these images yourself, see
 [Screenshots without a simulator](development.md#screenshots-without-a-simulator).

@@ -20,6 +20,18 @@ private func ids(_ queue: PlayQueue) -> [String] {
 }
 
 @Suite struct PlayQueueTests {
+    @Test func tellsWhatPlaysNextByItself() {
+        var queue = PlayQueue()
+        #expect(queue.upcoming(3).isEmpty)
+        queue.replace(with: songs(4), startAt: 2)
+        #expect(queue.upcoming(3).map(\.song.id) == ["s3"])
+        queue.repeatMode = .all
+        #expect(queue.upcoming(2).map(\.song.id) == ["s3", "s0"])
+        #expect(queue.upcoming(9).map(\.song.id) == ["s3", "s0", "s1"])
+        queue.repeatMode = .one
+        #expect(queue.upcoming(3).map(\.song.id) == ["s2"])
+    }
+
     @Test func startsAtRequestedSongAndAdvances() {
         var queue = PlayQueue()
         queue.replace(with: songs(3), startAt: 1)

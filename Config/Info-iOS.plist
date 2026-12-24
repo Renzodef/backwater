@@ -81,5 +81,19 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>BackwaterSharedGroup</key>
+	<string>$(AppIdentifierPrefix)app.backwater.shared</string>
+	<key>BackwaterUsesSiri</key>
+	<string>$(BACKWATER_SIRI)</string>
+	<key>NSSiriUsageDescription</key>
+	<string>Backwater plays the music you ask Siri for.</string>
+	<key>INIntentsSupported</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+	</array>
+	<key>INSupportedMediaCategories</key>
+	<array>
+		<string>INMediaCategoryMusic</string>
+	</array>
 </dict>
 </plist>

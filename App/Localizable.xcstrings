@@ -3200,6 +3200,106 @@
           }
         }
       }
+    },
+    "Continue from %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua da %@"
+          }
+        }
+      }
+    },
+    "Not now": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ora"
+          }
+        }
+      }
+    },
+    "No connection. The music goes on by itself when it is back.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna connessione. La musica riprende da sola quando torna."
+          }
+        }
+      }
+    },
+    "Use with Siri": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa con Siri"
+          }
+        }
+      }
+    },
+    "Your music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua musica"
+          }
+        }
+      }
+    },
+    "Play or pause": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci o metti in pausa"
+          }
+        }
+      }
+    },
+    "Next song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brano successivo"
+          }
+        }
+      }
+    },
+    "Goes on with the music in Backwater, or pauses it.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprende la musica in Backwater, o la mette in pausa."
+          }
+        }
+      }
+    },
+    "Skips to the next song of the queue in Backwater.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passa al brano successivo della coda di Backwater."
+          }
+        }
+      }
+    },
+    "Say “Play” with an artist, an album or a playlist, then “on Backwater”. Siri learns the names of your artists and playlists.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di’ “Metti” con un artista, un album o una playlist, poi “su Backwater”. Siri impara i nomi dei tuoi artisti e delle tue playlist."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

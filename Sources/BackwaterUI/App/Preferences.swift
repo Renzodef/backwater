@@ -55,6 +55,12 @@ public final class Preferences {
     /// Whether the server can convert music. Nil until it has been asked.
     public var serverConverts: Bool? { didSet { defaults.set(serverConverts, forKey: "serverConverts") } }
     public var conversionChecked: Date? { didSet { defaults.set(conversionChecked, forKey: "conversionChecked") } }
+    /// When the music that was offered from another device and not wanted had been saved.
+    var dismissedQueue: Date? { didSet { defaults.set(dismissedQueue, forKey: "dismissedQueue") } }
+    /// The last account that was signed out here, so that the watch lets go of it too.
+    var signedOutAccount: UUID? { didSet { defaults.set(signedOutAccount?.uuidString, forKey: "signedOutAccount") } }
+    /// Tells this device from another one of the same kind. It says nothing else about it.
+    let deviceTag: String
     public var lastSync: Date? { didSet { defaults.set(lastSync, forKey: "lastSync") } }
 
     public init(defaults: UserDefaults = .standard) {
@@ -82,6 +88,10 @@ public final class Preferences {
         serverConverts = defaults.object(forKey: "serverConverts") as? Bool ?? (defaults.object(forKey: "conversionRefused") == nil ? nil : false)
         conversionChecked = defaults.object(forKey: "conversionChecked") as? Date
         lastSync = defaults.object(forKey: "lastSync") as? Date
+        dismissedQueue = defaults.object(forKey: "dismissedQueue") as? Date
+        signedOutAccount = defaults.string(forKey: "signedOutAccount").flatMap(UUID.init)
+        deviceTag = defaults.string(forKey: "deviceTag") ?? String(format: "%04X", Int.random(in: 0...0xFFFF))
+        defaults.set(deviceTag, forKey: "deviceTag")
         // Until build 7 the rows above the library were arranged by hand.
         defaults.removeObject(forKey: "homeLayout")
     }

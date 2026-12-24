@@ -32,6 +32,13 @@ public enum SearchHit: Identifiable, Hashable, Sendable {
         }
     }
 
+    /// True for the artist, and for an album or a song of the artist.
+    public func isBy(_ artist: String) -> Bool {
+        let wanted = SearchIndex.fold(artist)
+        if case .artist(let own) = self { return SearchIndex.fold(own.name).contains(wanted) }
+        return SearchIndex.fold(artistName).contains(wanted)
+    }
+
     var kindRank: Int {
         switch self {
         case .artist: 3
@@ -106,6 +113,37 @@ public struct SearchIndex: Sendable {
             counts[rank, default: 0] += 1
             return counts[rank]! <= Self.limits[rank]! ? item.entry.hit : nil
         }
+    }
+
+    /// The name that sounds most like this one, for words that were heard a little wrong. Nil when none is close.
+    public func closest(to text: String, where isWanted: (SearchHit) -> Bool = { _ in true }) -> SearchHit? {
+        let query = Array(Self.fold(text).filter { $0 != " " })
+        guard query.count > 3 else { return nil }
+        let allowed = query.count / 4
+        var best: (distance: Int, hit: SearchHit)?
+        for entry in entries where isWanted(entry.hit) {
+            let name = Array(entry.name.filter { $0 != " " })
+            guard abs(name.count - query.count) <= allowed else { continue }
+            let distance = Self.distance(name, query)
+            guard distance <= allowed, distance < best?.distance ?? .max || (distance == best?.distance && entry.hit.kindRank > best!.hit.kindRank) else { continue }
+            best = (distance, entry.hit)
+        }
+        return best?.hit
+    }
+
+    /// How many letters have to be added, removed or replaced.
+    private static func distance(_ left: [Character], _ right: [Character]) -> Int {
+        var row = Array(0...right.count)
+        for (i, a) in left.enumerated() {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for (j, b) in right.enumerated() {
+                let above = row[j + 1]
+                row[j + 1] = min(above + 1, row[j] + 1, diagonal + (a == b ? 0 : 1))
+                diagonal = above
+            }
+        }
+        return row[right.count]
     }
 
     private static func score(_ entry: Entry, _ query: String, _ words: [String]) -> Int? {

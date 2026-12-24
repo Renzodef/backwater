@@ -45,6 +45,9 @@ iPhone asks for the microphone and for speech recognition, so do that before
 you drive. Speech is recognized on the phone when iOS supports it for your
 language. Otherwise iOS sends the audio to Apple.
 
+You can also ask Siri for music on Backwater, with the button on the steering wheel.
+See [Siri](using-backwater.md#siri).
+
 **Type to search** opens the CarPlay keyboard. Cars may block it while moving.
 
 Apple decides which screens each kind of app may use, and that changes with

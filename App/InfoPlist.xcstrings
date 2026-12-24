@@ -33,6 +33,22 @@
         }
       }
     },
+    "NSSiriUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backwater plays the music you ask Siri for."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backwater riproduce la musica che chiedi a Siri."
+          }
+        }
+      }
+    },
     "NSSpeechRecognitionUsageDescription": {
       "localizations": {
         "en": {
