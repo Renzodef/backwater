@@ -34,6 +34,7 @@ import Testing
         #expect(await model.keep(album))
         #expect(await eventually { model.music.missing.isEmpty })
         #expect(model.music.progress(of: album) == (2, 2))
+        await model.music.saved()
 
         // Another day, far from everything.
         server.update { $0.isDown = true }
@@ -58,6 +59,7 @@ import Testing
         server.update { $0.broken = ["stream"] }
         #expect(await model.keep(album))
         #expect(model.music.progress(of: album) == (0, 2))
+        await model.music.saved()
         try await Task.sleep(for: .milliseconds(300))
         server.update { $0.broken = [] }
         let later = await watch(account, secrets: secrets)

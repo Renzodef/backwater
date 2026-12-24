@@ -281,6 +281,8 @@ import Testing
         await phone.lookForQueueElsewhere()
         #expect(phone.queueElsewhere == nil)
 
+        // The app looks on its own too when the network changes, and then not again for a while.
+        mac.lastQueueCheck = .distantPast
         await mac.lookForQueueElsewhere()
         #expect(mac.queueElsewhere?.song.id == "a13")
         #expect(mac.queueElsewhere?.songs.count == 4)
@@ -294,8 +296,8 @@ import Testing
         #expect(await eventually { !mac.hasQueueToShare })
 
         // What someone does not want is not offered again, and what they start here takes its place.
-        phone.lastQueueCheck = .distantPast
         #expect(await eventually { server.savedClient.hasSuffix(mac.preferences.deviceTag) })
+        phone.lastQueueCheck = .distantPast
         await phone.lookForQueueElsewhere()
         #expect(phone.queueElsewhere != nil)
         phone.player.resume()

@@ -214,11 +214,14 @@ public final class WatchMusic {
         }
     }
 
+    /// Ends when everything known so far is written.
+    func saved() async { await saving?.value }
+
     /// The system woke the app because transfers ended. It may sleep again once they are stored.
     func finishBackgroundWork() async {
         await transfers.settle()
         try? await Task.sleep(for: .milliseconds(200))
-        await saving?.value
+        await saved()
     }
 }
 
