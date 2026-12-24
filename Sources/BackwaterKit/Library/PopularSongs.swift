@@ -8,7 +8,7 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public static var nothing: ListenCounts { ListenCounts(listens: ["": 0]) }
 
     /// Goes up when songs without tags are found in a better way.
-    static let currentLookup = 2
+    static let currentLookup = 3
 
     public var checked: Date
     public var listens: [String: Int]
@@ -24,7 +24,11 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public func isFresh(at date: Date = Date()) -> Bool { !isOutdated && date.timeIntervalSince(checked) < Self.lifetime }
 
     /// Songs were looked up by name by an earlier version, which found fewer of them.
-    public var isOutdated: Bool { lookup != Self.currentLookup && listens.keys.contains { UUID(uuidString: $0) == nil } }
+    public var isOutdated: Bool {
+        guard lookup != Self.currentLookup, listens.keys.contains(where: { UUID(uuidString: $0) == nil }) else { return false }
+        // After the second version only albums it did not recognize at all can be found better.
+        return lookup != 2 || listens.values.allSatisfy { $0 == 0 }
+    }
 }
 
 /// Picks the songs that stand out on their own album. Where everything is played alike, picks the first one and those close to it.
@@ -104,13 +108,16 @@ public enum PopularSongs {
 }
 
 /// Asks ListenBrainz how often songs are played. It gets their identifiers, or their names when they have none,
-/// and nothing about the user or the server.
+/// and nothing about the user or the server. MusicBrainz, its sister service, helps with albums it does not recognize.
 public actor ListenBrainz {
     static let batchSize = 200
     static let refusalPause: TimeInterval = 3600
     /// After trouble on their side, which is usually over soon.
     static let troublePause: TimeInterval = 300
     static let attempts = 3
+    /// MusicBrainz turns away every other question when it is busy, and says to come back in a second.
+    static let attemptsWhenInvited = 10
+    static let longestInvitation: TimeInterval = 5
     /// Songs of one album to search for one by one. With more unknown than this the album is not on ListenBrainz.
     static let searchLimit = 30
 
@@ -130,6 +137,7 @@ public actor ListenBrainz {
     private static let popularity = URL(string: "https://api.listenbrainz.org/1/popularity/recording")!
     private static let names = URL(string: "https://labs.api.listenbrainz.org/acrr-lookup/json")!
     private static let search = URL(string: "https://labs.api.listenbrainz.org/recording-search/json")!
+    private static let editions = URL(string: "https://musicbrainz.org/ws/2/recording")!
 
     /// ListenBrainz allows one call per second and wants to know which app is calling.
     public init(userAgent: String, transport: (any HTTPTransport)? = nil, pace: TimeInterval = 1) {
@@ -147,8 +155,8 @@ public actor ListenBrainz {
             var result = Dictionary(uniqueKeysWithValues: names.map { ($0.title, 0) })
             // With too many songs unknown the others prove little, so nothing stands out.
             guard PopularSongs.isEnough(found.count, of: names.count, share: PopularSongs.minimumShareByName) else { return result }
-            guard let counts = await listens(of: Set(found.values).sorted()) else { return nil }
-            for (title, recording) in found { result[title] = counts[recording] ?? 0 }
+            guard let counts = await listens(of: found.values.reduce(into: Set()) { $0.formUnion($1) }.sorted()) else { return nil }
+            for (title, recordings) in found { result[title] = recordings.reduce(0) { $0 + (counts[$1] ?? 0) } }
             return result
         }
     }
@@ -163,18 +171,45 @@ public actor ListenBrainz {
         return result
     }
 
-    /// The recording behind each title. Songs that ListenBrainz does not know are left out.
-    private func recordings(of names: [SongName], artist: String, album: String) async -> [String: String]? {
-        guard var result = await lookUp(names, artist: artist, album: album) else { return nil }
-        let missing = names.filter { result[$0.title] == nil }
+    /// The recordings behind each title. Songs that nobody knows are left out.
+    private func recordings(of names: [SongName], artist: String, album: String) async -> [String: Set<String>]? {
+        guard var result = await lookUp(names, artist: artist, album: album)?.mapValues({ [$0] as Set }) else { return nil }
+        var missing: [SongName] { names.filter { result[$0.title] == nil } }
+        var isEnough: Bool { PopularSongs.isEnough(result.count, of: names.count, share: PopularSongs.minimumShareByName) }
         guard missing.count <= Self.searchLimit else { return result }
+        var isAnswered = true
+        if !isEnough {
+            if let editions = await editions(of: album, by: artist, with: missing) {
+                for name in missing {
+                    let found = SongNames.recordings(in: editions, of: name, albumArtist: artist, album: album)
+                    if !found.isEmpty { result[name.title] = found }
+                }
+            } else {
+                isAnswered = false
+            }
+        }
         for name in missing {
             guard let found = await search(name, artist: artist, album: album) else {
                 return PopularSongs.isEnough(result.count, of: names.count) ? result : nil
             }
-            result[name.title] = found.first?.recording_mbid.lowercased()
+            if let recording = found.first?.recording_mbid.lowercased() { result[name.title] = [recording] }
         }
-        return result
+        return isAnswered || isEnough ? result : nil
+    }
+
+    /// ListenBrainz knows a song by one title only. MusicBrainz also has those printed on other editions, for example in another language.
+    /// One question brings the whole album, and what else the artist released under the same titles.
+    private func editions(of album: String, by artist: String, with names: [SongName]) async -> [SongNames.Candidate]? {
+        func quoted(_ name: String) -> String {
+            "\"" + name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        let wanted = ["release:\(quoted(album))"] + names.map { "recording:\(quoted($0.title))" }
+        let request = URLRequest(url: Self.editions.appending(queryItems: [
+            URLQueryItem(name: "query", value: "artist:\(quoted(artist)) AND (\(wanted.joined(separator: " OR ")))"),
+            URLQueryItem(name: "limit", value: "100"),
+            URLQueryItem(name: "fmt", value: "json")
+        ]))
+        return await ask(request, at: Self.editions, as: Editions.self)?.candidates
     }
 
     /// One question for the whole album, with every likely spelling. Finds only names written the same way.
@@ -239,14 +274,51 @@ public actor ListenBrainz {
         var recording_mbid: String
     }
 
+    /// The songs of an album, each with the releases it is on.
+    private struct Editions: Decodable {
+        struct Recording: Decodable {
+            var id: String
+            var credits: [Credit]
+            var releases: [Release]?
+
+            enum CodingKeys: String, CodingKey { case id, releases, credits = "artist-credit" }
+        }
+        struct Credit: Decodable { var name: String }
+        struct Release: Decodable {
+            var title: String
+            var media: [Medium]?
+        }
+        struct Medium: Decodable { var track: [Track]? }
+        struct Track: Decodable { var title: String }
+
+        var recordings: [Recording]
+
+        var candidates: [SongNames.Candidate] {
+            recordings.flatMap { recording in
+                let artist = recording.credits.map(\.name).joined(separator: " ")
+                return (recording.releases ?? []).flatMap { release in
+                    (release.media ?? []).flatMap { $0.track ?? [] }.map {
+                        SongNames.Candidate(recording_mbid: recording.id, recording_name: $0.title, artist_credit_name: artist, release_name: release.title)
+                    }
+                }
+            }
+        }
+    }
+
     /// An extra question gets one chance, and trouble with it says nothing about the others.
     private func ask<Response: Decodable>(_ url: URL, _ question: some Encodable, as type: Response.Type, isExtra: Bool = false) async -> Response? {
-        var request = URLRequest(url: url, timeoutInterval: 15)
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = try? JSONEncoder().encode(question)
-        for attempt in 1...Self.attempts {
+        return await ask(request, at: url, as: type, isExtra: isExtra)
+    }
+
+    private func ask<Response: Decodable>(_ request: URLRequest, at url: URL, as type: Response.Type, isExtra: Bool = false) async -> Response? {
+        var request = request
+        request.timeoutInterval = 15
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        for attempt in 1...Self.attemptsWhenInvited {
             guard await waitForTurn(url), let (data, response) = try? await transport.data(for: request),
                   let http = response as? HTTPURLResponse else { return nil }
             switch http.statusCode {
@@ -258,8 +330,10 @@ public actor ListenBrainz {
             case 500...:
                 if isExtra { return nil }
                 // One busy moment should not cost an album its stars.
-                guard attempt < Self.attempts else { return pause(url, for: Self.troublePause) }
-                try? await Task.sleep(for: .seconds(pace * 2 * Double(attempt)))
+                let invitation = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
+                if let invitation, invitation > Self.longestInvitation { return pause(url, for: min(invitation, Self.refusalPause)) }
+                guard attempt < (invitation == nil ? Self.attempts : Self.attemptsWhenInvited) else { return pause(url, for: Self.troublePause) }
+                try? await Task.sleep(for: .seconds(invitation ?? pace * 2 * Double(attempt)))
             default:
                 return pause(url, for: Self.refusalPause)
             }

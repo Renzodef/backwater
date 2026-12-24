@@ -304,22 +304,23 @@ The numbers come from [ListenBrainz](https://listenbrainz.org), an open record o
 what its users listen to. You need no account there, and Backwater sends no password.
 It asks for the numbers when you open or download an
 album. It uses the answer for a month, and then asks again the next time you open
-the album. This is the only thing in the app that talks to a service other than your
-server. The [privacy policy](privacy.md#popular-songs) says what is sent.
+the album. Nothing else in the app talks to a service other than your server. The [privacy policy](privacy.md#popular-songs) says what is sent.
 
 Without a connection you see the stars of the albums you have downloaded, and of
 those you have opened before. When you turn the switch on, albums that are already
 downloaded get their stars too.
 
-When ListenBrainz does not answer, the page of the album says **Stars not
+When there is no answer, the page of the album says **Stars not
 available**. Open the album again later and Backwater asks again.
 
 Songs are recognized by the MusicBrainz recording in their tags, which programs
 like MusicBrainz Picard write. If more than one song in five has none, Backwater
-looks the album up by the names of the artist, the album and its songs. Songs whose
-names are written in another way there, for example with the guests in another place,
-are then searched for one by one. That can take a few seconds the first time. When
-more than two songs in five stay unknown, the album gets no stars. MusicBrainz sometimes lists one song under several recordings,
+looks the album up by the names of the artist, the album and its songs. If most are
+not recognized, for example because your edition has its titles in another language,
+it asks [MusicBrainz](https://musicbrainz.org), which knows the titles of every
+edition. Songs that are still missing are searched for one by one. All this can take
+a few seconds the first time. When more than two songs in five stay unknown, the
+album gets no stars. MusicBrainz sometimes lists one song under several recordings,
 so now and then a well-known song is missing its star.
 
 ### Quality

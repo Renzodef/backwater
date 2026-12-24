@@ -36,6 +36,15 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     private var searches: [String] = []
     /// How many times it is busy before it answers.
     var busy = 0
+    /// The titles that MusicBrainz has for the recordings of the album, by number of the recording.
+    var printed: [(number: Int, titles: [String], album: String)] = []
+    var printedStatus = 200
+    /// How many times MusicBrainz says to come back, and after how long.
+    var printedBusy = 0
+    var comeBackAfter = "0"
+    private var editions: [URLRequest] = []
+
+    var askedEditions: [URLRequest] { lock.withLock { editions } }
 
     var searched: [String] { lock.withLock { searches } }
 
@@ -46,6 +55,7 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         if request.url?.path().contains("recording-search") == true { return try search(request) }
         if request.url?.host() == "labs.api.listenbrainz.org" { return try lookup(request) }
+        if request.url?.host() == "musicbrainz.org" { return try edition(request) }
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: [String]]
         let recordings = body?["recording_mbids"] ?? []
         lock.withLock { log.append((request, recordings, Date())) }
@@ -63,6 +73,19 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         lock.withLock { searches.append(query) }
         return (try JSONSerialization.data(withJSONObject: results[query] ?? []),
                 HTTPURLResponse(url: request.url!, statusCode: tooHard.contains(query) ? 503 : searchStatus ?? status, httpVersion: nil, headerFields: headers)!)
+    }
+
+    private func edition(_ request: URLRequest) throws -> (Data, URLResponse) {
+        lock.withLock { editions.append(request) }
+        if lock.withLock({ printedBusy -= 1; return printedBusy >= 0 }) {
+            return (Data(), HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: nil, headerFields: ["Retry-After": comeBackAfter])!)
+        }
+        let recordings = printed.map { entry -> [String: Any] in
+            let releases = entry.titles.map { ["title": entry.album, "media": [["track": [["title": $0]]]]] as [String: Any] }
+            return ["id": recording(entry.number), "title": "Song", "artist-credit": [["name": "Artist"]], "releases": releases]
+        }
+        return (try JSONSerialization.data(withJSONObject: ["count": recordings.count, "recordings": recordings]),
+                HTTPURLResponse(url: request.url!, statusCode: printedStatus, httpVersion: nil, headerFields: nil)!)
     }
 
     /// "Song 7" is recording 7. The answers come in no useful order, like the real ones.
@@ -223,6 +246,61 @@ struct ListenBrainzTests {
         #expect(transport.searched.count == 1)
     }
 
+    @Test func findsTheTitlesOfAnotherEdition() async throws {
+        let transport = ListenTransport()
+        let titles = ["Ebbe", "Salz", "Seil I", "Seil II"]
+        transport.unknown = Set(titles)
+        transport.printed = [(2, ["Low Tide", "Ebbe"], "Album"), (3, ["Salt", "Salz"], "Album"), (4, ["Rope I", "Seil I"], "Album"), (5, ["Rope II", "Seil II"], "Album"), (8, ["Ebbe"], "A Night on Stage")]
+        let service = ListenBrainz(userAgent: "Backwater/1", transport: transport, pace: 0)
+        // "Ebbe" is on two albums, and is played as often as both together.
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))
+            == ["Ebbe": 100, "Salz": 30, "Seil I": 40, "Seil II": 50])
+        #expect(transport.searched.isEmpty)
+        let request = try #require(transport.askedEditions.first)
+        #expect(transport.askedEditions.count == 1)
+        #expect(request.httpMethod == "GET")
+        #expect(request.allHTTPHeaderFields == ["User-Agent": "Backwater/1"])
+        let parts = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
+        #expect(parts?.path == "/ws/2/recording")
+        #expect(parts?.queryItems?.first { $0.name == "query" }?.value 
+            == #"artist:"Artist" AND (release:"Album" OR recording:"Ebbe" OR recording:"Salz" OR recording:"Seil I" OR recording:"Seil II")"#)
+    }
+
+    @Test func comesBackWhenItIsTold() async {
+        let transport = ListenTransport()
+        let titles = ["Ebbe", "Salz", "Seil I", "Seil II"]
+        transport.unknown = Set(titles)
+        transport.printed = [(2, ["Ebbe"], "Album"), (3, ["Salz"], "Album"), (4, ["Seil I"], "Album"), (5, ["Seil II"], "Album")]
+        transport.printedBusy = 7
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        let album = PopularSongs.Comparison.names(names(titles), artist: "Artist", album: "Album")
+        #expect(await service.listens(for: album)?["Seil II"] == 50)
+        #expect(transport.askedEditions.count == 8)
+        // Not at once when that is a long time.
+        (transport.printedBusy, transport.comeBackAfter) = (1, "600")
+        #expect(await service.listens(for: album) == nil)
+        #expect(await service.listens(for: album) == nil)
+        #expect(transport.askedEditions.count == 9)
+    }
+
+    @Test func asksForOtherEditionsOnlyWhenTooFewAreKnown() async {
+        let transport = ListenTransport()
+        transport.unknown = ["Song 5", "Song 6"]
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        let names = names((2...6).map { "Song \($0)" })
+        #expect(await service.listens(for: .names(names, artist: "Artist", album: "Album"))?["Song 4"] == 40)
+        #expect(transport.askedEditions.isEmpty)
+        // Without an answer nothing is known about the album, so it is asked for again another time.
+        transport.unknown = ["Song 4", "Song 5", "Song 6"]
+        transport.printedStatus = 403
+        #expect(await service.listens(for: .names(names, artist: "Artist", album: "Album")) == nil)
+        #expect(transport.askedEditions.count == 1)
+        #expect(await service.listens(for: .recordings([recording(2)])) == [recording(2): 20])
+        // The search may still find them.
+        transport.results = ["Artist Song 6": [found(7, "Song 6")]]
+        #expect(await service.listens(for: .names(names, artist: "Artist", album: "Album"))?["Song 6"] == 70)
+    }
+
     @Test func doesNotSearchForAWholeUnknownCollection() async {
         let transport = ListenTransport()
         let titles = (1...40).map { "Song \($0)" }
@@ -328,13 +406,19 @@ struct SongNamesTests {
     }
 
     @Test func asksAgainAfterAnEarlierLookupByName() throws {
-        func stored(_ key: String) throws -> ListenCounts {
+        func stored(_ key: String, _ count: Int = 3, lookup: Int? = nil) throws -> ListenCounts {
             let date = Date().timeIntervalSinceReferenceDate
-            return try JSONDecoder().decode(ListenCounts.self, from: Data(#"{"checked":\#(date),"listens":{"\#(key)":3}}"#.utf8))
+            let version = lookup.map { #","lookup":\#($0)"# } ?? ""
+            return try JSONDecoder().decode(ListenCounts.self, from: Data(#"{"checked":\#(date),"listens":{"\#(key)":\#(count)}\#(version)}"#.utf8))
         }
         #expect(try stored("Low Tide").isOutdated)
         #expect(try !stored("Low Tide").isFresh())
         #expect(try stored(recording(1)).isFresh())
+        // The second version found nearly everything, so only what it did not find is asked for again.
+        #expect(try stored("Low Tide", lookup: 2).isFresh())
+        #expect(try stored("Low Tide", 0, lookup: 2).isOutdated)
+        #expect(try stored(recording(1), 0, lookup: 2).isFresh())
+        #expect(ListenCounts(listens: ["Low Tide": 0]).isFresh())
         #expect(ListenCounts(listens: ["Low Tide": 3]).isFresh())
         #expect(try JSONDecoder().decode(ListenCounts.self, from: JSONEncoder().encode(ListenCounts(listens: ["Low Tide": 3]))).isFresh())
     }

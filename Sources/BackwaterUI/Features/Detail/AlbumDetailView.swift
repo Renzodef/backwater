@@ -150,7 +150,7 @@ struct AlbumDetailView: View {
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
             if popular == nil {
-                Label("Stars not available: ListenBrainz does not answer", systemImage: "star.slash")
+                Label("Stars not available: the service does not answer", systemImage: "star.slash")
                     .font(.footnote)
                     .foregroundStyle(Theme.inkSoft)
                     .transition(.opacity)

@@ -175,7 +175,7 @@ python3 Tools/appstore.py submit               # sends it to App Review
 with `first_name`, `last_name`, `phone` and `email` for Apple's reviewers. The
 App Privacy answers can only be given on the App Store Connect site. Check them
 again before the first release with **Popular songs**, which can send the
-identifiers or the names of songs to ListenBrainz.
+identifiers or the names of songs to ListenBrainz and MusicBrainz.
 
 Set the version in `Tools/generate_project.py` and run it before a release.
 

@@ -102,4 +102,13 @@ enum SongNames {
         }
         return scored.max { $0.score < $1.score }?.candidate
     }
+
+    /// The song on this album, with the same song on other albums: ListenBrainz may count its plays under any of them.
+    static func recordings(in candidates: [Candidate], of song: SongName, albumArtist: String, album: String) -> Set<String> {
+        guard let best = best(of: candidates, for: song, albumArtist: albumArtist, album: album) else { return [] }
+        let others = candidates.filter {
+            words($0.recording_name) == words(song.title) && words($0.artist_credit_name) == words(best.artist_credit_name)
+        }
+        return Set((others + [best]).map { $0.recording_mbid.lowercased() })
+    }
 }

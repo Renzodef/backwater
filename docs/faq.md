@@ -28,8 +28,8 @@ iOS 26, iPadOS 26, macOS 26 or watchOS 26.
 ### Does Backwater collect anything?
 
 No. It talks only to the server you type in. There is no analytics and no account.
-One switch in Settings, off at first, also asks ListenBrainz which songs are
-popular. See the [privacy policy](privacy.md#popular-songs).
+One switch in Settings, off at first, also asks ListenBrainz, and sometimes
+MusicBrainz, which songs are popular. See the [privacy policy](privacy.md#popular-songs).
 
 ### Is my password stored?
 
@@ -88,9 +88,10 @@ screen, so that screen is a build option. See
 ### Why does an album have no stars?
 
 Stars are off until you turn on **Popular songs** in Settings. After that, an album
-stays without them when it has fewer than four songs, when ListenBrainz does not
-recognize them, or when almost nobody there has played it. If the page says
-**Stars not available**, ListenBrainz did not answer: open the album again later. See [Popular songs](using-backwater.md#popular-songs).
+stays without them when it has fewer than four songs, when ListenBrainz and
+MusicBrainz do not recognize them, or when almost nobody there has played it. If the
+page says **Stars not available**, there was no answer: open the album again later.
+See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?
 
