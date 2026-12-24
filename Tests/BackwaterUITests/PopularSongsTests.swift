@@ -41,13 +41,13 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     @Test func asksNobodyUntilItIsTurnedOn() async {
         let model = model()
         #expect(!model.preferences.popularSongs)
-        #expect(await model.popularSongs(of: songs, on: album("a")).isEmpty)
+        #expect(await model.popularSongs(of: songs, on: album("a")) == [])
         #expect(transport.calls == 0)
         model.preferences.popularSongs = true
         #expect(await model.popularSongs(of: songs, on: album("a")) == ["s2"])
         #expect(transport.calls == 1)
         model.preferences.popularSongs = false
-        #expect(await model.popularSongs(of: songs, on: album("a")).isEmpty)
+        #expect(await model.popularSongs(of: songs, on: album("a")) == [])
     }
 
     @Test func remembersTheAnswerAlsoOffline() async {
@@ -62,8 +62,23 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(transport.calls == 1)
         second.preferences.offlineMode = true
         #expect(await second.popularSongs(of: songs, on: album("a")) == ["s2"])
-        #expect(await second.popularSongs(of: songs, on: album("b")).isEmpty)
+        #expect(await second.popularSongs(of: songs, on: album("b")) == [])
         #expect(transport.calls == 1)
+    }
+
+    @Test func saysWhenNobodyAnswers() async {
+        let model = model()
+        transport.isDown = true
+        #expect(await model.popularSongs(of: songs, on: album("a")) == [])
+        model.preferences.popularSongs = true
+        #expect(await model.popularSongs(of: songs, on: album("a")) == nil)
+        // Without a connection that is no surprise, and an album that is too short has none anyway.
+        model.preferences.offlineMode = true
+        #expect(await model.popularSongs(of: songs, on: album("a")) == [])
+        model.preferences.offlineMode = false
+        #expect(await model.popularSongs(of: Array(songs.prefix(3)), on: album("a")) == [])
+        transport.isDown = false
+        #expect(await model.popularSongs(of: songs, on: album("a")) == ["s2"])
     }
 
     @Test func asksAgainWhenTheTagsChangeOrAMonthHasPassed() async {
@@ -91,8 +106,8 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await model.popularSongs(of: untagged, on: album("a")) == ["s2"])
         #expect(transport.calls == 2)
         // Nothing to look for without an artist, or with too few songs to compare.
-        #expect(await model.popularSongs(of: untagged, on: Album(id: "b", name: "Album b")).isEmpty)
-        #expect(await model.popularSongs(of: Array(untagged.prefix(3)), on: album("c")).isEmpty)
+        #expect(await model.popularSongs(of: untagged, on: Album(id: "b", name: "Album b")) == [])
+        #expect(await model.popularSongs(of: Array(untagged.prefix(3)), on: album("c")) == [])
         #expect(transport.calls == 2)
     }
 
@@ -107,7 +122,7 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     }
 
     /// What an album shows on a plane, after the system or the user has emptied the caches.
-    private func starsWithoutConnection(_ model: AppModel, album id: String) async -> Set<String> {
+    private func starsWithoutConnection(_ model: AppModel, album id: String) async -> Set<String>? {
         await model.clearLibraryData()
         model.preferences.offlineMode = true
         defer { model.preferences.offlineMode = false }

@@ -89,7 +89,8 @@ screen, so that screen is a build option. See
 
 Stars are off until you turn on **Popular songs** in Settings. After that, an album
 stays without them when it has fewer than four songs, when ListenBrainz does not
-recognize them, or when almost nobody there has played it. See [Popular songs](using-backwater.md#popular-songs).
+recognize them, or when almost nobody there has played it. If the page says
+**Stars not available**, ListenBrainz did not answer: open the album again later. See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?
 

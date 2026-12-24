@@ -77,8 +77,9 @@ private extension Array where Element: Identifiable, Element.ID == String {
 }
 
 extension AppModel {
-    /// The songs of an album to mark with a star. Nothing is asked while the stars are turned off.
-    func popularSongs(of songs: [Song], on album: Album) async -> Set<String> {
+    /// The songs of an album to mark with a star, or nil when ListenBrainz does not answer.
+    /// Nothing is asked while the stars are turned off.
+    func popularSongs(of songs: [Song], on album: Album) async -> Set<String>? {
         guard preferences.popularSongs else { return [] }
         return await library.popularSongs(of: songs, on: album)
     }
@@ -89,7 +90,7 @@ extension AppModel {
         guard !isKeepingPopularSongs, !isPreview else { return }
         isKeepingPopularSongs = true
         defer { isKeepingPopularSongs = false }
-        // Names are looked up at another address than recordings. The one that does not answer waits for the next sync.
+        // Names are looked up at other addresses than recordings. The one that does not answer waits for the next sync.
         var silent: Set<Bool> = []
         for id in downloads.index.pinnedAlbums.keys.sorted() where silent.count < 2 {
             guard preferences.popularSongs, phase == .ready, !isOffline else { return }

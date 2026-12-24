@@ -51,7 +51,8 @@ struct AlbumDetailView: View {
     @State private var detail: AlbumDetail?
     @State private var didFail = false
     @State private var related: [Album] = []
-    @State private var popular: Set<String> = []
+    /// Nil when ListenBrainz does not answer.
+    @State private var popular: Set<String>? = []
 
     init(album: Album) {
         self.album = album
@@ -148,6 +149,12 @@ struct AlbumDetailView: View {
                                      seconds: songs.isEmpty ? current.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
+            if popular == nil {
+                Label("Stars not available: ListenBrainz does not answer", systemImage: "star.slash")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkSoft)
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -208,7 +215,7 @@ struct AlbumDetailView: View {
                     }
                     ForEach(disc) { song in
                         SongRow(song: song, leading: .number(song.track), showsArtist: song.artist != current.artist,
-                                showsAlbumLink: false, isPopular: popular.contains(song.id)) {
+                                showsAlbumLink: false, isPopular: popular?.contains(song.id) == true) {
                             model.play(songs: songs, startAt: song)
                         }
                         Hairline().padding(.leading, 38)

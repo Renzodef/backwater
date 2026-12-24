@@ -301,7 +301,8 @@ most. Up to three songs get one:
   any that comes within 10% of it. It needs at least 10 plays.
 
 The numbers come from [ListenBrainz](https://listenbrainz.org), an open record of
-what its users listen to. Backwater asks for them when you open or download an
+what its users listen to. You need no account there, and Backwater sends no password.
+It asks for the numbers when you open or download an
 album. It uses the answer for a month, and then asks again the next time you open
 the album. This is the only thing in the app that talks to a service other than your
 server. The [privacy policy](privacy.md#popular-songs) says what is sent.
@@ -310,11 +311,15 @@ Without a connection you see the stars of the albums you have downloaded, and of
 those you have opened before. When you turn the switch on, albums that are already
 downloaded get their stars too.
 
+When ListenBrainz does not answer, the page of the album says **Stars not
+available**. Open the album again later and Backwater asks again.
+
 Songs are recognized by the MusicBrainz recording in their tags, which programs
 like MusicBrainz Picard write. If more than one song in five has none, Backwater
-looks the album up by the names of the artist, the album and its songs. When too many
-of those names are unknown, for example because they are spelled in another way, the
-album gets no stars. MusicBrainz sometimes lists one song under several recordings,
+looks the album up by the names of the artist, the album and its songs. Songs whose
+names are written in another way there, for example with the guests in another place,
+are then searched for one by one. That can take a few seconds the first time. When
+more than two songs in five stay unknown, the album gets no stars. MusicBrainz sometimes lists one song under several recordings,
 so now and then a well-known song is missing its star.
 
 ### Quality

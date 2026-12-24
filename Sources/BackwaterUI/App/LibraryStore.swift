@@ -256,9 +256,10 @@ public final class LibraryStore {
     }
 
     /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
-    func popularSongs(of songs: [Song], on album: Album) async -> Set<String> {
-        guard let comparison = PopularSongs.comparison(of: songs, on: album),
-              let counts = await listens(for: comparison, albumID: album.id) else { return [] }
+    /// Nil when ListenBrainz was asked and did not answer.
+    func popularSongs(of songs: [Song], on album: Album) async -> Set<String>? {
+        guard let comparison = PopularSongs.comparison(of: songs, on: album) else { return [] }
+        guard let counts = await listens(for: comparison, albumID: album.id) else { return isOffline() ? [] : nil }
         return PopularSongs.pick(from: songs, by: comparison, listens: counts.listens)
     }
 
@@ -268,7 +269,7 @@ public final class LibraryStore {
         let generation = keptGeneration
         var counts = ListenCounts.nothing
         if let comparison = PopularSongs.comparison(of: songs, on: album) {
-            guard let found = await listens(for: comparison, albumID: album.id) else { return false }
+            guard let found = await listens(for: comparison, albumID: album.id), !found.isOutdated else { return false }
             counts = found
         }
         if generation == keptGeneration { await kept.store(counts, for: "listens.\(album.id)") }
@@ -276,7 +277,8 @@ public final class LibraryStore {
     }
 
     func hasKeptListens(albumID: String) async -> Bool {
-        await kept.value(ListenCounts.self, for: "listens.\(albumID)")?.listens.isEmpty == false
+        guard let counts = await kept.value(ListenCounts.self, for: "listens.\(albumID)") else { return false }
+        return !counts.listens.isEmpty && !counts.isOutdated
     }
 
     private func listens(for comparison: PopularSongs.Comparison, albumID: String) async -> ListenCounts? {
@@ -291,7 +293,7 @@ public final class LibraryStore {
             let fresh = ListenCounts(listens: listens)
             stored = fresh
             await cache.store(fresh, for: key)
-            if await hasKeptListens(albumID: albumID) { await kept.store(fresh, for: key) }
+            if await kept.value(ListenCounts.self, for: key) != nil { await kept.store(fresh, for: key) }
         }
         return stored
     }

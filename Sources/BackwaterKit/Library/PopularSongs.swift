@@ -7,16 +7,24 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     /// before their songs could be found by name.
     public static var nothing: ListenCounts { ListenCounts(listens: ["": 0]) }
 
+    /// Goes up when songs without tags are found in a better way.
+    static let currentLookup = 2
+
     public var checked: Date
     public var listens: [String: Int]
+    private var lookup: Int?
 
     public init(checked: Date = Date(), listens: [String: Int]) {
         self.checked = checked
         self.listens = listens
+        lookup = Self.currentLookup
     }
 
     public func covers(_ keys: [String]) -> Bool { keys.allSatisfy { listens[$0] != nil } }
-    public func isFresh(at date: Date = Date()) -> Bool { date.timeIntervalSince(checked) < Self.lifetime }
+    public func isFresh(at date: Date = Date()) -> Bool { !isOutdated && date.timeIntervalSince(checked) < Self.lifetime }
+
+    /// Songs were looked up by name by an earlier version, which found fewer of them.
+    public var isOutdated: Bool { lookup != Self.currentLookup && listens.keys.contains { UUID(uuidString: $0) == nil } }
 }
 
 /// Picks the songs that stand out on their own album. Where everything is played alike, picks the first one and those close to it.
@@ -29,11 +37,13 @@ public enum PopularSongs {
     static let closeToFirst = 0.9
     static let minimumSongs = 4
     static let minimumShare = 0.8
+    /// A song that cannot be found even by searching is hardly a famous one, so fewer are enough.
+    static let minimumShareByName = 0.6
 
     /// How the songs of an album are told apart: by the recording in their tags or, without enough tags, by their names.
     public enum Comparison: Hashable, Sendable {
         case recordings([String])
-        case names([String], artist: String, album: String)
+        case names([SongName], artist: String, album: String)
 
         public var isByName: Bool {
             if case .names = self { true } else { false }
@@ -43,7 +53,7 @@ public enum PopularSongs {
         public var keys: [String] {
             switch self {
             case .recordings(let recordings): recordings
-            case .names(let titles, _, _): titles
+            case .names(let names, _, _): names.map(\.title)
             }
         }
 
@@ -65,12 +75,16 @@ public enum PopularSongs {
         guard songs.count >= minimumSongs else { return nil }
         let known = songs.compactMap(recording)
         if known.count >= minimumSongs, isEnough(known.count, of: songs.count) { return .recordings(Array(Set(known)).sorted()) }
-        let titles = Set(songs.map(\.title)).subtracting([""]).sorted()
-        guard titles.count >= minimumSongs, let artist = album.artist, !artist.isEmpty, !album.name.isEmpty else { return nil }
-        return .names(titles, artist: artist, album: album.name)
+        guard let artist = album.artist, !artist.isEmpty, !album.name.isEmpty else { return nil }
+        var seen: Set<String> = [""]
+        let names = songs.filter { seen.insert($0.title).inserted }.map { song in
+            SongName(title: song.title, artist: song.artist.flatMap { $0.isEmpty ? nil : $0 } ?? artist)
+        }
+        guard names.count >= minimumSongs else { return nil }
+        return .names(names.sorted { $0.title < $1.title }, artist: artist, album: album.name)
     }
 
-    static func isEnough(_ known: Int, of all: Int) -> Bool { Double(known) >= minimumShare * Double(all) }
+    static func isEnough(_ known: Int, of all: Int, share: Double = minimumShare) -> Bool { Double(known) >= share * Double(all) }
 
     public static func pick(from songs: [Song], by comparison: Comparison, listens: [String: Int]) -> Set<String> {
         // A name that comes twice, like an interlude, counts once.
@@ -94,6 +108,11 @@ public enum PopularSongs {
 public actor ListenBrainz {
     static let batchSize = 200
     static let refusalPause: TimeInterval = 3600
+    /// After trouble on their side, which is usually over soon.
+    static let troublePause: TimeInterval = 300
+    static let attempts = 3
+    /// Songs of one album to search for one by one. With more unknown than this the album is not on ListenBrainz.
+    static let searchLimit = 30
 
     private let userAgent: String
     private let transport: any HTTPTransport
@@ -106,10 +125,11 @@ public actor ListenBrainz {
         configuration.httpCookieAcceptPolicy = .never
         return URLSession(configuration: configuration)
     }()
-    /// By address, because the two questions go to different places.
+    /// By address, because the questions go to different places.
     private var pausedUntil: [URL: Date] = [:]
     private static let popularity = URL(string: "https://api.listenbrainz.org/1/popularity/recording")!
     private static let names = URL(string: "https://labs.api.listenbrainz.org/acrr-lookup/json")!
+    private static let search = URL(string: "https://labs.api.listenbrainz.org/recording-search/json")!
 
     /// ListenBrainz allows one call per second and wants to know which app is calling.
     public init(userAgent: String, transport: (any HTTPTransport)? = nil, pace: TimeInterval = 1) {
@@ -122,11 +142,11 @@ public actor ListenBrainz {
     public func listens(for comparison: PopularSongs.Comparison) async -> [String: Int]? {
         switch comparison {
         case .recordings(let recordings): return await listens(of: recordings)
-        case .names(let titles, let artist, let album):
-            guard let found = await recordings(named: titles, artist: artist, album: album) else { return nil }
-            var result = Dictionary(uniqueKeysWithValues: titles.map { ($0, 0) })
+        case .names(let names, let artist, let album):
+            guard let found = await recordings(of: names, artist: artist, album: album) else { return nil }
+            var result = Dictionary(uniqueKeysWithValues: names.map { ($0.title, 0) })
             // With too many songs unknown the others prove little, so nothing stands out.
-            guard PopularSongs.isEnough(found.count, of: titles.count) else { return result }
+            guard PopularSongs.isEnough(found.count, of: names.count, share: PopularSongs.minimumShareByName) else { return result }
             guard let counts = await listens(of: Set(found.values).sorted()) else { return nil }
             for (title, recording) in found { result[title] = counts[recording] ?? 0 }
             return result
@@ -143,18 +163,48 @@ public actor ListenBrainz {
         return result
     }
 
-    /// The recording behind each name. Names that ListenBrainz does not know are left out.
-    private func recordings(named titles: [String], artist: String, album: String) async -> [String: String]? {
-        var result: [String: String] = [:]
-        for batch in batches(titles) {
-            let names = batch.map { Name(artist_credit_name: artist, recording_name: $0, release_name: album) }
-            guard let answers = await ask(Self.names, names, as: [Match].self) else { return nil }
-            for match in answers where batch.indices.contains(match.index) { result[batch[match.index]] = match.recording_mbid.lowercased() }
+    /// The recording behind each title. Songs that ListenBrainz does not know are left out.
+    private func recordings(of names: [SongName], artist: String, album: String) async -> [String: String]? {
+        guard var result = await lookUp(names, artist: artist, album: album) else { return nil }
+        let missing = names.filter { result[$0.title] == nil }
+        guard missing.count <= Self.searchLimit else { return result }
+        for name in missing {
+            guard let found = await search(name, artist: artist, album: album) else {
+                return PopularSongs.isEnough(result.count, of: names.count) ? result : nil
+            }
+            result[name.title] = found.first?.recording_mbid.lowercased()
         }
         return result
     }
 
-    private func batches(_ items: [String]) -> [[String]] {
+    /// One question for the whole album, with every likely spelling. Finds only names written the same way.
+    private func lookUp(_ names: [SongName], artist: String, album: String) async -> [String: String]? {
+        let rows = names.flatMap { name in SongNames.spellings(of: name, albumArtist: artist).map { (title: name.title, spelling: $0) } }
+        var result: [String: String] = [:]
+        for batch in batches(rows) {
+            let question = batch.map { Name(artist_credit_name: $0.spelling.artist, recording_name: $0.spelling.title, release_name: album) }
+            guard let answers = await ask(Self.names, question, as: [Match].self) else { return nil }
+            for match in answers.sorted(by: { $0.index < $1.index }) where batch.indices.contains(match.index) {
+                let title = batch[match.index].title
+                if result[title] == nil { result[title] = match.recording_mbid.lowercased() }
+            }
+        }
+        return result
+    }
+
+    /// Finds one song that is written differently. Empty when there is none, nil without an answer.
+    private func search(_ name: SongName, artist: String, album: String) async -> [SongNames.Candidate]? {
+        for (index, query) in SongNames.searches(for: name, albumArtist: artist, album: album).enumerated() {
+            guard let answers = await ask(Self.search, [Search(query: query)], as: [SongNames.Candidate].self, isExtra: index > 0) else {
+                // It answered a moment ago, so this one was only too hard.
+                return index > 0 && !Task.isCancelled ? [] : nil
+            }
+            if let best = SongNames.best(of: answers, for: name, albumArtist: artist, album: album) { return [best] }
+        }
+        return []
+    }
+
+    private func batches<Item>(_ items: [Item]) -> [[Item]] {
         stride(from: 0, to: items.count, by: Self.batchSize).map { Array(items[$0..<min($0 + Self.batchSize, items.count)]) }
     }
 
@@ -182,25 +232,43 @@ public actor ListenBrainz {
         var recording_name: String
         var release_name: String
     }
+    private struct Search: Encodable { var query: String }
     private struct Match: Decodable {
         /// Which of the names it answers.
         var index: Int
         var recording_mbid: String
     }
 
-    private func ask<Response: Decodable>(_ url: URL, _ question: some Encodable, as type: Response.Type) async -> Response? {
-        guard await waitForTurn(url) else { return nil }
+    /// An extra question gets one chance, and trouble with it says nothing about the others.
+    private func ask<Response: Decodable>(_ url: URL, _ question: some Encodable, as type: Response.Type, isExtra: Bool = false) async -> Response? {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = try? JSONEncoder().encode(question)
-        guard let (data, response) = try? await transport.data(for: request), let http = response as? HTTPURLResponse else { return nil }
-        guard http.statusCode == 200 else {
-            let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset-In").flatMap(TimeInterval.init)
-            pausedUntil[url] = Date().addingTimeInterval(http.statusCode == 429 ? min(max(reset ?? 60, 1), Self.refusalPause) : Self.refusalPause)
-            return nil
+        for attempt in 1...Self.attempts {
+            guard await waitForTurn(url), let (data, response) = try? await transport.data(for: request),
+                  let http = response as? HTTPURLResponse else { return nil }
+            switch http.statusCode {
+            case 200:
+                return try? JSONDecoder().decode(type, from: data)
+            case 429:
+                let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset-In").flatMap(TimeInterval.init)
+                return pause(url, for: min(max(reset ?? 60, 1), Self.refusalPause))
+            case 500...:
+                if isExtra { return nil }
+                // One busy moment should not cost an album its stars.
+                guard attempt < Self.attempts else { return pause(url, for: Self.troublePause) }
+                try? await Task.sleep(for: .seconds(pace * 2 * Double(attempt)))
+            default:
+                return pause(url, for: Self.refusalPause)
+            }
         }
-        return try? JSONDecoder().decode(type, from: data)
+        return nil
+    }
+
+    private func pause<Response>(_ url: URL, for time: TimeInterval) -> Response? {
+        pausedUntil[url] = Date().addingTimeInterval(time)
+        return nil
     }
 }

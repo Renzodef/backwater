@@ -118,7 +118,7 @@ enum DemoLibrary {
     ].enumerated().map { LyricLine(id: $0.offset, start: 18 + Double($0.offset) * 4.4, text: $0.element) }, isSynced: true, language: "eng")
 
     @MainActor
-    static func install(in library: LibraryStore) {
+    static func install(in library: LibraryStore, hasStars: Bool = true) {
         library.artists = artists.sorted(by: SortChoice(key: .name, ascending: true))
         library.albums = albums
         library.recentlyAdded = Array(albums.prefix(10))
@@ -129,9 +129,9 @@ enum DemoLibrary {
             let songs = songs(for: album)
             library.seed("album.\(album.id)", AlbumDetail(album: album, songs: songs))
             // The song that names the album is the one people know.
-            library.seed("listens.\(album.id)", ListenCounts(listens: Dictionary(uniqueKeysWithValues: songs.compactMap { song in
+            if hasStars { library.seed("listens.\(album.id)", ListenCounts(listens: Dictionary(uniqueKeysWithValues: songs.compactMap { song in
                 PopularSongs.recording(of: song).map { ($0, song.title == album.name ? 9000 : 2000) }
-            })))
+            }))) }
         }
         for artist in artists {
             library.seed("artist.\(artist.id)", ArtistDetail(artist: artist, albums: albums.filter { $0.artistId == artist.id }))
@@ -144,4 +144,9 @@ enum DemoLibrary {
         let favourites = songs(for: albums[0]).prefix(3) + songs(for: albums[3]).prefix(2)
         library.setStarred(Starred(songs: Array(favourites)))
     }
+}
+
+/// Previews never ask anyone anything.
+struct NoConnection: HTTPTransport {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) { throw URLError(.notConnectedToInternet) }
 }

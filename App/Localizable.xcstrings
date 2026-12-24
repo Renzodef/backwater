@@ -331,12 +331,12 @@
         }
       }
     },
-    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which sees your IP address and the albums you open or download.": {
+    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. It sees your IP address and the albums you open or download.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, che vede il tuo indirizzo IP e gli album che apri o scarichi."
+            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, contattato senza account né credenziali. Vede il tuo indirizzo IP e gli album che apri o scarichi."
           }
         }
       }
@@ -2479,6 +2479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Normale"
+          }
+        }
+      }
+    },
+    "Stars not available: ListenBrainz does not answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non disponibili: ListenBrainz non risponde"
           }
         }
       }

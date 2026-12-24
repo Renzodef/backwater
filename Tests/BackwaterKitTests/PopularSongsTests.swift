@@ -1,4 +1,4 @@
-import BackwaterKit
+@testable import BackwaterKit
 import Foundation
 import Testing
 
@@ -16,6 +16,8 @@ private func pick(_ count: Int, _ values: [Int]) -> Set<String> {
     PopularSongs.pick(from: album(count), by: .recordings([]), listens: counts(values))
 }
 
+private func names(_ titles: [String], by artist: String = "Artist") -> [SongName] { titles.map { SongName(title: $0, artist: artist) } }
+
 /// Answers like ListenBrainz and remembers what it was asked.
 private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     private let lock = NSLock()
@@ -27,22 +29,40 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
     var headers: [String: String] = [:]
     /// Names that ListenBrainz does not know.
     var unknown: Set<String> = []
+    /// What a search brings, by what was searched for.
+    var results: [String: [[String: Any]]] = [:]
+    var searchStatus: Int?
+    var tooHard: Set<String> = []
+    private var searches: [String] = []
+    /// How many times it is busy before it answers.
+    var busy = 0
+
+    var searched: [String] { lock.withLock { searches } }
 
     var askedNames: [[[String: String]]] { lock.withLock { names } }
 
     var asked: [(request: URLRequest, recordings: [String], date: Date)] { lock.withLock { log } }
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        if request.url?.path().contains("recording-search") == true { return try search(request) }
         if request.url?.host() == "labs.api.listenbrainz.org" { return try lookup(request) }
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: [String]]
         let recordings = body?["recording_mbids"] ?? []
         lock.withLock { log.append((request, recordings, Date())) }
+        if lock.withLock({ busy -= 1; return busy >= 0 }) { return (Data(), HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: nil, headerFields: nil)!) }
         let answer = recordings.map { id -> [String: Any] in
             let number = Int(id.suffix(12)) ?? 0
             return ["recording_mbid": id, "total_listen_count": number == 1 ? NSNull() : number * 10 as Any, "total_user_count": 1]
         }
         return (try JSONSerialization.data(withJSONObject: answer),
                 HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
+    }
+
+    private func search(_ request: URLRequest) throws -> (Data, URLResponse) {
+        let query = (try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [[String: String]])?.first?["query"] ?? ""
+        lock.withLock { searches.append(query) }
+        return (try JSONSerialization.data(withJSONObject: results[query] ?? []),
+                HTTPURLResponse(url: request.url!, statusCode: tooHard.contains(query) ? 503 : searchStatus ?? status, httpVersion: nil, headerFields: headers)!)
     }
 
     /// "Song 7" is recording 7. The answers come in no useful order, like the real ones.
@@ -91,7 +111,7 @@ struct PopularSongsTests {
     @Test func comparesByTagsAndOtherwiseByName() {
         let named = Album(id: "a", name: "Album", artist: "Artist")
         #expect(PopularSongs.comparison(of: album(10, identified: 8), on: named) == .recordings((1...8).map(recording)))
-        let titles = (1...10).map { "Song \($0)" }.sorted()
+        let titles = names((1...10).map { "Song \($0)" }.sorted())
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: named) == .names(titles, artist: "Artist", album: "Album"))
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: Album(id: "a", name: "Album")) == nil)
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: Album(id: "a", name: "", artist: "Artist")) == nil)
@@ -137,7 +157,7 @@ struct ListenBrainzTests {
         let transport = ListenTransport()
         let service = ListenBrainz(userAgent: "Backwater/1", transport: transport, pace: 0)
         let titles = ["Song 2", "Song 3", "Song 4", "Song 5", "Lost"]
-        #expect(await service.listens(for: .names(titles, artist: "Artist", album: "Album"))
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))
             == ["Song 2": 20, "Song 3": 30, "Song 4": 40, "Song 5": 50, "Lost": 0])
         #expect(transport.askedNames == [titles.map { ["artist_credit_name": "Artist", "recording_name": $0, "release_name": "Album"] }])
         #expect(transport.asked.map(\.recordings) == [(2...5).map(recording)])
@@ -145,22 +165,71 @@ struct ListenBrainzTests {
 
     @Test func comparesNothingWhenTooManyNamesAreUnknown() async {
         let transport = ListenTransport()
-        transport.unknown = ["Song 2", "Song 3"]
+        transport.unknown = ["Song 2", "Song 3", "Song 4"]
         let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
         let titles = (2...6).map { "Song \($0)" }
-        #expect(await service.listens(for: .names(titles, artist: "Artist", album: "Album")) == Dictionary(uniqueKeysWithValues: titles.map { ($0, 0) }))
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album")) == Dictionary(uniqueKeysWithValues: titles.map { ($0, 0) }))
         #expect(transport.asked.isEmpty)
     }
 
     @Test func keepsAskingForTagsWhenNamesAreRefused() async {
         let transport = ListenTransport()
-        transport.namesStatus = 503
+        transport.namesStatus = 403
         let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
-        let names = PopularSongs.Comparison.names((2...6).map { "Song \($0)" }, artist: "Artist", album: "Album")
+        let names = PopularSongs.Comparison.names(BackwaterKitTests.names((2...6).map { "Song \($0)" }), artist: "Artist", album: "Album")
         #expect(await service.listens(for: names) == nil)
         #expect(await service.listens(for: names) == nil)
         #expect(transport.askedNames.count == 1)
         #expect(await service.listens(for: .recordings([recording(2)])) == [recording(2): 20])
+    }
+
+    private func found(_ number: Int, _ title: String, by artist: String = "Artist", on album: String = "Album") -> [String: Any] {
+        ["recording_mbid": recording(number), "recording_name": title, "artist_credit_name": artist, "release_name": album]
+    }
+
+    @Test func searchesForSongsThatAreWrittenDifferently() async {
+        let transport = ListenTransport()
+        transport.unknown = ["Song 6"]
+        transport.results = ["Artist Song 6": [found(8, "Song 6", by: "Someone Else")], "Artist Song 6 Album": [found(8, "Song 6", by: "Someone Else"), found(9, "Song 6", on: "A Night on Stage"), found(7, "The Song 6")]]
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        let titles = (2...6).map { "Song \($0)" }
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))
+            == ["Song 2": 20, "Song 3": 30, "Song 4": 40, "Song 5": 50, "Song 6": 70])
+        #expect(transport.searched == ["Artist Song 6", "Artist Song 6 Album"])
+    }
+
+    @Test func goesOnWhenALongerSearchIsTooHard() async {
+        let transport = ListenTransport()
+        transport.unknown = ["Song 5", "Song 6"]
+        transport.results = ["Artist Song 6": [found(7, "Song 6")]]
+        transport.tooHard = ["Artist Song 5 Album"]
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        let titles = (2...6).map { "Song \($0)" }
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))
+            == ["Song 2": 20, "Song 3": 30, "Song 4": 40, "Song 5": 0, "Song 6": 70])
+        #expect(transport.searched == ["Artist Song 5", "Artist Song 5 Album", "Artist Song 6"])
+    }
+
+    @Test func doesWithoutTheSearchWhenEnoughIsKnown() async {
+        let transport = ListenTransport()
+        transport.unknown = ["Song 6"]
+        transport.searchStatus = 403
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        let titles = (2...6).map { "Song \($0)" }
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))?["Song 5"] == 50)
+        // With less than that there is no answer yet, so the album is asked for again another time.
+        transport.unknown = ["Song 5", "Song 6"]
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album")) == nil)
+        #expect(transport.searched.count == 1)
+    }
+
+    @Test func doesNotSearchForAWholeUnknownCollection() async {
+        let transport = ListenTransport()
+        let titles = (1...40).map { "Song \($0)" }
+        transport.unknown = Set(titles)
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album"))?.values.allSatisfy { $0 == 0 } == true)
+        #expect(transport.searched.isEmpty)
     }
 
     @Test func dividesLongAlbumsAndKeepsItsPace() async {
@@ -172,7 +241,7 @@ struct ListenBrainzTests {
         #expect(zip(dates, dates.dropFirst()).allSatisfy { $1.timeIntervalSince($0) >= 0.28 })
     }
 
-    @Test(arguments: [401, 403, 429, 500]) func staysQuietAfterARefusal(status: Int) async {
+    @Test(arguments: [401, 403, 429]) func staysQuietAfterARefusal(status: Int) async {
         let transport = ListenTransport()
         transport.status = status
         let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
@@ -180,6 +249,20 @@ struct ListenBrainzTests {
         transport.status = 200
         #expect(await service.listens(for: .recordings([recording(2)])) == nil)
         #expect(transport.asked.count == 1)
+    }
+
+    @Test func triesAgainWhenItIsBusy() async {
+        let transport = ListenTransport()
+        transport.busy = 2
+        let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
+        #expect(await service.listens(for: .recordings([recording(2)])) == [recording(2): 20])
+        #expect(transport.asked.count == 3)
+        // Not forever.
+        transport.busy = 9
+        #expect(await service.listens(for: .recordings([recording(2)])) == nil)
+        #expect(transport.asked.count == 6)
+        #expect(await service.listens(for: .recordings([recording(2)])) == nil)
+        #expect(transport.asked.count == 6)
     }
 
     @Test func waitsAsLongAsItIsTold() async throws {
@@ -201,5 +284,58 @@ struct ListenBrainzTests {
         left.cancel()
         #expect(await left.value == nil)
         #expect(transport.asked.count == 1)
+    }
+}
+
+struct SongNamesTests {
+    @Test func findsTheGuest() {
+        #expect(SongNames.withoutGuest("Low Tide (feat. Ines Morrow)") == ("Low Tide", "Ines Morrow"))
+        #expect(SongNames.withoutGuest("Low Tide [Ft Ines Morrow]") == ("Low Tide", "Ines Morrow"))
+        #expect(SongNames.withoutGuest("Low Tide Featuring Ines Morrow") == ("Low Tide", "Ines Morrow"))
+        #expect(SongNames.withoutGuest("Lift the Left Oar") == ("Lift the Left Oar", nil))
+    }
+
+    @Test func keepsSearchesShort() {
+        let song = SongName(title: "Low Tide (feat. Ines)", artist: "Artist")
+        #expect(SongNames.searches(for: song, albumArtist: "Artist", album: "Album") == ["Artist Low Tide", "Artist Low Tide Album"])
+        #expect(SongNames.searches(for: song, albumArtist: "Artist", album: "All the Names We Gave to the Sea") == ["Artist Low Tide"])
+        #expect(SongNames.searches(for: SongName(title: "+", artist: "Artist"), albumArtist: "Artist", album: "Album") == [])
+    }
+
+    @Test func dropsRemarks() {
+        #expect(SongNames.withoutRemarks("Low Tide (Album Version (Explicit))") == "Low Tide")
+        #expect(SongNames.withoutRemarks("[hidden track]") == "[hidden track]")
+    }
+
+    @Test func triesTheNameFromTheLibraryFirst() {
+        let plain = SongNames.spellings(of: SongName(title: "Low Tide", artist: "Artist"), albumArtist: "Artist")
+        #expect(plain == [.init(artist: "Artist", title: "Low Tide")])
+        let guests = SongNames.spellings(of: SongName(title: "Low Tide (feat. Ines and Marea)", artist: "The Artist, Ines"), albumArtist: "Artist")
+        #expect(guests.first == .init(artist: "Artist", title: "Low Tide (feat. Ines and Marea)"))
+        #expect(guests.contains(.init(artist: "Artist feat. Ines & Marea", title: "Low Tide")))
+        #expect(guests.contains(.init(artist: "The Artist feat. Ines", title: "Low Tide")))
+        #expect(guests.contains(.init(artist: "The Artist", title: "Low Tide")))
+        #expect(Set(guests).count == guests.count)
+    }
+
+    @Test(arguments: [("Feedbacker, Pt. 1", "feedbacker, Part 1", true), ("Feedbacker, Pt. 1", "feedbacker, Part 2", false),
+                      ("Decline I", "Decline II", false), ("Übermensch", "Ubermensch", true), ("Don't Look", "Don’t look", true),
+                      ("Low Tide (Album Version)", "Low Tide", true), ("Low Tide", "Low Tide (feat. Ines)", true), ("Low Tide", "High Water", false)])
+    func tellsSongsApart(title: String, other: String, isSame: Bool) {
+        let candidate = SongNames.Candidate(recording_mbid: "x", recording_name: other, artist_credit_name: "Artist feat. Ines", release_name: "Album")
+        let best = SongNames.best(of: [candidate], for: SongName(title: title, artist: "Artist"), albumArtist: "Artist", album: "Album")
+        #expect((best != nil) == isSame)
+    }
+
+    @Test func asksAgainAfterAnEarlierLookupByName() throws {
+        func stored(_ key: String) throws -> ListenCounts {
+            let date = Date().timeIntervalSinceReferenceDate
+            return try JSONDecoder().decode(ListenCounts.self, from: Data(#"{"checked":\#(date),"listens":{"\#(key)":3}}"#.utf8))
+        }
+        #expect(try stored("Low Tide").isOutdated)
+        #expect(try !stored("Low Tide").isFresh())
+        #expect(try stored(recording(1)).isFresh())
+        #expect(ListenCounts(listens: ["Low Tide": 3]).isFresh())
+        #expect(try JSONDecoder().decode(ListenCounts.self, from: JSONEncoder().encode(ListenCounts(listens: ["Low Tide": 3]))).isFresh())
     }
 }

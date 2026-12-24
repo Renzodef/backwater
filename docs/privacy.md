@@ -44,7 +44,9 @@ how often the songs of an album are played.
 It asks when you open or download an album, and once for each album that is already
 downloaded. The request contains the public MusicBrainz identifiers of the songs and
 the name and version of the app. When the files do not have those identifiers, the
-request contains the names of the artist, the album and its songs instead. Like any website, ListenBrainz also sees your IP
+request contains the names of the artists, the album and its songs instead, and
+names that are not recognized are searched for one by one. ListenBrainz is asked
+without an account or a password. Like any website, it also sees your IP
 address. It does not get your username, your server address or what you play, and
 Backwater sends no cookies. What ListenBrainz does with requests is in the
 [MetaBrainz privacy policy](https://metabrainz.org/privacy).
