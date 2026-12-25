@@ -1,7 +1,37 @@
 import BackwaterKit
 import SwiftUI
 
-/// The narrow scale on the right edge. A finger on it moves through months, years or letters.
+/// Where the marks of the scale are, and which stop belongs to a place on it.
+struct JumpScale: Equatable {
+    let height: CGFloat
+    let count: Int
+    /// The least room for one mark.
+    let step: CGFloat
+
+    /// How many marks fit. With more stops than that, a mark stands for the nearest one.
+    var slots: Int { min(count, max(2, Int(height / step))) }
+
+    private var slotHeight: CGFloat { height / CGFloat(max(slots, 1)) }
+
+    func stop(ofSlot slot: Int) -> Int {
+        guard slots > 1 else { return 0 }
+        return Int((Double(slot) * Double(count - 1) / Double(slots - 1)).rounded())
+    }
+
+    /// The middle of a mark leads to its own stop, and the ends of the scale to the first and the last.
+    func stop(at y: CGFloat) -> Int {
+        guard count > 1, height > slotHeight else { return 0 }
+        let fraction = (y - slotHeight / 2) / (height - slotHeight)
+        return Int((max(0, min(1, fraction)) * CGFloat(count - 1)).rounded())
+    }
+
+    func position(of stop: Int) -> CGFloat {
+        guard count > 1 else { return height / 2 }
+        return slotHeight / 2 + (height - slotHeight) * CGFloat(stop) / CGFloat(count - 1)
+    }
+}
+
+/// The scale on the right edge. A finger on it moves through months, years or letters.
 struct JumpRail: View {
     let stops: [Listing.Stop]
     let viewport: Viewport
@@ -11,7 +41,12 @@ struct JumpRail: View {
     @State private var dragged: Int?
     @GestureState private var isDragging = false
 
-    private static let step: CGFloat = 15
+    #if os(macOS)
+    private static let touchWidth: CGFloat = 32
+    #else
+    /// A thumb needs more room than the marks take. The rest lies over the edge of the page.
+    private static let touchWidth: CGFloat = 44
+    #endif
 
     private struct Mark: Identifiable {
         let id: Int
@@ -19,10 +54,14 @@ struct JumpRail: View {
         let label: String?
     }
 
+    /// Letters stand closer together, so that none of the alphabet is left out.
+    private var hasLetters: Bool { stops.contains { $0.title.letter != nil } }
+    private var scale: JumpScale { JumpScale(height: height, count: stops.count, step: hasLetters ? 15 : 24) }
+
     private var marks: [Mark] {
-        let slots = min(stops.count, max(2, Int(height / Self.step)))
-        return (0..<slots).map { slot in
-            let stop = Int((Double(slot) * Double(stops.count - 1) / Double(slots - 1)).rounded())
+        let scale = scale
+        return (0..<scale.slots).map { slot in
+            let stop = scale.stop(ofSlot: slot)
             return Mark(id: slot, stop: stop, label: stops[stop].title.letter)
         }
     }
@@ -33,25 +72,21 @@ struct JumpRail: View {
         let nearest = marks.min { abs($0.stop - current) < abs($1.stop - current) }?.id
         VStack(spacing: 0) {
             ForEach(marks) { mark in
-                Text(verbatim: mark.label ?? (mark.id == nearest ? "●" : "·"))
-                    .font(.system(size: mark.label == nil && mark.id == nearest ? 7 : 10, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(mark.id == nearest ? Theme.accent : mark.label == nil ? Theme.inkFaint : Theme.inkSoft)
-                    .fixedSize()
+                sign(mark, isCurrent: mark.id == nearest)
                     .frame(maxHeight: .infinity)
             }
         }
         .frame(width: Theme.Space.screen)
-        .frame(maxHeight: min(CGFloat(stops.count) * 22, .infinity))
+        .frame(width: Self.touchWidth, alignment: .trailing)
+        .frame(maxHeight: min(CGFloat(stops.count) * (hasLetters ? 22 : 36), .infinity))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .contentShape(.rect.inset(by: -6))
+        .contentShape(.rect)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($isDragging) { _, state, _ in state = true }
                 .onChanged { value in
                     guard height > 0 else { return }
-                    let fraction = max(0, min(1, value.location.y / height))
-                    let stop = Int((fraction * CGFloat(stops.count - 1)).rounded())
+                    let stop = scale.stop(at: value.location.y)
                     guard stop != dragged else { return }
                     dragged = stop
                     onJump(stops[stop])
@@ -68,7 +103,7 @@ struct JumpRail: View {
                     .padding(.horizontal, Theme.Space.standard)
                     .padding(.vertical, Theme.Space.small)
                     .chrome(in: .capsule)
-                    .offset(x: -Theme.Space.section, y: height * CGFloat(dragged) / CGFloat(max(stops.count - 1, 1)) - 22)
+                    .offset(x: -Self.touchWidth - Theme.Space.small, y: scale.position(of: dragged) - 22)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
@@ -81,6 +116,20 @@ struct JumpRail: View {
         .accessibilityAdjustableAction { direction in
             let next = direction == .increment ? current + 1 : current - 1
             if stops.indices.contains(next) { onJump(stops[next]) }
+        }
+    }
+
+    @ViewBuilder
+    private func sign(_ mark: Mark, isCurrent: Bool) -> some View {
+        if let label = mark.label {
+            Text(verbatim: label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(isCurrent ? Theme.accent : Theme.inkSoft)
+                .fixedSize()
+        } else {
+            Circle()
+                .fill(isCurrent ? Theme.accent : Theme.inkFaint)
+                .frame(width: isCurrent ? 11 : 6, height: isCurrent ? 11 : 6)
         }
     }
 }

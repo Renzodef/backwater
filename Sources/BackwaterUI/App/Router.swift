@@ -149,6 +149,15 @@ public final class Router {
         if browser.needle.isEmpty { finishSearch() }
     }
 
+    /// Whether there is text to take away while the search itself is on the screen, and not a page opened from it.
+    var canClearSearch: Bool { !browser.query.isEmpty && path.isEmpty }
+
+    /// Empties the field and leaves it ready for other words.
+    func clearSearch() {
+        browser.query = ""
+        isSearchFocused = true
+    }
+
     func cancelSearch() {
         let origin = beforeSearch
         finishSearch()

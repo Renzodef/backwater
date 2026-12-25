@@ -50,8 +50,9 @@ The same menu sets the order. Backwater remembers your choice.
 | Albums | Title, artist, year, date added, play count, last played |
 | Artists | Name, number of albums |
 
-In a long list a scale appears at the right edge when you scroll. Drag along it
-to jump to a month, a year or a letter, which shows beside your finger.
+In a long list a scale appears at the right edge when you scroll. Tap one of its
+dots or letters, or drag along it, to jump to a month, a year or a letter. Its name
+shows beside your finger.
 
 ### Filters
 
@@ -105,6 +106,9 @@ Results appear as you type, in one list, best matches first. Backwater looks on
 the device at once and adds what your server finds a moment later. Accents do
 not matter. Filters also apply to the results. Tap a result to open it, or its
 play button to hear it.
+
+The X in the field clears the text and keeps the search open. With an empty field it
+closes the search.
 
 On iPhone and iPad, tap the microphone to say what you want instead. The music
 pauses while Backwater listens.

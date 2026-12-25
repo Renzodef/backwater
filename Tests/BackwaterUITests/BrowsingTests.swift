@@ -26,6 +26,34 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(!router.browser.isSearching)
     }
 
+    @Test func clearingTheTextStaysInTheSearch() {
+        let router = Router()
+        router.path = [album]
+        router.requestSearch()
+        #expect(!router.canClearSearch)
+        router.browser.query = "night"
+        // The results were scrolled, so the keyboard is away.
+        router.isSearchFocused = false
+        router.searchFieldLeft()
+        #expect(router.canClearSearch)
+        router.clearSearch()
+        #expect(router.browser.query.isEmpty)
+        #expect(router.browser.isSearching)
+        #expect(router.isSearchFocused)
+        // Nothing is left to clear, so the next press closes.
+        #expect(!router.canClearSearch)
+        router.cancelSearch()
+        #expect(router.path == [album])
+    }
+
+    @Test func aPageOpenedFromAResultIsNotCleared() {
+        let router = Router()
+        router.requestSearch()
+        router.browser.query = "night"
+        router.open(album)
+        #expect(!router.canClearSearch)
+    }
+
     @Test func aResultKeepsTheSearchBehindIt() {
         let router = Router()
         router.requestSearch()
@@ -376,5 +404,30 @@ private func date(_ year: Int, _ month: Int) -> Date {
         await finder.find("nothing") { _ in SearchResults() }
         #expect(finder.hits.isEmpty)
         #expect(!finder.isAsking)
+    }
+}
+
+@Suite struct JumpScaleTests {
+    @Test(arguments: [4, 12, 27, 180])
+    func aMarkLeadsToItsOwnStop(count: Int) {
+        let scale = JumpScale(height: 480, count: count, step: 24)
+        #expect(scale.slots == min(count, 20))
+        for slot in 0..<scale.slots {
+            let middle = (CGFloat(slot) + 0.5) * scale.height / CGFloat(scale.slots)
+            #expect(scale.stop(at: middle) == scale.stop(ofSlot: slot))
+        }
+        #expect(scale.stop(ofSlot: 0) == 0)
+        #expect(scale.stop(ofSlot: scale.slots - 1) == count - 1)
+    }
+
+    @Test func aFingerReachesEveryStop() {
+        let scale = JumpScale(height: 480, count: 100, step: 24)
+        #expect(Set((-10...490).map { scale.stop(at: CGFloat($0)) }) == Set(0..<100))
+        for stop in 0..<100 { #expect(scale.stop(at: scale.position(of: stop)) == stop) }
+    }
+
+    @Test func isCalmWithoutRoom() {
+        #expect(JumpScale(height: 0, count: 5, step: 24).stop(at: 10) == 0)
+        #expect(JumpScale(height: 100, count: 1, step: 24).stop(at: 10) == 0)
     }
 }

@@ -40,7 +40,7 @@ struct SearchField: View {
                     try? await Task.sleep(for: .milliseconds(500))
                     isReady = true
                 }
-                .onExitCommand(perform: close)
+                .onExitCommand(perform: clearOrClose)
             #endif
             #if os(iOS)
             Button(voice.isListening ? "Stop listening" : "Voice search", systemImage: voice.isListening ? "waveform" : "microphone", action: listen)
@@ -49,7 +49,7 @@ struct SearchField: View {
                 .symbolEffect(.variableColor.iterative, isActive: voice.isListening)
             #endif
             if browser.isSearching {
-                Button("Close search", systemImage: "xmark", action: close)
+                Button(router.canClearSearch ? "Clear" : "Close search", systemImage: router.canClearSearch ? "xmark.circle.fill" : "xmark", action: clearOrClose)
                     .buttonStyle(IconButtonStyle(size: 44))
                     .foregroundStyle(Theme.inkSoft)
             }
@@ -83,10 +83,15 @@ struct SearchField: View {
         #endif
     }
 
-    private func close() {
+    /// The first press takes the text away, the next one closes the search.
+    private func clearOrClose() {
         stopListening()
-        isFocused = false
-        router.cancelSearch()
+        if router.canClearSearch {
+            router.clearSearch()
+        } else {
+            isFocused = false
+            router.cancelSearch()
+        }
     }
 
     private func left() {
