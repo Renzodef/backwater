@@ -8,8 +8,9 @@ sdk=${ANDROID_HOME:?}
 image="system-images;android-36;default;x86_64"
 tools="$sdk/cmdline-tools/latest/bin"
 export PATH="$tools:$sdk/platform-tools:$sdk/emulator:$PATH"
+export ANDROID_AVD_HOME=$HOME/.android/avd
 out=$PWD/check
-mkdir -p "$out"
+mkdir -p "$out" "$ANDROID_AVD_HOME"
 
 # The computer lends its processor to the emulator. Without this it would take an hour.
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
@@ -23,19 +24,20 @@ emulator -avd backwater -no-window -no-audio -no-boot-anim -no-snapshot -gpu swi
 emulator=$!
 trap 'adb logcat -d -t 4000 > "$out/log.txt" 2>/dev/null || true; adb emu kill > /dev/null 2>&1 || true; wait $emulator || true' EXIT
 
-adb wait-for-device
-for _ in $(seq 180); do
-  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+is_ready() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+for _ in $(seq 240); do
+  is_ready && break
+  kill -0 $emulator 2>/dev/null || break
   sleep 2
 done
-[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "The emulator did not start"; tail -40 "$out/emulator.txt"; exit 1; }
+is_ready || { echo "The emulator did not start"; tail -40 "$out/emulator.txt"; exit 1; }
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 
 app=app.backwater.music
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 adb install -r androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
-adb shell am instrument -w -r $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/tests.txt" | grep -vE 'INSTRUMENTATION_STATUS: (id|stream|numtests|current)=|STATUS_CODE'
+timeout 900 adb shell am instrument -w -r $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/tests.txt" | grep -vE 'INSTRUMENTATION_STATUS: (id|stream|numtests|current)=|STATUS_CODE'
 adb pull "/sdcard/Android/data/$app/files/." "$out/" || true
 
 picture() { adb exec-out screencap -p > "$out/$1.png"; }

@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -88,8 +89,10 @@ private fun Shell() {
     var dock by remember { mutableIntStateOf(0) }
     val bottom = with(density) { dock.toDp() }
     Box(Modifier.fillMaxSize()) {
+        // What lies under the player or the settings is not there for a screen reader.
+        val covered = if (router.isPlayerOpen || router.settings.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier
         val depth = router.pages.size
-        AnimatedContent(router.pages.lastOrNull() to depth, transitionSpec = {
+        AnimatedContent(router.pages.lastOrNull() to depth, covered, transitionSpec = {
             val side = if (targetState.second >= initialState.second) 1 else -1
             val isSearch = targetState.first is Page.Search || initialState.first is Page.Search
             if (isSearch) fadeIn(tween(160)) togetherWith fadeOut(tween(120))
@@ -110,7 +113,7 @@ private fun Shell() {
         val background = Theme.colors.background
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(bottom * 0.8f).background(Brush.verticalGradient(0f to background.copy(alpha = 0f), 1f to background.copy(alpha = 0.9f))))
         Column(
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = Space.medium),
+            covered.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = Space.medium),
             Arrangement.spacedBy(Space.small), Alignment.CenterHorizontally,
         ) {
             Toast()

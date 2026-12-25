@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Backwater
+GenericName=Music player
+GenericName[it]=Lettore musicale
+Comment=A quiet music player for Navidrome
+Comment[it]=Un lettore musicale tranquillo per Navidrome
+Exec=/opt/backwater/bin/Backwater
+Icon=backwater
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;navidrome;subsonic;
+StartupWMClass=app-backwater-desktop-MainKt

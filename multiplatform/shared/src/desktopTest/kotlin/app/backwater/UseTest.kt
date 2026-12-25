@@ -1,0 +1,175 @@
+package app.backwater
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.withKeyDown
+import app.backwater.app.AppModel
+import app.backwater.app.DemoLibrary
+import app.backwater.app.DesktopPlatform
+import app.backwater.app.Platform
+import app.backwater.audio.AudioEngine
+import app.backwater.audio.SilentEngine
+import app.backwater.core.LibraryKind
+import app.backwater.ui.BackwaterApp
+import app.backwater.ui.Page
+import app.backwater.ui.PlayerPanel
+import app.backwater.ui.Router
+import app.backwater.ui.SettingsPage
+import app.backwater.ui.shortcut
+import java.nio.file.Files
+import java.util.Locale
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+/** Uses the app with a finger, a mouse and a keyboard, without a window. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class UseTest {
+    private class TestPlatform(base: DesktopPlatform, private val scope: CoroutineScope, override val isPhone: Boolean) : Platform by base {
+        override fun makeEngine(): AudioEngine = SilentEngine(scope)
+    }
+
+    private val focus = FocusRequester()
+
+    /** In the app the window gets the keys, whatever is chosen in it. */
+    private fun ComposeUiTest.keys(press: KeyInjectionScope.() -> Unit) {
+        runOnUiThread { focus.requestFocus() }
+        onRoot().performKeyInput(press)
+    }
+
+    private fun use(width: Int, height: Int, isPhone: Boolean, actions: ComposeUiTest.(AppModel, Router) -> Unit) = runDesktopComposeUiTest(width, height) {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        val folder = Files.createTempDirectory("use").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        try {
+            val (model, router) = runOnUiThread {
+                val model = AppModel(TestPlatform(DesktopPlatform("1.0.0", scope, folder.resolve("data"), folder.resolve("cache")), scope, isPhone), scope, isDemo = true)
+                DemoLibrary.fill(model, playing = false)
+                        model to Router(model)
+            }
+            setContent {
+                Box(Modifier.onPreviewKeyEvent { shortcut(it, model, router) }.focusRequester(focus).focusable()) { BackwaterApp(model, router) }
+            }
+            actions(model, router)
+        } finally {
+            scope.cancel()
+            folder.deleteRecursively()
+            Locale.setDefault(before)
+        }
+    }
+
+    private fun ComposeUiTest.button(label: String) = onAllNodesWithContentDescription(label).onFirst()
+    private fun ComposeUiTest.text(text: String) = onAllNodesWithText(text).onFirst()
+    private fun ComposeUiTest.until(what: String, condition: () -> Boolean) = waitUntil(what, 5_000, condition)
+
+    @Test
+    fun aPhone() = use(390, 844, isPhone = true) { model, router ->
+        // An album, a song, the player and back again.
+        onAllNodes(hasContentDescription("Iron Meadow", substring = true)).onFirst().performClick()
+        until("album") { onAllNodesWithText("Black Barn").fetchSemanticsNodes().isNotEmpty() }
+        assertIs<Page.OfAlbum>(router.pages.single())
+        text("Black Barn").performClick()
+        until("song") { model.player.isPlaying }
+        assertEquals("Black Barn", model.player.currentSong?.title)
+        assertEquals(3, model.player.queue.upNext.size)
+        button("Pause").performClick()
+        until("pause") { !model.player.isPlaying }
+        router.openPlayer()
+        until("player") { onAllNodesWithText("QUEUE").fetchSemanticsNodes().isNotEmpty() }
+        button("Next").performClick()
+        until("next") { model.player.currentSong?.title == "Harrow" }
+        text("LYRICS").performClick()
+        until("lyrics") { onAllNodesWithText("Ropes asleep along the pier").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(PlayerPanel.Lyrics, router.panel)
+        button("Close").performClick()
+        until("closed") { !router.isPlayerOpen }
+        button("Back").performClick()
+        until("library") { router.pages.isEmpty() }
+        text("Artists").performClick()
+        until("artists") { model.preferences.libraryKind == LibraryKind.Artists }
+
+        // Words find songs, albums and artists.
+        onNode(hasSetTextAction()).performClick()
+        onNode(hasSetTextAction()).performTextInput("amber")
+        until("results") { onAllNodesWithText("Amber Rooms").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(router.back() || router.back())
+    }
+
+    @Test
+    fun aQueueInAnotherOrder() = use(390, 844, isPhone = true) { model, router ->
+        runOnUiThread {
+            model.player.play(DemoLibrary.songs(DemoLibrary.albums.first { it.name == "Iron Meadow" }))
+            model.player.pause()
+            router.openPlayer(PlayerPanel.Queue)
+        }
+        until("queue") { onAllNodesWithText("Stone Wall").fetchSemanticsNodes().isNotEmpty() }
+        val before = model.player.queue.upNext.map { it.song.title }
+        onAllNodesWithContentDescription("Move songs", useUnmergedTree = true).onFirst().performTouchInput {
+            down(center)
+            repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 12f)) }
+            up()
+        }
+        until("moved") { model.player.queue.upNext.map { it.song.title } != before }
+        val after = model.player.queue.upNext.map { it.song.title }
+        assertEquals(before.toSet(), after.toSet())
+        assertTrue(after.indexOf("Iron Meadow") in 1..3, after.toString())
+    }
+
+    @Test
+    fun aComputer() = use(1240, 800, isPhone = false) { model, router ->
+        // The right button of the mouse opens the menu of an album.
+        onAllNodes(hasContentDescription("Iron Meadow", substring = true)).onFirst().performMouseInput { rightClick() }
+        until("menu") { onAllNodesWithText("Play next").fetchSemanticsNodes().isNotEmpty() }
+        text("Play next").performClick()
+        until("queue") { !model.player.queue.isEmpty }
+        assertEquals("Iron Meadow", model.player.queue.items.first().song.album)
+
+        keys { withKeyDown(Key.CtrlLeft) { pressKey(Key.Comma) } }
+        until("settings") { router.settings.singleOrNull() == SettingsPage.Main }
+        until("settings") { onAllNodesWithText("Equalizer").fetchSemanticsNodes().isNotEmpty() }
+        text("Equalizer").performClick()
+        until("equalizer") { router.settings.lastOrNull() == SettingsPage.Equalizer }
+        text("More bass").performClick()
+        until("preset") { model.preferences.equalizer.gains[0] > 0 }
+        keys { pressKey(Key.Escape) }
+        keys { pressKey(Key.Escape) }
+        until("closed") { router.settings.isEmpty() }
+
+        keys { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
+        until("search") { router.isSearching }
+        onNode(hasSetTextAction()).performTextInput("night ferry")
+        until("result") { onAllNodesWithText("Kōri Ensemble", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(router.pages.isEmpty())
+    }
+}

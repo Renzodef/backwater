@@ -62,7 +62,13 @@ class DesktopAudioTest {
             if (count < 0) break
             all += piece.copyOf(count * 2)
         }
-        FloatArray(all.sumOf { it.size }).also { target -> all.fold(0) { place, piece -> piece.copyInto(target, place); place + piece.size } }
+        FloatArray(all.sumOf { it.size }).also { target ->
+            var place = 0
+            for (piece in all) {
+                piece.copyInto(target, place)
+                place += piece.size
+            }
+        }
     }
 
     private class Events : AudioEngine.Listener {

@@ -25,6 +25,7 @@ import app.backwater.ui.Router
 import app.backwater.ui.shortcut
 import java.awt.Dimension
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
 import java.io.File
@@ -122,7 +123,9 @@ fun main(arguments: Array<String>) {
 private class WindowSize(private val file: File) {
     fun read(): DpSize {
         val (width, height) = runCatching { file.readText().trim().split(' ').map(String::toInt) }.getOrNull()?.takeIf { it.size == 2 } ?: listOf(1120, 780)
-        return DpSize(width.coerceIn(380, 6000).dp, height.coerceIn(560, 4000).dp)
+        // The bar of the system is not part of it.
+        val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        return DpSize(width.coerceAtMost(screen.width).coerceAtLeast(380).dp, height.coerceAtMost(screen.height).coerceAtLeast(560).dp)
     }
 
     fun write(size: DpSize) {

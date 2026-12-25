@@ -66,6 +66,7 @@ kotlin {
                 runtimeOnly(project(":ffmpeg"))
                 // Draws the screens into pictures, without a window.
                 implementation(compose.desktop.currentOs)
+                implementation(libs.compose.test)
             }
         }
     }

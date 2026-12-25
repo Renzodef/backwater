@@ -134,7 +134,7 @@ class Mpris private constructor(
     private fun app(): Map<String, Variant<*>> = mapOf(
         "CanQuit" to Variant(true), "CanRaise" to Variant(true), "HasTrackList" to Variant(false), "Identity" to Variant("Backwater"),
         // The name of the menu entry in the package, which is where the desktop takes the icon from.
-        "DesktopEntry" to Variant("backwater-Backwater"),
+        "DesktopEntry" to Variant("backwater"),
         "SupportedUriSchemes" to Variant(emptyArray<String>()), "SupportedMimeTypes" to Variant(emptyArray<String>()),
     )
 
