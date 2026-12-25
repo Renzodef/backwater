@@ -93,7 +93,7 @@ enum Snapshots {
             $0.queueSelection = Set((model?.player.queue.upNext ?? []).dropFirst().prefix(2).map(\.id))
         }
         await shot("16-settings", CGSize(width: 460, height: 760), dark: false, content: .settings([])) { _ in }
-        for (index, page) in [SettingsPage.server, .quality, .downloads, .covers].enumerated() {
+        for (index, page) in [SettingsPage.server, .quality, .downloads, .storage].enumerated() {
             await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
         }
         await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }

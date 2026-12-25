@@ -26,14 +26,18 @@ struct PlaylistDetailView: View {
         name = playlist.name
     }
 
+    /// As the server has them. A line is removed by its place there, whatever the order on the screen.
     private var songs: [Song] { entries.map(\.song) }
+    private var order: SortChoice<SongSortKey> { model.preferences.order(of: playlist) }
     /// Hearts can be taken away offline too. Their order is the one in which they were given.
     private var canRemove: Bool { playlist.isFavorites || !model.isOffline }
-    private var canMove: Bool { !playlist.isFavorites && !model.isOffline }
+    private var canReorder: Bool { !playlist.isFavorites && !model.isOffline && !entries.isEmpty }
+    private var canMove: Bool { canReorder && order == playlist.ownOrder }
 
     var body: some View {
+        let shown = LibrarySort.songs(entries, by: order, song: \.song)
         List {
-            header
+            header(shown.map(\.song))
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -42,8 +46,8 @@ struct PlaylistDetailView: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
-            ForEach(entries) { entry in
-                SongRow(song: entry.song) { model.play(songs: songs, startAt: entry.song) }
+            ForEach(shown) { entry in
+                SongRow(song: entry.song) { model.play(songs: shown.map(\.song), startAt: entry.song) }
                     .listRowInsets(EdgeInsets(top: 2, leading: Theme.Space.screen, bottom: 2, trailing: Theme.Space.medium))
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(Theme.hairline.color(for: colorScheme))
@@ -51,13 +55,13 @@ struct PlaylistDetailView: View {
                     .swipeActions(edge: .trailing) {
                         if canRemove {
                             Button("Remove", systemImage: "trash", role: .destructive) {
-                                if let index = entries.firstIndex(of: entry) { delete(at: [index]) }
+                                delete([entry])
                             }
                         }
                     }
             }
             .onMove(perform: canMove ? move : nil)
-            .onDelete(perform: canRemove ? delete : nil)
+            .onDelete(perform: canRemove ? { offsets in delete(offsets.map { shown[$0] }) } : nil)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -105,18 +109,19 @@ struct PlaylistDetailView: View {
         }
     }
 
-    private func delete(at offsets: IndexSet) {
+    private func delete(_ removed: [Entry]) {
         if playlist.isFavorites {
-            for song in offsets.map({ entries[$0].song }) where model.library.starredSongs.contains(song.id) { model.library.toggleStar(song: song) }
+            for song in removed.map(\.song) where model.library.starredSongs.contains(song.id) { model.library.toggleStar(song: song) }
             return
         }
+        let offsets = IndexSet(removed.compactMap { entries.firstIndex(of: $0) })
         entries.remove(atOffsets: offsets)
         Task {
             if await !model.library.removeSongs(at: Array(offsets), from: playlist) { await load() }
         }
     }
 
-    private var header: some View {
+    private func header(_ shown: [Song]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.large) {
             HStack(alignment: .bottom, spacing: Theme.Space.standard) {
                 ArtworkView(id: playlist.coverArt, size: .medium, cornerRadius: Theme.Radius.hero)
@@ -137,28 +142,68 @@ struct PlaylistDetailView: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: Theme.Space.medium) {
-                Button("Play", systemImage: "play.fill") { model.play(songs: songs) }
+                Button("Play", systemImage: "play.fill") { model.play(songs: shown) }
                     .buttonStyle(CapsuleActionStyle(.filled))
-                Button("Shuffle", systemImage: "shuffle") { model.play(songs: songs, shuffled: true) }
+                Button("Shuffle", systemImage: "shuffle") { model.play(songs: shown, shuffled: true) }
                     .buttonStyle(CapsuleActionStyle(.outlined))
                 downloadControl
-                #if os(iOS)
-                if canMove, !entries.isEmpty {
-                    Button(editMode == .active ? "Done" : "Edit", systemImage: editMode == .active ? "checkmark" : "arrow.up.arrow.down") {
-                        withAnimation { editMode = editMode == .active ? .inactive : .active }
-                    }
-                    .buttonStyle(IconButtonStyle(size: 48))
-                    .font(.title3)
-                    .foregroundStyle(editMode == .active ? Theme.accent : Theme.inkSoft)
-                }
-                #endif
             }
             .frame(maxWidth: 520)
             .disabled(model.playable(songs).isEmpty)
+            if entries.count > 1 { orderLine }
         }
         .padding(.horizontal, Theme.Space.screen)
         .padding(.top, Theme.Space.standard)
-        .padding(.bottom, Theme.Space.large)
+        .padding(.bottom, entries.count > 1 ? Theme.Space.tight : Theme.Space.large)
+    }
+
+    /// Says how the songs are sorted and changes it. While they are moved by hand it only ends that.
+    @ViewBuilder private var orderLine: some View {
+        #if os(iOS)
+        if editMode == .active {
+            Button { withAnimation { editMode = .inactive } } label: { orderLabel("Done", symbol: "checkmark") }
+                .buttonStyle(PressableStyle())
+                .foregroundStyle(Theme.accent)
+        } else {
+            orderMenu
+        }
+        #else
+        orderMenu
+        #endif
+    }
+
+    private var orderMenu: some View {
+        Menu {
+            SortPickers(keys: playlist.sortKeys, choice: Binding { order } set: { choice in
+                withAnimation(Theme.Motion.settle) { model.preferences.setOrder(choice, of: playlist) }
+            }, title: \.title, defaultAscending: \.defaultAscending)
+            #if os(iOS)
+            if canReorder {
+                Button("Move songs", systemImage: "line.3.horizontal") {
+                    model.preferences.setOrder(playlist.ownOrder, of: playlist)
+                    withAnimation { editMode = .active }
+                }
+            }
+            #endif
+        } label: {
+            orderLabel(order.title, symbol: "arrow.up.arrow.down")
+        }
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .foregroundStyle(Theme.inkSoft)
+        .accessibilityHint("Order of the songs")
+    }
+
+    private func orderLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .font(.subheadline)
+        .frame(minHeight: 40)
+        .contentShape(.rect)
     }
 
     @ViewBuilder private var downloadControl: some View {

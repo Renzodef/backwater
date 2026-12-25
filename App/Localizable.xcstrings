@@ -757,6 +757,16 @@
         }
       }
     },
+    "Covers and library data": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertine e dati libreria"
+          }
+        }
+      }
+    },
     "Create": {
       "localizations": {
         "it": {
@@ -1203,6 +1213,16 @@
         }
       }
     },
+    "Latest added first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima le ultime aggiunte"
+          }
+        }
+      }
+    },
     "Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.": {
       "localizations": {
         "it": {
@@ -1259,6 +1279,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calcolo le stelle…"
+          }
+        }
+      }
+    },
+    "Listening": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascolto"
           }
         }
       }
@@ -1339,6 +1369,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Più ascoltati"
+          }
+        }
+      }
+    },
+    "Move songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta canzoni"
           }
         }
       }
@@ -1645,6 +1685,16 @@
         }
       }
     },
+    "Oldest added first": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima le aggiunte più vecchie"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "it": {
@@ -1737,6 +1787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ordine"
+          }
+        }
+      }
+    },
+    "Order of the songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine delle canzoni"
           }
         }
       }
@@ -1907,6 +1967,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playlist"
+          }
+        }
+      }
+    },
+    "Playlist order": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine della playlist"
+          }
+        }
+      }
+    },
+    "Playlist order, reversed": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine della playlist, al contrario"
           }
         }
       }
@@ -2533,6 +2613,46 @@
         }
       }
     },
+    "Sorted by album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ordine di album"
+          }
+        }
+      }
+    },
+    "Sorted by artist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ordine di artista"
+          }
+        }
+      }
+    },
+    "Sorted by title": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ordine di titolo"
+          }
+        }
+      }
+    },
+    "Sorted by year": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In ordine di anno"
+          }
+        }
+      }
+    },
     "Standard": {
       "localizations": {
         "it": {
@@ -2749,6 +2869,16 @@
         }
       }
     },
+    "Theme": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema"
+          }
+        }
+      }
+    },
     "This account is not allowed to do that.": {
       "localizations": {
         "it": {
@@ -2785,6 +2915,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Titolo"
+          }
+        }
+      }
+    },
+    "To protect your hearing, iPad can turn down loud headphones: Settings, Sounds, Headphone Safety, Reduce Loud Audio.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per proteggere l’udito, iPad può abbassare le cuffie troppo forti: Impostazioni, Suoni, Salute dell’udito, Riduci audio intenso."
+          }
+        }
+      }
+    },
+    "To protect your hearing, iPhone can turn down loud headphones: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per proteggere l’udito, iPhone può abbassare le cuffie troppo forti: Impostazioni, Suoni e feedback aptico, Salute dell’udito, Riduci audio intenso."
           }
         }
       }

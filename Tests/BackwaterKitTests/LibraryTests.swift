@@ -27,6 +27,30 @@ import Testing
         #expect(Array(mostPlayed.prefix(2)) == ["3", "1"])
     }
 
+    @Test func songsOfAPlaylistKeepTheirAlbumsTogether() {
+        let songs = [
+            Song(id: "1", title: "Zinc", album: "The Weir", albumId: "w", artist: "Pale Fjord", track: 10, year: 1979),
+            Song(id: "2", title: "The Barge", album: "Æther", albumId: "a", artist: "Tide", track: 2),
+            Song(id: "3", title: "Mist", album: "The Weir", albumId: "w", artist: "Pale Fjord", track: 9, year: 1979),
+            Song(id: "4", title: "Anchor", album: "The Weir", albumId: "w", artist: "Pale Fjord", track: 1, discNumber: 2, year: 1979),
+            Song(id: "5", title: "Écluse", album: "Harbour", albumId: "h", artist: "Pale Fjord", track: 5, year: 1984),
+            Song(id: "6", title: "Untitled", album: "Æther", albumId: "a", track: 1),
+        ]
+        func ids(_ key: SongSortKey, _ ascending: Bool) -> String {
+            LibrarySort.songs(songs, by: SortChoice(key: key, ascending: ascending)) { $0 }.map(\.id).joined()
+        }
+        #expect(ids(.playlist, true) == "123456")
+        #expect(ids(.playlist, false) == "654321")
+        #expect(ids(.dateAdded, false) == "123456")
+        #expect(ids(.dateAdded, true) == "654321")
+        #expect(ids(.title, true) == "425361")
+        #expect(ids(.artist, true) == "531426")
+        #expect(ids(.artist, false) == "253146")
+        #expect(ids(.album, true) == "625314")
+        #expect(ids(.year, true) == "314562")
+        #expect(ids(.year, false) == "531462")
+    }
+
     @Test func artistSortAndSections() {
         let artists = [Artist(id: "a", name: "Élan"), Artist(id: "b", name: "The Cove"), Artist(id: "c", name: "4 Venti"), Artist(id: "d", name: "Bölge")]
         #expect(artists.sorted(by: SortChoice(key: .name, ascending: true)).map(\.name) == ["4 Venti", "Bölge", "The Cove", "Élan"])

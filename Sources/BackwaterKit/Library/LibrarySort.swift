@@ -23,6 +23,18 @@ public enum ArtistSortKey: String, Codable, CaseIterable, Sendable {
     public var defaultAscending: Bool { self == .name }
 }
 
+/// How the songs of a playlist are shown. The first two are its own order, which the server keeps.
+public enum SongSortKey: String, Codable, CaseIterable, Sendable {
+    case playlist
+    case dateAdded
+    case title
+    case artist
+    case album
+    case year
+
+    public var defaultAscending: Bool { self != .dateAdded }
+}
+
 public struct SortChoice<Key: Codable & Sendable & Hashable>: Codable, Hashable, Sendable {
     public var key: Key
     public var ascending: Bool
@@ -83,6 +95,53 @@ public enum LibrarySort {
     static func text(_ value: String?) -> NumericString? {
         guard let value, !value.isEmpty else { return nil }
         return NumericString(sortKey(value))
+    }
+
+    /// Songs with the same value stay together as on their albums. For `dateAdded` the elements come with the newest first.
+    public static func songs<Element>(_ elements: [Element], by order: SortChoice<SongSortKey>, song: (Element) -> Song) -> [Element] {
+        let value: (Song) -> NumericString?
+        switch order.key {
+        case .playlist: return order.ascending ? elements : elements.reversed()
+        case .dateAdded: return order.ascending ? elements.reversed() : elements
+        case .title: value = { text($0.title) }
+        case .artist: value = { text($0.artist) }
+        case .album: value = { text($0.album) }
+        case .year: value = { song in (song.year ?? 0) > 0 ? song.year.map { NumericString(String($0)) } : nil }
+        }
+        let keyed = elements.map { element in
+            let song = song(element)
+            return (element: element, value: value(song), place: AlbumPlace(song))
+        }
+        return keyed.sorted { left, right in
+            switch (left.value, right.value) {
+            case let (first?, second?) where first != second: order.ascending ? first < second : first > second
+            case (nil, .some): false
+            case (.some, nil): true
+            default: left.place < right.place
+            }
+        }.map(\.element)
+    }
+}
+
+/// Where a song sits in the library: its album, and its place there.
+private struct AlbumPlace: Comparable {
+    let album: NumericString
+    let albumID: String
+    let disc: Int
+    let track: Int
+    let id: String
+
+    init(_ song: Song) {
+        album = NumericString(LibrarySort.sortKey(song.album ?? ""))
+        albumID = song.albumId ?? ""
+        disc = song.discNumber ?? 1
+        track = song.track ?? 0
+        id = song.id
+    }
+
+    static func < (left: AlbumPlace, right: AlbumPlace) -> Bool {
+        if left.album != right.album { return left.album < right.album }
+        return (left.albumID, left.disc, left.track, left.id) < (right.albumID, right.disc, right.track, right.id)
     }
 }
 

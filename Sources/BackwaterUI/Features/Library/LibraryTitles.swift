@@ -25,6 +25,33 @@ extension ArtistSortKey {
     }
 }
 
+extension SongSortKey {
+    var title: LocalizedStringKey {
+        switch self {
+        case .playlist: "Playlist order"
+        case .dateAdded: "Date added"
+        case .title: "Title"
+        case .artist: "Artist"
+        case .album: "Album"
+        case .year: "Year"
+        }
+    }
+}
+
+extension SortChoice where Key == SongSortKey {
+    /// The order in words, for the line above the songs.
+    var title: LocalizedStringKey {
+        switch key {
+        case .playlist: ascending ? "Playlist order" : "Playlist order, reversed"
+        case .dateAdded: ascending ? "Oldest added first" : "Latest added first"
+        case .title: "Sorted by title"
+        case .artist: "Sorted by artist"
+        case .album: "Sorted by album"
+        case .year: "Sorted by year"
+        }
+    }
+}
+
 extension AppModel {
     /// The order in words, for the line under the title. Playlists come as the server lists them, so there is nothing to choose.
     func orderTitle(for kind: LibraryKind) -> LocalizedStringKey? {

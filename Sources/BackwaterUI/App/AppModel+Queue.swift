@@ -56,7 +56,7 @@ extension AppModel {
     }
 
     public func songs(of playlist: Playlist) async -> [Song] {
-        playable((try? await library.playlistDetail(id: playlist.id))?.songs ?? [])
+        playable(sorted((try? await library.playlistDetail(id: playlist.id))?.songs ?? [], in: playlist))
     }
 
     /// Adds songs to the queue and says so. Without anything playing they start at once. Returns whether there was anything to add.

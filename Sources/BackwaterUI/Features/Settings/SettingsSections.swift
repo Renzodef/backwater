@@ -71,13 +71,15 @@ struct ServerSection: View {
                 }
                 .lineLimit(1)
             }
-            Toggle("Offline mode", isOn: $preferences.offlineMode)
             HStack {
                 Button("Sync now") { Task { await model.syncNow() } }
                     .disabled(model.isSyncing || preferences.offlineMode)
                 Spacer()
                 if model.isSyncing { ProgressView().controlSize(.small) } else { lastSync }
             }
+            Toggle("Offline mode", isOn: $preferences.offlineMode)
+        } header: {
+            Text("Server")
         } footer: {
             if model.isSignInRefused {
                 Text("The server no longer accepts the saved password. Enter the new one in “Address and password”.")
@@ -110,8 +112,6 @@ private extension AppModel {
 }
 
 struct ServerSettings: View {
-    let storage: StorageUse?
-    let measure: () async -> Void
     let close: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -145,17 +145,6 @@ struct ServerSettings: View {
                 }
             }
             Section {
-                LabeledContent("Saved library data") { ByteCount(bytes: storage?.library) }
-                SettingsAction(title: "Clear library data") {
-                    Task {
-                        await model.clearLibraryData()
-                        await measure()
-                    }
-                }
-            } footer: {
-                Text("Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.")
-            }
-            Section {
                 Button("Sign out", role: .destructive) { confirmsSignOut = true }
                     .confirmationDialog("Sign out of this server?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) {
@@ -180,12 +169,26 @@ struct QualitySettings: View {
             Section {
                 Picker("On Wi-Fi", selection: $preferences.streamQuality) { QualityOptions() }
                 Picker("On mobile data", selection: $preferences.cellularQuality) { QualityOptions() }
-                Picker("Downloads", selection: $preferences.downloadQuality) { QualityOptions() }
             } footer: {
                 Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
             }
         }
         .settingsForm(title: "Audio quality")
+    }
+}
+
+/// An app cannot measure how loud headphones are, but the system does and turns them down, whatever is playing.
+struct HeadphoneNote: View {
+    var body: some View {
+        #if os(iOS)
+        if !ProcessInfo.processInfo.isiOSAppOnMac {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Text("To protect your hearing, iPad can turn down loud headphones: Settings, Sounds, Headphone Safety, Reduce Loud Audio.")
+            } else {
+                Text("To protect your hearing, iPhone can turn down loud headphones: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.")
+            }
+        }
+        #endif
     }
 }
 
@@ -233,6 +236,11 @@ struct DownloadSettings: View {
             if isOn { confirmsFavorites = true } else { model.setDownloadsFavorites(false) }
         }
         Form {
+            if model.serverConverts {
+                Section {
+                    Picker("Audio quality", selection: $preferences.downloadQuality) { QualityOptions() }
+                }
+            }
             Section {
                 Toggle("Download favorites", isOn: favorites)
                     .modifier(FavoritesDownloadDialog(isPresented: $confirmsFavorites))
@@ -256,7 +264,8 @@ struct DownloadSettings: View {
     }
 }
 
-struct CoverSettings: View {
+/// What Backwater keeps from the server to be quick. All of it comes back by itself.
+struct StorageSettings: View {
     let storage: StorageUse?
     let measure: () async -> Void
 
@@ -298,7 +307,7 @@ struct CoverSettings: View {
                 }
             }
             Section {
-                LabeledContent("On this device") { ByteCount(bytes: storage?.covers) }
+                LabeledContent("Covers") { ByteCount(bytes: storage?.covers) }
                 Picker("Limit", selection: limit) { limits }
                 SettingsAction(title: "Clear cover cache") {
                     Task {
@@ -310,8 +319,19 @@ struct CoverSettings: View {
             } footer: {
                 Text("The oldest covers are removed when the limit is reached.")
             }
+            Section {
+                LabeledContent("Saved library data") { ByteCount(bytes: storage?.library) }
+                SettingsAction(title: "Clear library data") {
+                    Task {
+                        await model.clearLibraryData()
+                        await measure()
+                    }
+                }
+            } footer: {
+                Text("Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.")
+            }
         }
-        .settingsForm(title: "Covers")
+        .settingsForm(title: "Covers and library data")
     }
 }
 

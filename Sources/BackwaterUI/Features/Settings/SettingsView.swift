@@ -51,7 +51,7 @@ public enum SettingsPage: Hashable, Sendable {
     case account
     case quality
     case downloads
-    case covers
+    case storage
 }
 
 public struct SettingsView: View {
@@ -71,34 +71,41 @@ public struct SettingsView: View {
                 ServerSection()
                 Section {
                     QualityRow()
-                    Picker("Size of the lyrics", selection: $preferences.lyricsSize) {
-                        ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
                     Toggle("Even volume", isOn: $preferences.evenVolume)
+                } header: {
+                    Text("Listening")
                 } footer: {
-                    Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
-                }
-                Section {
-                    Toggle("Popular songs", isOn: $preferences.popularSongs)
-                        .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
-                } footer: {
-                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. If it does not recognize an album, MusicBrainz is asked in the same way. They see your IP address and the albums you open or download.")
+                    VStack(alignment: .leading, spacing: Theme.Space.small) {
+                        Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
+                        HeadphoneNote()
+                    }
                 }
                 #if os(iOS)
                 SiriSection()
                 #endif
                 Section {
+                    Picker("Theme", selection: $preferences.appearance) {
+                        ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Picker("Size of the lyrics", selection: $preferences.lyricsSize) {
+                        ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Toggle("Popular songs", isOn: $preferences.popularSongs)
+                        .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. If it does not recognize an album, MusicBrainz is asked in the same way. They see your IP address and the albums you open or download.")
+                }
+                Section {
                     NavigationLink(value: SettingsPage.downloads) {
                         LabeledContent("Downloads") { ByteCount(bytes: model.downloads.index.totalBytes) }
                     }
-                    NavigationLink(value: SettingsPage.covers) {
-                        LabeledContent("Covers") { ByteCount(bytes: storage?.covers) }
+                    NavigationLink(value: SettingsPage.storage) {
+                        LabeledContent("Covers and library data") { ByteCount(bytes: storage.map { $0.covers + $0.library }) }
                     }
-                }
-                Section {
-                    Picker("Appearance", selection: $preferences.appearance) {
-                        ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
+                } header: {
+                    Text("On this device")
                 } footer: {
                     AboutLine()
                 }
@@ -111,11 +118,11 @@ public struct SettingsView: View {
             }
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
-                case .server: ServerSettings(storage: storage, measure: measure, close: { dismiss() })
+                case .server: ServerSettings(close: { dismiss() })
                 case .account: AccountEditor()
                 case .quality: QualitySettings()
                 case .downloads: DownloadSettings()
-                case .covers: CoverSettings(storage: storage, measure: measure)
+                case .storage: StorageSettings(storage: storage, measure: measure)
                 }
             }
         }

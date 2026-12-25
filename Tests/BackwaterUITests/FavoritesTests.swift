@@ -34,6 +34,27 @@ import Testing
         model.player.stop()
     }
 
+    @Test func playsInTheOrderChosenForIt() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredSongs = ["a11", "a22", "a12"]; $0.heartOrder = ["a12", "a11", "a22"] }
+        let model = try await signedIn(server)
+        let favorites = model.library.favorites
+        let other = Playlist(id: "p1", name: "Night drive")
+        #expect(await model.songs(of: favorites).map(\.id) == ["a22", "a11", "a12"])
+        model.preferences.setOrder(SortChoice(key: .dateAdded, ascending: true), of: favorites)
+        #expect(await model.songs(of: favorites).map(\.id) == ["a12", "a11", "a22"])
+        model.preferences.setOrder(SortChoice(key: .title, ascending: true), of: favorites)
+        await model.play(playlist: favorites)
+        let titles = model.player.queue.items.map(\.song.title)
+        #expect(titles.count == 3 && titles == titles.sorted())
+        model.player.stop()
+        #expect(model.preferences.order(of: other) == SortChoice(key: .playlist, ascending: true))
+        // The server and the list behind it keep their own order.
+        #expect(model.library.starred.songs.map(\.id) == ["a22", "a11", "a12"])
+        await model.signOut()
+        #expect(model.preferences.order(of: favorites) == favorites.ownOrder)
+    }
+
     @Test func addingToItGivesAHeartInTheSameOrder() async throws {
         let server = try await FakeServer()
         server.update { $0.starredSongs = ["a12"]; $0.heartOrder = ["a12"] }

@@ -108,6 +108,11 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(first.lyricsOffset(for: song) == 10)
         for _ in 0..<100 { first.setLyricsOffset(first.lyricsOffset(for: song) - 0.1, for: song) }
         #expect(first.lyricsOffset(for: song) == 0)
+        let playlist = Playlist(id: "p", name: "P")
+        first.setOrder(SortChoice(key: .artist, ascending: false), of: playlist)
+        #expect(Preferences(defaults: defaults).order(of: playlist) == SortChoice(key: .artist, ascending: false))
+        first.setOrder(playlist.ownOrder, of: playlist)
+        #expect(Preferences(defaults: defaults).order(of: playlist) == playlist.ownOrder)
         #expect(defaults.dictionary(forKey: "lyricsOffsets")?.isEmpty == true)
     }
 

@@ -434,7 +434,7 @@ public final class AppModel {
         serverInfo = nil
         preferences.offlineMode = false
         preferences.lastSync = nil
-        preferences.forgetLyricsOffsets()
+        preferences.forgetChoices()
         lastSyncFailed = false
         syncFailures = 0
         isSignInRefused = false
@@ -449,8 +449,7 @@ public final class AppModel {
     }
 
     public func play(playlist: Playlist, shuffled: Bool = false) async {
-        guard let detail = try? await library.playlistDetail(id: playlist.id) else { return }
-        player.play(playable(detail.songs), shuffled: shuffled)
+        player.play(await songs(of: playlist), shuffled: shuffled)
     }
 
     public func play(artist: Artist, shuffled: Bool = false) async {

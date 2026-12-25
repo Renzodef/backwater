@@ -66,7 +66,7 @@ Active filters stay visible above the list. Tap one to remove it.
 ### Favorites
 
 Tap the heart on a song and it goes into **Favorites**, which is always the first
-playlist, with the newest heart on top. You can play it, download it and add songs
+playlist, with the newest heart on top unless you [choose another order](#playlists). You can play it, download it and add songs
 to it like to any other playlist. It cannot be renamed or deleted. Swipe a song away
 and it loses its heart.
 
@@ -79,9 +79,22 @@ again.
 ### Playlists
 
 Create a playlist with the plus button in Playlists, or choose **Add to
-playlist…** from the menu of any song or album. Inside a playlist, tap **Edit**
-to reorder or remove songs. Playlists are stored on the server and can only be
-changed while it is reachable.
+playlist…** from the menu of any song or album. Swipe a song to remove it.
+Playlists are stored on the server and can only be changed while it is reachable.
+
+The line above the songs says how they are sorted. Tap it to choose:
+
+| Order | What comes first |
+| --- | --- |
+| Playlist order | The songs as they were put together. **Favorites** has **Date added** instead, with the newest heart on top. |
+| Title, artist, album, year | Songs of the same artist, album or year stay together, as on their albums |
+
+Backwater remembers the choice for each playlist. **Play**, the queue and CarPlay
+follow it. It stays on this device: on the server and in other clients nothing moves.
+On the watch, playlists keep their own order.
+
+To change the playlist's own order, choose **Move songs** in the same menu and drag
+them. On the Mac, drag them while the playlist is in its own order.
 
 ## Search
 
@@ -239,25 +252,26 @@ on the iPhone, the watch deletes its music too.
 
 ## Settings
 
-The first page has what you may want to change on the go. The rest is one tap
-further.
+The first page has four groups: the server, listening, appearance, and what is kept on
+this device. What is rarely changed is one tap further.
 
 | Row | What it does |
 | --- | --- |
-| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. [Play history](#play-history), the saved library data and **Sign out** are here too. |
-| Offline mode | Shows and plays only what is on the device. |
+| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. [Play history](#play-history) and **Sign out** are here too. |
 | Sync now | Reads the library again, and says when that last happened. |
-| Audio quality | Quality on Wi-Fi, on mobile data and for downloads. Fixed on **Original** when your server does not [convert music](#quality). |
-| Size of the lyrics | How large the words are in the player. |
+| Offline mode | Shows and plays only what is on the device. |
+| Audio quality | Quality on Wi-Fi and on mobile data. Fixed on **Original** when your server does not [convert music](#quality). |
 | Even volume | On or off. See [below](#even-volume). |
-| Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
-| Downloads | **Download favorites**, downloads on mobile data, and a button to remove every download. |
-| Covers | A button to get every cover again, the size of the cache and its limit, and a button to clear it. |
-| Appearance | Follow the system, or always light or dark. |
+| Theme | Follow the system, or always light or dark. |
+| Size of the lyrics | How large the words are in the player. |
+| Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
+| Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
+| Covers and library data | A button to get every cover again, the size of the cache and its limit, and buttons to clear the covers and the saved library data. |
 
-The order of albums and artists and the size of the covers are not here, because
-they are on the main screen, in the [line below the titles](#cover-size).
+The order of albums, artists and playlists and the size of the covers are not here, because
+you set them where you see them: in the [line below the titles](#cover-size) or above the
+songs of a playlist.
 
 ### Sync
 
@@ -293,6 +307,13 @@ each song is lowered on its own.
 Songs without tags are lowered by 8 dB, which is what a typical modern recording
 needs. For an accurate result, add ReplayGain tags to your files. The app cannot
 make a quiet song louder than its file.
+
+### Safe volume in headphones
+
+Backwater has no limit of its own, because an app cannot measure how loud your
+headphones are. iPhone and iPad can, and they turn down what is playing: open the
+Settings app, **Sounds & Haptics** (**Sounds** on iPad), **Headphone Safety**, and turn on
+**Reduce Loud Audio**.
 
 ### Popular songs
 

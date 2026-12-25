@@ -8,6 +8,13 @@ extension Playlist {
     static let favoritesID = "backwater.favorites"
 
     var isFavorites: Bool { id == Self.favoritesID }
+
+    /// Hearts have a date. Other playlists have the order in which they were put together.
+    var ownOrder: SortChoice<SongSortKey> {
+        isFavorites ? SortChoice(key: .dateAdded, ascending: false) : SortChoice(key: .playlist, ascending: true)
+    }
+
+    var sortKeys: [SongSortKey] { [ownOrder.key, .title, .artist, .album, .year] }
 }
 
 extension LibraryStore {
@@ -18,6 +25,11 @@ extension LibraryStore {
 }
 
 extension AppModel {
+    /// The songs in the order chosen for the playlist. On the server nothing moves.
+    func sorted(_ songs: [Song], in playlist: Playlist) -> [Song] {
+        LibrarySort.songs(songs, by: preferences.order(of: playlist)) { $0 }
+    }
+
     /// Favorites follow the hearts, so for them it is the setting that counts.
     func isDownloaded(_ playlist: Playlist) -> Bool {
         playlist.isFavorites

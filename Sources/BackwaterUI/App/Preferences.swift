@@ -41,6 +41,8 @@ public final class Preferences {
     public var scrobble: Bool { didSet { defaults.set(scrobble, forKey: "scrobble") } }
     public var albumSort: SortChoice<AlbumSortKey> { didSet { store(albumSort, "albumSort") } }
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
+    /// By playlist id. A playlist in its own order is not kept.
+    private var playlistOrders: [String: SortChoice<SongSortKey>] { didSet { store(playlistOrders, "playlistOrders") } }
     public var coverSize: CoverSize { didSet { defaults.set(coverSize.rawValue, forKey: "coverSize") } }
     /// The part of the library that was open last. The app starts there.
     public var libraryKind: LibraryKind { didSet { defaults.set(libraryKind.rawValue, forKey: "libraryKind") } }
@@ -74,6 +76,7 @@ public final class Preferences {
         scrobble = defaults.object(forKey: "scrobble") as? Bool ?? true
         albumSort = Self.load(defaults, "albumSort") ?? SortChoice(key: .dateAdded, ascending: false)
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
+        playlistOrders = Self.load(defaults, "playlistOrders") ?? [:]
         // Before build 6 the only choice was between a list and a grid.
         coverSize = CoverSize(rawValue: defaults.string(forKey: "coverSize") ?? "") ?? (defaults.bool(forKey: "albumsAsList") ? .list : .medium)
         libraryKind = LibraryKind(rawValue: defaults.string(forKey: "libraryKind") ?? "") ?? .albums
@@ -107,8 +110,16 @@ public final class Preferences {
         lyricsOffsets[song.id] = offset == 0 ? nil : offset
     }
 
-    func forgetLyricsOffsets() {
+    func order(of playlist: Playlist) -> SortChoice<SongSortKey> { playlistOrders[playlist.id] ?? playlist.ownOrder }
+
+    func setOrder(_ order: SortChoice<SongSortKey>, of playlist: Playlist) {
+        playlistOrders[playlist.id] = order == playlist.ownOrder ? nil : order
+    }
+
+    /// What was chosen for a song or a playlist of the account.
+    func forgetChoices() {
         lyricsOffsets = [:]
+        playlistOrders = [:]
     }
 
     /// Another server may do what the last one could not.
