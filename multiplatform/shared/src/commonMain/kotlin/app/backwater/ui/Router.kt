@@ -200,6 +200,25 @@ class Router(private val model: AppModel) {
         pages.removeAll { it is Page.Search }
     }
 
+    /** Whether there is text to take away while the search itself is on the screen, and not a page opened from it. */
+    val canClearSearch: Boolean get() = query.isNotEmpty() && (pages.isEmpty() || pages.last() is Page.Search)
+
+    /** Empties the field and leaves it ready for other words. */
+    private fun clearSearch() {
+        search("")
+        focusRequests++
+    }
+
+    /** The first press takes the text away, the next one closes the search. */
+    fun clearOrCloseSearch() = if (canClearSearch) clearSearch() else closeSearch()
+
+    /** The key on a computer does the same as the button in the field, and else goes one step back. */
+    fun escape(): Boolean {
+        if (question != null || settings.isNotEmpty() || isPlayerOpen || !canClearSearch) return back()
+        clearSearch()
+        return true
+    }
+
     fun toggle(filter: LibraryFilter) {
         chosen.value = if (filter in filters) filters - filter else filters + filter
         if (needle.isEmpty()) {

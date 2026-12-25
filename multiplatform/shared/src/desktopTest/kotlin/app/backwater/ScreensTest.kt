@@ -13,8 +13,10 @@ import app.backwater.app.ThemeChoice
 import app.backwater.audio.AudioEngine
 import app.backwater.audio.Equalizer
 import app.backwater.audio.SilentEngine
+import app.backwater.core.AlbumSortKey
 import app.backwater.core.LibraryKind
 import app.backwater.core.ListenCounts
+import app.backwater.core.SortChoice
 import app.backwater.ui.BackwaterApp
 import app.backwater.ui.PlayerPanel
 import app.backwater.ui.Question
@@ -46,7 +48,7 @@ class ScreensTest {
     private val phone = Shape("phone", 390, 844, 2f, true)
     private val desktop = Shape("desktop", 1240, 800, 1.5f, false)
 
-    private fun draw(name: String, shape: Shape, theme: ThemeChoice = ThemeChoice.Light, language: String = "en", frames: Int = 50, isSignedIn: Boolean = true, set: AppModel.(Router) -> Unit = {}) = runBlocking(MainUIDispatcher) {
+    private fun draw(name: String, shape: Shape, theme: ThemeChoice = ThemeChoice.Light, language: String = "en", frames: Int = 50, isSignedIn: Boolean = true, scrollTo: Int = 0, set: AppModel.(Router) -> Unit = {}) = runBlocking(MainUIDispatcher) {
         val before = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag(language))
         val folder = Files.createTempDirectory("screens").toFile()
@@ -65,6 +67,8 @@ class ScreensTest {
                 for (frame in 1..frames) {
                     delay(12)
                     image.close()
+                    // The list has to be there first.
+                    if (frame == frames / 2 && scrollTo > 0) router.library.requestScrollToItem(scrollTo)
                     image = scene.render(frame * 33_000_000L)
                 }
                 val file = File("build/screens/$name.png")
@@ -93,6 +97,9 @@ class ScreensTest {
         draw("artists-phone", phone) { change { it.copy(libraryKind = LibraryKind.Artists) } }
         draw("playlists-phone", phone, language = "it") { change { it.copy(libraryKind = LibraryKind.Playlists) } }
         draw("list-desktop", desktop) { change { it.copy(coverSize = CoverSize.List) } }
+        draw("scale-phone", phone, scrollTo = 24)
+        draw("scale-letters-phone-dark", phone, ThemeChoice.Dark, scrollTo = 24) { change { it.copy(albumOrder = SortChoice(AlbumSortKey.Title, true)) } }
+        draw("scale-desktop", desktop, scrollTo = 10)
         draw("wall-phone", phone) { change { it.copy(coverSize = CoverSize.Wall) } }
     }
 

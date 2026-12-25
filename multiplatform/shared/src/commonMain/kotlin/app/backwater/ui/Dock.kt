@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -255,7 +256,15 @@ private fun SearchField() {
     val router = LocalRouter.current
     val focus = remember { FocusRequester() }
     val manager = LocalFocusManager.current
-    LaunchedEffect(router.focusRequests) { if (router.focusRequests > 0) focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // What was asked before this field was there, such as before a phone was turned, is over.
+    val answered = remember { router.focusRequests }
+    LaunchedEffect(router.focusRequests) {
+        if (router.focusRequests == answered) return@LaunchedEffect
+        focus.requestFocus()
+        // Someone may have put it away while the cursor stayed in the field.
+        keyboard?.show()
+    }
     LaunchedEffect(router.blurRequests) { if (router.blurRequests > 0 && router.isSearchFocused) manager.clearFocus() }
     val prompt = stringResource(Res.string.search_your_music)
     Row(
@@ -274,7 +283,9 @@ private fun SearchField() {
             router.query, router::search, Modifier.weight(1f).focusRequester(focus), prompt, action = ImeAction.Search,
             onFocus = { router.isSearchFocused = it }, onAction = { manager.clearFocus() },
         )
-        if (router.isSearching) IconButton(Icons.Close, stringResource(Res.string.close_search), iconSize = 18.dp, onClick = router::closeSearch)
+        if (router.isSearching) {
+            IconButton(Icons.Close, stringResource(if (router.canClearSearch) Res.string.clear else Res.string.close_search), iconSize = 18.dp, onClick = router::clearOrCloseSearch)
+        }
     }
 }
 

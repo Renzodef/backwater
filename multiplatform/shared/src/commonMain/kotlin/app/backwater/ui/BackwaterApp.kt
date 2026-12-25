@@ -158,7 +158,7 @@ fun shortcut(event: KeyEvent, model: AppModel, router: Router): Boolean {
     if (event.type != KeyEventType.KeyDown || model.phase != Phase.Ready) return false
     val hasCommand = event.isCtrlPressed || event.isMetaPressed
     when {
-        event.key == Key.Escape -> return router.back()
+        event.key == Key.Escape -> return router.escape()
         hasCommand && event.key == Key.F -> router.startSearch()
         hasCommand && event.key == Key.Comma -> router.openSettings()
         router.typing > 0 -> return false

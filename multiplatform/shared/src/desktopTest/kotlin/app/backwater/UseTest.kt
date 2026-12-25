@@ -12,10 +12,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -35,12 +37,15 @@ import app.backwater.app.DesktopPlatform
 import app.backwater.app.Platform
 import app.backwater.audio.AudioEngine
 import app.backwater.audio.SilentEngine
+import app.backwater.core.GroupTitle
 import app.backwater.core.LibraryKind
 import app.backwater.ui.BackwaterApp
+import app.backwater.ui.JumpScale
 import app.backwater.ui.Page
 import app.backwater.ui.PlayerPanel
 import app.backwater.ui.Router
 import app.backwater.ui.SettingsPage
+import app.backwater.ui.Stop
 import app.backwater.ui.shortcut
 import java.nio.file.Files
 import java.util.Locale
@@ -127,6 +132,127 @@ class UseTest {
         until("results") { onAllNodesWithText("Amber Rooms").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(router.back() || router.back())
     }
+
+    private fun ComposeUiTest.type(words: String) = onNode(hasSetTextAction()).performTextInput(words)
+    private fun ComposeUiTest.isThere(label: String) = onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun clearingTheTextStaysInTheSearch() = use(390, 844, isPhone = true) { model, router ->
+        val before = model.library.albums.first()
+        runOnUiThread { router.open(before) }
+        onNode(hasSetTextAction()).performClick()
+        type("amber")
+        until("results") { router.pages.lastOrNull() is Page.Search && onAllNodesWithText("Amber Rooms").fetchSemanticsNodes().isNotEmpty() }
+        // The results were scrolled, so the cursor has left the field.
+        text("Amber Rooms").performTouchInput {
+            down(center)
+            repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, -20f)) }
+            up()
+        }
+        until("the cursor leaves") { !router.isSearchFocused }
+        assertFalse(isThere("Close search"))
+        button("Clear").performClick()
+        until("the empty field has the cursor") { router.query.isEmpty() && router.isSearchFocused }
+        until("filters") { onAllNodesWithText("Jazz").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(router.isSearching)
+        assertEquals(before.id, assertIs<Page.OfAlbum>(router.pages.single()).album.id)
+
+        // Other words can follow at once.
+        type("night")
+        until("other results") { router.pages.lastOrNull() is Page.Search && router.query == "night" }
+        button("Clear").performClick()
+        until("empty again") { router.query.isEmpty() && router.isSearchFocused && isThere("Close search") }
+        assertFalse(isThere("Clear"))
+        button("Close search").performClick()
+        until("closed") { !router.isSearching && !isThere("Close search") }
+        assertEquals(1, router.pages.size)
+    }
+
+    @Test
+    fun aPageOpenedFromAResultStaysWhenTheSearchCloses() = use(390, 844, isPhone = true) { _, router ->
+        onNode(hasSetTextAction()).performClick()
+        type("amber")
+        until("results") { onAllNodesWithText("Amber Rooms").fetchSemanticsNodes().isNotEmpty() }
+        text("Amber Rooms").performClick()
+        until("album") { router.pages.lastOrNull() is Page.OfAlbum && isThere("Close search") }
+        assertFalse(isThere("Clear"))
+        button("Close search").performClick()
+        until("closed") { !router.isSearching }
+        assertIs<Page.OfAlbum>(router.pages.single())
+    }
+
+    @Test
+    fun escapeEmptiesTheSearchFirst() = use(1240, 800, isPhone = false) { _, router ->
+        keys { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
+        until("search") { router.isSearchFocused }
+        type("night")
+        until("results") { router.pages.lastOrNull() is Page.Search }
+        onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Escape) }
+        until("empty") { router.query.isEmpty() && router.isSearchFocused && router.pages.isEmpty() }
+        onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Escape) }
+        until("closed") { !router.isSearching }
+    }
+
+    /** Where the marks are, in the pixels of the screen. */
+    private fun ComposeUiTest.scale() = onNodeWithTag("scale").fetchSemanticsNode().boundsInRoot
+
+    private fun scale(width: Int, height: Int, isPhone: Boolean) = use(width, height, isPhone) { model, router ->
+        fun first() = router.library.firstVisibleItemIndex
+        fun hasScale() = onAllNodesWithTag("scale").fetchSemanticsNodes().isNotEmpty()
+        until("library") { router.listing?.second?.stops.orEmpty().size > 3 }
+        val listing = router.listing!!.second
+        // At the top there is no scale that could take a touch from a cover.
+        assertFalse(hasScale())
+        runOnUiThread { router.library.requestScrollToItem(12) }
+        until("scale") { hasScale() }
+        val place = scale()
+        assertEquals(if (isPhone) 44f else 32f, place.width)
+        assertEquals(width.toFloat(), place.right)
+
+        // A tap on a mark leads to the stop of this mark.
+        val marks = JumpScale(place.height.toDouble(), listing.stops.size, 24.0)
+        for (slot in listOf(0, marks.slots / 2, marks.slots - 1, 1)) {
+            // The left end of the area belongs to it as well.
+            onNodeWithTag("scale").performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, ((slot + 0.5) * place.height / marks.slots).toFloat())) }
+            waitForIdle()
+            val stop = listing.stops[marks.stopOfSlot(slot)]
+            // The last lines of a list cannot come to the top.
+            val isAtEnd = !router.library.canScrollForward
+            assertTrue(isAtEnd || router.library.layoutInfo.visibleItemsInfo.any { it.index == stop.line + 3 && it.offset in 0..60 }, "Mark $slot leads to line ${first()} and not to ${stop.line + 3}")
+            if (slot == marks.slots - 1) assertTrue(router.library.layoutInfo.visibleItemsInfo.any { it.index == stop.line + 3 })
+        }
+        assertTrue(router.pages.isEmpty(), "The tap has opened what lies below")
+
+        // A finger that moves takes the list along and shows where it is.
+        onNodeWithTag("scale").performTouchInput {
+            down(topCenter)
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, height / 10f)) }
+        }
+        waitForIdle()
+        assertTrue(first() > 12)
+        assertTrue(onAllNodesWithText(name(listing.stops.last())).fetchSemanticsNodes().isNotEmpty())
+        onNodeWithTag("scale").performTouchInput { up() }
+        runOnUiThread { router.library.requestScrollToItem(0) }
+        until("the scale leaves") { !hasScale() }
+
+        // Few entries need no scale.
+        runOnUiThread { model.change { it.copy(libraryKind = LibraryKind.Playlists) } }
+        until("playlists") { router.listing?.second?.kind == LibraryKind.Playlists }
+        assertFalse(hasScale())
+    }
+
+    private fun name(stop: Stop) = when (val title = stop.title) {
+        is GroupTitle.Month -> java.time.YearMonth.of(title.year, title.month).format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
+        is GroupTitle.Letter -> title.letter
+        is GroupTitle.Year -> title.year.toString()
+        else -> error("No name")
+    }
+
+    @Test
+    fun theScaleOfAPhone() = scale(390, 844, isPhone = true)
+
+    @Test
+    fun theScaleOfAComputer() = scale(1240, 800, isPhone = false)
 
     @Test
     fun aQueueInAnotherOrder() = use(390, 844, isPhone = true) { model, router ->

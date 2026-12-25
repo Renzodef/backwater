@@ -86,7 +86,8 @@ key, made anew each time, so it does not install over a release.
 
 While the window is in front, space plays and pauses, Ctrl with the arrows
 changes the song, Ctrl+F searches, Ctrl+comma opens the settings and Esc goes
-back. The media keys work from everywhere.
+back. In a search, Esc empties the field first. The media keys work from
+everywhere.
 
 ## A certificate of your own
 

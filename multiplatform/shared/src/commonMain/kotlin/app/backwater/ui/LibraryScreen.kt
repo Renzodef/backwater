@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,11 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -33,15 +30,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,7 +53,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.backwater.app.CoverDetail
@@ -86,14 +78,12 @@ import app.backwater.design.Space
 import app.backwater.design.TextButton
 import app.backwater.design.Theme
 import app.backwater.design.pressable
-import app.backwater.design.softShadow
 import app.backwater.resources.*
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** What stands above the lines of the library: date, names of the three parts, order. */
-private const val HEADER = 3
+internal const val HEADER = 3
 
 /** The main screen: what was played, when the server knows, then the whole library in one list. */
 @Composable
@@ -121,7 +111,7 @@ fun LibraryScreen(bottom: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
     if (listing != null) {
         ListingBar(listing, insets.calculateTopPadding())
-        if (listing.stops.size > 1 && router.kind == listing.kind) JumpRail(listing, insets.calculateTopPadding() + 60.dp, bottom)
+        if (listing.stops.size > 3 && listing.count > 40 && router.kind == listing.kind) JumpRail(listing, insets.calculateTopPadding() + 60.dp, bottom)
     }
 }
 
@@ -451,60 +441,9 @@ private fun BoxScope.ListingBar(listing: Listing, top: Dp) {
 private fun stop(listing: Listing): String? {
     val list = LocalRouter.current.library
     val title by remember(listing) {
-        derivedStateOf {
-            val line = list.firstVisibleItemIndex - HEADER + 1
-            if (listing.stops.isEmpty()) null else listing.stops.lastOrNull { it.line <= line }?.title
-        }
+        derivedStateOf { listing.stops.getOrNull(listing.stopAt(list.firstVisibleItemIndex))?.title }
     }
     return title?.text()
-}
-
-/** Runs along the right side. Pulling it moves through the letters, months or years. */
-@Composable
-private fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
-    val router = LocalRouter.current
-    val scope = rememberCoroutineScope()
-    val touch = LocalHapticFeedback.current
-    // The line has to come out below the bar at the top.
-    val bar = with(LocalDensity.current) { 44.dp.roundToPx() }
-    val stops = rememberUpdatedState(listing.stops)
-    var place by remember { mutableFloatStateOf(0f) }
-    var chosen by remember { mutableStateOf<Stop?>(null) }
-    val isMoving by remember { derivedStateOf { router.library.isScrollInProgress } }
-    val isDeep by remember { derivedStateOf { router.library.firstVisibleItemIndex >= HEADER - 1 } }
-    LaunchedEffect(chosen) {
-        val stop = chosen ?: return@LaunchedEffect
-        touch.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        router.library.scrollToItem(stop.line + HEADER, -bar)
-    }
-    val label = stringResource(Res.string.jump_to)
-    Box(Modifier.align(Alignment.CenterEnd).padding(top = top, bottom = bottom + Space.small).fillMaxHeight()) {
-        fun move(y: Float, height: Int) {
-            place = y.coerceIn(0f, height.toFloat())
-            chosen = stops.value.getOrNull((place / height * stops.value.size).toInt().coerceIn(0, stops.value.lastIndex))
-        }
-        Box(
-            Modifier.align(Alignment.CenterEnd).width(18.dp).fillMaxHeight().semantics { contentDescription = label }.pointerInput(Unit) {
-                detectVerticalDragGestures({ move(it.y, size.height) }, { chosen = null }, { chosen = null }) { change, _ ->
-                    change.consume()
-                    move(change.position.y, size.height)
-                }
-            },
-            Alignment.CenterEnd,
-        ) {
-            AnimatedVisibility((isMoving && isDeep) || chosen != null, enter = fadeIn(), exit = fadeOut()) {
-                Box(Modifier.padding(end = Space.tight).width(3.dp).fillMaxHeight(0.9f).background(Theme.colors.hairline, CircleShape))
-            }
-        }
-        val stop = chosen
-        if (stop != null) {
-            Box(
-                Modifier.align(Alignment.TopEnd).offset { IntOffset(-34.dp.roundToPx(), (place - 24.dp.toPx()).roundToInt()) }.softShadow(CircleShape)
-                    .background(Theme.colors.ink, CircleShape).heightIn(min = 48.dp).padding(horizontal = Space.screen),
-                Alignment.Center,
-            ) { Line(stop.title.text(), Theme.letters.subheading, Theme.colors.background) }
-        }
-    }
 }
 
 /** All albums of one of the rows made from the play history. */
