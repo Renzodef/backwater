@@ -50,6 +50,8 @@ function Press([byte]$Key) {
 
 if ($Look) {
     Until "known to Windows" { (Session) -and (Song).Title }
+    # Windows passes the picture on a moment after the words.
+    Until "with a cover" { (Song).Thumbnail }
     Describe
     exit 0
 }
