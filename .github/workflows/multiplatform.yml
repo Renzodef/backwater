@@ -43,7 +43,10 @@ jobs:
           dpkg -I packages/*.deb
           dpkg -L backwater | grep -E '^/usr/|bin/'
           songs=$PWD/shared/src/desktopTest/resources/audio
-          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          # Desktops with systemd have their bus in a file. The one that dbus-run-session makes has no file, and Java cannot reach that.
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNNER_TEMP/bus"
+          dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
+          xvfb-run -a -s "-screen 0 1400x1000x24" backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
           cat check/report.txt
           grep -q "media controls: connected" check/report.txt
       - uses: actions/upload-artifact@v7
@@ -74,8 +77,12 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y ./packages/*.deb xvfb dbus
           songs=$PWD/shared/src/desktopTest/resources/audio
-          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          # Desktops with systemd have their bus in a file. The one that dbus-run-session makes has no file, and Java cannot reach that.
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNNER_TEMP/bus"
+          dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS"
+          xvfb-run -a -s "-screen 0 1400x1000x24" backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
           cat check/report.txt
+          grep -q "media controls: connected" check/report.txt
           mkdir portable
           tar -xzf packages/*.tar.gz -C portable
           xvfb-run -a -s "-screen 0 1400x1000x24" portable/*/bin/Backwater --check "$PWD/check-portable" "$songs/b.flac"
