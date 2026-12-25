@@ -6,14 +6,13 @@ public enum LibraryKind: String, Codable, CaseIterable, Hashable, Sendable {
     case playlists
 }
 
-public enum LibraryFilter: Codable, Hashable, Sendable {
+/// Listed in the order in which they are shown.
+public enum LibraryFilter: Int, CaseIterable, Hashable, Sendable {
     case downloaded
     case neverPlayed
     case notPlayedLately
-    case decade(Int)
-    case genre(String)
 
-    /// Playlists have no year or genre.
+    /// The server does not count how often a playlist was played.
     public func applies(to kind: LibraryKind) -> Bool {
         kind != .playlists || self == .downloaded
     }
@@ -38,34 +37,21 @@ public struct LibraryFacts: Equatable, Sendable {
     }
 }
 
-/// Filters of the same sort widen the choice (1980s or 1990s), different sorts narrow it (jazz from the 1990s).
+/// Several filters together narrow the choice down.
 struct FilterRule {
-    var needsDownload = false
-    var isUnplayed = false
-    var isQuiet = false
-    var decades: Set<Int> = []
-    var genres: Set<String> = []
+    let needsDownload: Bool
+    let isUnplayed: Bool
+    let isQuiet: Bool
 
-    init(_ filters: Set<LibraryFilter>, kind: LibraryKind) {
-        for filter in filters where filter.applies(to: kind) {
-            switch filter {
-            case .downloaded: needsDownload = true
-            case .neverPlayed: isUnplayed = true
-            case .notPlayedLately: isQuiet = true
-            case .decade(let decade): decades.insert(decade)
-            case .genre(let genre): genres.insert(genre.lowercased())
-            }
-        }
+    init(_ filters: Set<LibraryFilter>) {
+        needsDownload = filters.contains(.downloaded)
+        isUnplayed = filters.contains(.neverPlayed)
+        isQuiet = filters.contains(.notPlayedLately)
     }
 
-    var readsAlbums: Bool { isUnplayed || isQuiet || !decades.isEmpty || !genres.isEmpty }
+    var readsAlbums: Bool { isUnplayed || isQuiet }
 
     func allows(isDownloaded: @autoclosure () -> Bool) -> Bool { !needsDownload || isDownloaded() }
-
-    func allows(year: Int?, genre: String?) -> Bool {
-        (decades.isEmpty || year.map { $0 > 0 && decades.contains($0 / 10 * 10) } == true)
-            && (genres.isEmpty || genre.map { genres.contains($0.lowercased()) } == true)
-    }
 
     func allows(playCount: Int, played: Date?, quietSince: Date) -> Bool {
         (!isUnplayed || (playCount == 0 && played == nil)) && (!isQuiet || played.map { $0 < quietSince } == true)
@@ -78,10 +64,9 @@ public extension Array where Element == Album {
 
     func filtered(by filters: Set<LibraryFilter>, facts: LibraryFacts) -> [Album] {
         guard !filters.isEmpty else { return self }
-        let rule = FilterRule(filters, kind: .albums)
+        let rule = FilterRule(filters)
         return filter {
             rule.allows(isDownloaded: facts.downloadedAlbums.contains($0.id))
-                && rule.allows(year: $0.year, genre: $0.genre)
                 && rule.allows(playCount: $0.playCount ?? 0, played: $0.played, quietSince: facts.quietSince)
         }
     }
@@ -98,27 +83,25 @@ public extension Array where Element == Album {
 public extension Array where Element == Song {
     func filtered(by filters: Set<LibraryFilter>, facts: LibraryFacts) -> [Song] {
         guard !filters.isEmpty else { return self }
-        let rule = FilterRule(filters, kind: .albums)
+        let rule = FilterRule(filters)
         return filter {
             rule.allows(isDownloaded: facts.downloadedSongs.contains($0.id))
-                && rule.allows(year: $0.year, genre: $0.genre)
                 && rule.allows(playCount: $0.playCount ?? 0, played: $0.played, quietSince: facts.quietSince)
         }
     }
 }
 
 public extension Array where Element == Artist {
-    /// Year, genre and plays come from the artist's albums.
+    /// The plays come from the artist's albums.
     func filtered(by filters: Set<LibraryFilter>, facts: LibraryFacts, albums: [Album]) -> [Artist] {
         guard !filters.isEmpty else { return self }
-        let rule = FilterRule(filters, kind: .artists)
+        let rule = FilterRule(filters)
         let byArtist = rule.readsAlbums ? Dictionary(grouping: albums.filter { $0.artistId != nil }) { $0.artistId! } : [:]
         return filter { artist in
             guard rule.allows(isDownloaded: facts.downloadedArtists.contains(artist.id)) else { return false }
             guard rule.readsAlbums else { return true }
             guard let albums = byArtist[artist.id] else { return false }
-            return albums.contains { rule.allows(year: $0.year, genre: $0.genre) }
-                && rule.allows(playCount: albums.reduce(0) { $0 + ($1.playCount ?? 0) }, played: albums.compactMap(\.played).max(), quietSince: facts.quietSince)
+            return rule.allows(playCount: albums.reduce(0) { $0 + ($1.playCount ?? 0) }, played: albums.compactMap(\.played).max(), quietSince: facts.quietSince)
         }
     }
 }
@@ -130,22 +113,14 @@ public extension Array where Element == Playlist {
 }
 
 public extension LibraryFilter {
-    /// The filters that would show something, most useful first.
-    static func suggestions(albums: [Album], facts: LibraryFacts, decades decadeLimit: Int = 6, genres genreLimit: Int = 8) -> [LibraryFilter] {
+    /// The filters that would show something.
+    static func suggestions(albums: [Album], facts: LibraryFacts) -> [LibraryFilter] {
         var result: [LibraryFilter] = []
         if !facts.downloadedSongs.isEmpty || !facts.downloadedPlaylists.isEmpty { result.append(.downloaded) }
         if facts.hasPlayHistory {
             let unplayed = albums.filtered(by: [.neverPlayed], facts: facts).count
             if unplayed > 0, unplayed < albums.count { result.append(.neverPlayed) }
             if !albums.filtered(by: [.notPlayedLately], facts: facts).isEmpty { result.append(.notPlayedLately) }
-        }
-        let decades = Dictionary(grouping: albums.compactMap(\.year).filter { $0 > 0 }) { $0 / 10 * 10 }
-        if decades.count > 1 {
-            result += decades.sorted { ($0.value.count, $0.key) > ($1.value.count, $1.key) }.prefix(decadeLimit).map(\.key).sorted(by: >).map(LibraryFilter.decade)
-        }
-        let genres = Dictionary(grouping: albums.compactMap(\.genre).filter { !$0.isEmpty }) { $0.lowercased() }
-        if genres.count > 1 {
-            result += genres.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.prefix(genreLimit).map { .genre($0.value[0]) }
         }
         return result
     }

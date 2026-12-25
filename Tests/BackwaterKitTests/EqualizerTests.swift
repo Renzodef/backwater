@@ -14,6 +14,17 @@ import Testing
         10 * log10(samples.reduce(0.0) { $0 + Double($1 * $1) } / Double(samples.count))
     }
 
+    @Test func theOwnSoundBeginsWithTheOneBefore() {
+        var equalizer = Equalizer(preset: .warm)
+        equalizer.choose(.custom)
+        #expect(equalizer.preset == .custom)
+        #expect(equalizer.gains == Equalizer.gains(of: .warm))
+        equalizer.setGain(-7, at: 3)
+        equalizer.choose(.bright)
+        equalizer.choose(.custom)
+        #expect(equalizer.gains[3] == -7)
+    }
+
     @Test func raisesTheChosenBandAndLeavesTheOthers() {
         var equalizer = Equalizer()
         equalizer.setGain(6, at: 5)

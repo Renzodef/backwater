@@ -36,14 +36,13 @@ private var facts: LibraryFacts {
         #expect(ids([.downloaded]) == ["new"])
         #expect(ids([.neverPlayed]) == ["silent"])
         #expect(ids([.notPlayedLately]) == ["old"])
-        #expect(ids([.decade(1990)]) == ["old", "new"])
-        #expect(ids([.genre("doom metal")]) == ["old", "new"])
     }
 
-    @Test func addsUpDifferentFiltersAndWidensEqualOnes() {
-        #expect(ids([.decade(1990), .decade(2020)]) == ["old", "new", "silent"])
-        #expect(ids([.decade(1990), .downloaded]) == ["new"])
-        #expect(ids([.genre("Jazz"), .decade(1990)]).isEmpty)
+    @Test func addsUpFilters() {
+        var facts = facts
+        facts.downloadedAlbums = ["new", "silent"]
+        #expect(albums.filtered(by: [.downloaded, .neverPlayed], facts: facts).map(\.id) == ["silent"])
+        #expect(ids([.downloaded, .neverPlayed]).isEmpty)
     }
 
     @Test func readsAnArtistFromTheirAlbums() {
@@ -51,20 +50,19 @@ private var facts: LibraryFacts {
         func names(_ filters: Set<LibraryFilter>) -> [String] { artists.filtered(by: filters, facts: facts, albums: albums).map(\.name) }
         #expect(names([.neverPlayed]) == ["Beta"])
         #expect(names([.notPlayedLately]).isEmpty)
-        #expect(names([.decade(1990)]) == ["Alpha"])
     }
 
     @Test func ignoresFiltersThatPlaylistsDoNotHave() {
         var facts = facts
         facts.downloadedPlaylists = ["p2"]
         let playlists = [Playlist(id: "p1", name: "One"), Playlist(id: "p2", name: "Two")]
-        #expect(playlists.filtered(by: [.genre("Jazz"), .decade(1990)], facts: facts).count == 2)
+        #expect(playlists.filtered(by: [.neverPlayed, .notPlayedLately], facts: facts).count == 2)
         #expect(playlists.filtered(by: [.downloaded], facts: facts).map(\.id) == ["p2"])
     }
 
     @Test func suggestsOnlyFiltersWithSomethingToShow() {
         let all = LibraryFilter.suggestions(albums: albums, facts: facts)
-        #expect(all == [.downloaded, .neverPlayed, .notPlayedLately, .decade(2020), .decade(1990), .genre("Doom Metal"), .genre("Jazz")])
+        #expect(all == [.downloaded, .neverPlayed, .notPlayedLately])
         #expect(LibraryFilter.suggestions(albums: [albums[3]], facts: LibraryFacts(today: today, calendar: calendar)).isEmpty)
     }
 
@@ -88,18 +86,48 @@ private var facts: LibraryFacts {
         let groups = LibraryGroups.albums(sorted, by: .dateAdded, calendar: calendar)
         #expect(groups.map(\.title) == [.month(year: 2026, month: 12), .month(year: 2025, month: 3), .unknownDate])
         #expect(groups[0].items.map(\.id) == ["silent", "new"])
-        #expect(groups.allSatisfy { $0.title?.letter == nil })
+        #expect(groups.allSatisfy { $0.title?.mark == nil })
     }
 
     @Test func groupsByLetterYearAndPlays() {
         let titles = LibraryGroups.albums(albums.sorted(by: SortChoice(key: .title, ascending: true)), by: .title)
         #expect(titles.map(\.title) == [.letter("N"), .letter("O"), .letter("P"), .letter("S")])
-        #expect(titles.compactMap(\.title?.letter) == ["N", "O", "P", "S"])
+        #expect(titles.compactMap(\.title?.mark) == ["N", "O", "P", "S"])
         let years = LibraryGroups.albums(albums.sorted(by: SortChoice(key: .year, ascending: false)), by: .year)
         #expect(years.map(\.title) == [.year(2021), .year(1999), .year(1994), .unknownDate])
-        #expect(years.allSatisfy { $0.title?.letter == nil })
+        #expect(years.map(\.title?.mark) == ["2021", "1999", "1994", nil])
         let plays = LibraryGroups.albums(albums, by: .playCount)
         #expect(plays.count == 1 && plays[0].title == nil)
+    }
+}
+
+@Suite struct LibraryOrderTests {
+    @Test func artistsFollowTheirNewestAlbum() {
+        var split = Album(id: "split", name: "Split", artist: "Beta", artistId: "b", created: date(2026, 12, 20))
+        split.artists = [.init(id: "b"), .init(id: "d")]
+        let arrivals = (albums + [split]).arrivals
+        #expect(arrivals == ["a": date(2026, 12, 2), "b": date(2026, 12, 20), "d": date(2026, 12, 20)])
+        let artists = ["a", "b", "c", "d"].map { Artist(id: $0, name: "Name \($0)") }
+        let newest = artists.sorted(by: SortChoice(key: .dateAdded, ascending: false), arrivals: arrivals)
+        #expect(newest.map(\.id) == ["b", "d", "a", "c"])
+        // Without a date they stay at the end in both directions.
+        #expect(artists.sorted(by: SortChoice(key: .dateAdded, ascending: true), arrivals: arrivals).map(\.id) == ["a", "b", "d", "c"])
+        let groups = LibraryGroups.artists(newest, by: .dateAdded, arrivals: arrivals, calendar: calendar)
+        #expect(groups.map(\.title) == [.month(year: 2026, month: 12), .unknownDate])
+    }
+
+    @Test func playlistsByNameChangeAndLength() {
+        let playlists = [
+            Playlist(id: "1", name: "The road", songCount: 4, changed: date(2026, 1, 1)),
+            Playlist(id: "2", name: "Alba", songCount: 30, changed: date(2025, 1, 1)),
+            Playlist(id: "3", name: "Night 10"),
+            Playlist(id: "4", name: "Night 9", songCount: 4, changed: date(2026, 6, 1)),
+        ]
+        func ids(_ key: PlaylistSortKey, _ ascending: Bool) -> [String] { playlists.sorted(by: SortChoice(key: key, ascending: ascending)).map(\.id) }
+        #expect(ids(.name, true) == ["2", "4", "3", "1"])
+        #expect(ids(.lastChanged, false) == ["4", "1", "2", "3"])
+        #expect(ids(.songCount, false) == ["2", "4", "1", "3"])
+        #expect(ids(.songCount, true).first == "3")
     }
 }
 

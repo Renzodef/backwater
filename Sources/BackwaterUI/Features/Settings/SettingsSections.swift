@@ -1,11 +1,12 @@
 import BackwaterKit
 import SwiftUI
 
-/// A button that shows it is working.
+/// A button that shows it is working, or how much it is about.
 struct SettingsAction: View {
     let title: LocalizedStringKey
     var isBusy = false
     var role: ButtonRole?
+    var bytes: Int64?
     let action: () -> Void
 
     var body: some View {
@@ -13,7 +14,11 @@ struct SettingsAction: View {
             Button(title, role: role, action: action)
                 .disabled(isBusy)
             Spacer()
-            if isBusy { ProgressView().controlSize(.small) }
+            if isBusy {
+                ProgressView().controlSize(.small)
+            } else if let bytes {
+                ByteCount(bytes: bytes).foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -26,24 +31,6 @@ struct ByteCount: View {
             Text(bytes, format: .byteCount(style: .file, spellsOutZero: false))
         } else {
             ProgressView().controlSize(.small)
-        }
-    }
-}
-
-/// Without a server that converts there is nothing to choose.
-struct QualityRow: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if model.serverConverts {
-            NavigationLink("Audio quality", value: SettingsPage.quality)
-        } else {
-            LabeledContent {
-                Text(StreamQuality.original.title)
-            } label: {
-                Text("Audio quality")
-                Text("Your server does not convert music.")
-            }
         }
     }
 }
@@ -61,7 +48,9 @@ struct ServerSection: View {
     var body: some View {
         @Bindable var preferences = model.preferences
         Section {
-            NavigationLink(value: SettingsPage.server) {
+            NavigationLink {
+                AccountEditor()
+            } label: {
                 VStack(alignment: .leading, spacing: Theme.Space.hair) {
                     Text(verbatim: model.activeURL?.host() ?? model.profile?.displayHost ?? "")
                         .foregroundStyle(Theme.ink)
@@ -78,11 +67,24 @@ struct ServerSection: View {
                 if model.isSyncing { ProgressView().controlSize(.small) } else { lastSync }
             }
             Toggle("Offline mode", isOn: $preferences.offlineMode)
+            if model.library.hasPlayHistory {
+                Toggle(isOn: $preferences.scrobble) {
+                    Text("Play history")
+                    Text("Recently played, Most played and Rediscover")
+                }
+            } else {
+                LabeledContent {
+                    Text("Not available")
+                } label: {
+                    Text("Play history")
+                    Text("Turned off on your server, or still empty")
+                }
+            }
         } header: {
             Text("Server")
         } footer: {
             if model.isSignInRefused {
-                Text("The server no longer accepts the saved password. Enter the new one in “Address and password”.")
+                Text("The server no longer accepts the saved password. Tap the server to enter the new one.").foregroundStyle(.red)
             } else if model.lastSyncFailed, !preferences.offlineMode {
                 Text("The last sync did not finish.").foregroundStyle(.red)
             }
@@ -111,69 +113,37 @@ private extension AppModel {
     }
 }
 
-struct ServerSettings: View {
-    let close: () -> Void
+struct ListeningSection: View {
+    @Binding var isMovingBand: Bool
 
-    @Environment(AppModel.self) private var model
-    @State private var confirmsSignOut = false
-
-    var body: some View {
-        @Bindable var preferences = model.preferences
-        Form {
-            Section {
-                LabeledContent("Address") { Text(verbatim: model.activeURL?.host() ?? model.profile?.displayHost ?? "") }
-                LabeledContent("User") { Text(verbatim: model.profile?.username ?? "") }
-                LabeledContent("Connection") { Text(model.connectionTitle) }
-                if let info = model.serverInfo {
-                    LabeledContent("Server version") {
-                        Text(verbatim: [info.type?.capitalized, info.serverVersion].compactMap { $0 }.joined(separator: " "))
-                    }
-                }
-                NavigationLink("Address and password", value: SettingsPage.account)
-            }
-            Section {
-                if model.library.hasPlayHistory {
-                    Toggle("Play history", isOn: $preferences.scrobble)
-                } else {
-                    LabeledContent("Play history") { Text("Not available") }
-                }
-            } footer: {
-                if model.library.hasPlayHistory {
-                    Text("Your server counts what you play here, and the main screen shows Recently played, Most played and Rediscover.")
-                } else {
-                    Text("Your server has it turned off, or nothing was played yet. Once there is some, the main screen shows Recently played, Most played and Rediscover.")
-                }
-            }
-            Section {
-                Button("Sign out", role: .destructive) { confirmsSignOut = true }
-                    .confirmationDialog("Sign out of this server?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
-                        Button("Sign out", role: .destructive) {
-                            close()
-                            Task { await model.signOut() }
-                        }
-                    } message: {
-                        Text("Downloads on this device are removed. Nothing changes on your server.")
-                    }
-            }
-        }
-        .settingsForm(title: "Server")
-    }
-}
-
-struct QualitySettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var preferences = model.preferences
-        Form {
-            Section {
-                Picker("On Wi-Fi", selection: $preferences.streamQuality) { QualityOptions() }
-                Picker("On mobile data", selection: $preferences.cellularQuality) { QualityOptions() }
-            } footer: {
-                Text("Original plays the file as it is on your server. Formats the device cannot play are converted automatically.")
+        Section {
+            if model.serverConverts {
+                Picker("Quality on Wi-Fi", selection: $preferences.streamQuality) { QualityOptions() }
+                Picker("Quality on mobile data", selection: $preferences.cellularQuality) { QualityOptions() }
+            } else {
+                // Without a server that converts there is nothing to choose.
+                LabeledContent {
+                    Text(StreamQuality.original.title)
+                } label: {
+                    Text("Audio quality")
+                    Text("Your server does not convert music.")
+                }
             }
+            EqualizerRows(isMoving: $isMovingBand)
+            Toggle(isOn: $preferences.evenVolume) {
+                Text("Even volume")
+                Text("Turns loud music down to match the rest")
+            }
+        } header: {
+            Text("Listening")
+        } footer: {
+            HeadphoneNote()
         }
-        .settingsForm(title: "Audio quality")
+        .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
     }
 }
 
@@ -192,39 +162,35 @@ struct HeadphoneNote: View {
     }
 }
 
-struct SleepTimerOptions: View {
+struct AppearanceSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let player = model.player
-        ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
-            Button("\(minutes) minutes") { player.setSleepTimer(.at(Date(timeIntervalSinceNow: Double(minutes) * 60))) }
-        }
-        Button("At the end of the song") { player.setSleepTimer(.endOfSong) }
-        if player.sleepTimer != nil {
-            Divider()
-            Button("Turn off", systemImage: "xmark") { player.setSleepTimer(nil) }
+        @Bindable var preferences = model.preferences
+        Section {
+            Picker("Theme", selection: $preferences.appearance) {
+                ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Albums", selection: $preferences.coverSize) {
+                ForEach(CoverSize.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Size of the lyrics", selection: $preferences.lyricsSize) {
+                ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Toggle(isOn: $preferences.popularSongs) {
+                Text("Popular songs")
+                Text("A star beside the most played songs of an album")
+            }
+            .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("The stars come from ListenBrainz and MusicBrainz, which are asked without an account or a password. They see your IP address and the albums you open or download.")
         }
     }
 }
 
-struct SleepTimerStatus: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        switch model.player.sleepTimer {
-        case .at(let date):
-            Text(timerInterval: min(Date(), date)...date, countsDown: true)
-                .monospacedDigit()
-        case .endOfSong:
-            Text("End of the song")
-        case nil:
-            Text("Off")
-        }
-    }
-}
-
-struct DownloadSettings: View {
+struct DownloadsSection: View {
     @Environment(AppModel.self) private var model
     @State private var confirmsFavorites = false
     @State private var confirmsRemoval = false
@@ -235,41 +201,40 @@ struct DownloadSettings: View {
         let favorites = Binding { preferences.downloadFavorites } set: { isOn in
             if isOn { confirmsFavorites = true } else { model.setDownloadsFavorites(false) }
         }
-        Form {
+        Section("Downloads") {
             if model.serverConverts {
-                Section {
-                    Picker("Audio quality", selection: $preferences.downloadQuality) { QualityOptions() }
+                Picker("Audio quality", selection: $preferences.downloadQuality) { QualityOptions() }
+            }
+            Toggle(isOn: favorites) {
+                Text("Download favorites")
+                Text("Songs come with their heart and go without it")
+            }
+            .modifier(FavoritesDownloadDialog(isPresented: $confirmsFavorites))
+            Toggle("Download on mobile data", isOn: $preferences.downloadOverCellular)
+            SettingsAction(title: "Remove all downloads", role: .destructive, bytes: downloads.index.totalBytes) { confirmsRemoval = true }
+                .disabled(downloads.index.count == 0 && downloads.activeCount == 0 && downloads.failed.isEmpty)
+                .confirmationDialog("Remove every download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                    Button("Remove all downloads", role: .destructive) { Task { await model.removeAllDownloads() } }
+                } message: {
+                    Text("The music stays on your server.")
                 }
-            }
-            Section {
-                Toggle("Download favorites", isOn: favorites)
-                    .modifier(FavoritesDownloadDialog(isPresented: $confirmsFavorites))
-                Toggle("Download on mobile data", isOn: $preferences.downloadOverCellular)
-            } footer: {
-                Text("With “Download favorites”, a heart on a song also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.")
-            }
-            Section {
-                LabeledContent("On this device") { ByteCount(bytes: downloads.index.totalBytes) }
-                SettingsAction(title: "Remove all downloads", role: .destructive) { confirmsRemoval = true }
-                    .disabled(downloads.index.count == 0 && downloads.activeCount == 0 && downloads.failed.isEmpty)
-                    .confirmationDialog("Remove every download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-                        Button("Remove all downloads", role: .destructive) { Task { await model.removeAllDownloads() } }
-                    } message: {
-                        Text("The music stays on your server.")
-                    }
-            }
         }
-        .settingsForm(title: "Downloads")
         .onChange(of: preferences.downloadOverCellular) { _, value in downloads.allowsCellular = value }
     }
 }
 
 /// What Backwater keeps from the server to be quick. All of it comes back by itself.
-struct StorageSettings: View {
+struct CacheSection: View {
     let storage: StorageUse?
     let measure: () async -> Void
 
     @Environment(AppModel.self) private var model
+    @State private var isClearing = false
+
+    init(storage: StorageUse?, measure: @escaping () async -> Void) {
+        self.storage = storage
+        self.measure = measure
+    }
 
     private var limits: some View {
         ForEach(CoverCacheLimit.allCases, id: \.self) { limit in
@@ -288,50 +253,36 @@ struct StorageSettings: View {
                 await measure()
             }
         }
-        Form {
-            Section {
-                SettingsAction(title: "Refresh covers", isBusy: model.isRefreshingCovers) {
-                    Task {
-                        await model.refreshCovers()
-                        await measure()
-                    }
-                }
-                .disabled(model.isOffline)
-            } footer: {
-                VStack(alignment: .leading, spacing: Theme.Space.small) {
-                    if model.coverRefreshFailed {
-                        Text("Some covers could not be refreshed.")
-                            .foregroundStyle(.red)
-                    }
-                    Text("Gets every cover from your server again, also for your downloads.")
+        Section {
+            SettingsAction(title: "Refresh covers", isBusy: model.isRefreshingCovers) {
+                Task {
+                    await model.refreshCovers()
+                    await measure()
                 }
             }
-            Section {
-                LabeledContent("Covers") { ByteCount(bytes: storage?.covers) }
-                Picker("Limit", selection: limit) { limits }
-                SettingsAction(title: "Clear cover cache") {
-                    Task {
-                        await model.clearCovers()
-                        await measure()
-                    }
+            .disabled(model.isOffline)
+            Picker("Space for covers", selection: limit) { limits }
+            SettingsAction(title: "Clear cache", isBusy: isClearing, bytes: storage.map { $0.covers + $0.library }) {
+                isClearing = true
+                Task {
+                    await model.clearCache()
+                    await measure()
+                    isClearing = false
                 }
-                .disabled(model.isRefreshingCovers)
-            } footer: {
-                Text("The oldest covers are removed when the limit is reached.")
             }
-            Section {
-                LabeledContent("Saved library data") { ByteCount(bytes: storage?.library) }
-                SettingsAction(title: "Clear library data") {
-                    Task {
-                        await model.clearLibraryData()
-                        await measure()
-                    }
+            .disabled(model.isRefreshingCovers)
+        } header: {
+            Text("Covers and library data")
+        } footer: {
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                if model.coverRefreshFailed {
+                    Text("Some covers could not be refreshed.")
+                        .foregroundStyle(.red)
                 }
-            } footer: {
-                Text("Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.")
+                Text("What you clear comes back from your server by itself. Downloads stay.")
+                AboutLine()
             }
         }
-        .settingsForm(title: "Covers and library data")
     }
 }
 

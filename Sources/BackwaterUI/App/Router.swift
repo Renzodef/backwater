@@ -67,6 +67,9 @@ public final class Browser {
     /// The filters that would show something. The main screen keeps them current.
     public internal(set) var suggestions: [LibraryFilter] = []
 
+    /// Also those in use, so that each can be taken off again.
+    var usefulFilters: [LibraryFilter] { LibraryFilter.allCases.filter { suggestions.contains($0) || filters.contains($0) } }
+
     var isShowingResults: Bool { isSearching && !needle.isEmpty }
     var needle: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     var activeFilters: Set<LibraryFilter> { filters.filter { $0.applies(to: kind) } }

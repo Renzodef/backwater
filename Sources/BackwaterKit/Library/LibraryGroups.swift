@@ -8,9 +8,13 @@ public enum GroupTitle: Hashable, Sendable {
     case unknownDate
     case neverPlayed
 
-    /// What the scale on the right edge spells out. Dates are only dots there, and show in full under the finger.
-    public var letter: String? {
-        if case .letter(let letter) = self { letter } else { nil }
+    /// What the scale on the right edge spells out. Months are only dots there, and show in full under the finger.
+    public var mark: String? {
+        switch self {
+        case .letter(let letter): letter
+        case .year(let year): String(year)
+        case .month, .unknownDate, .neverPlayed: nil
+        }
     }
 }
 
@@ -53,8 +57,14 @@ public enum LibraryGroups {
         }
     }
 
-    public static func artists(_ artists: [Artist], by key: ArtistSortKey) -> [LibraryGroup<Artist>] {
-        split(artists) { key == .name ? letter($0.sortName ?? $0.name) : nil }
+    public static func artists(_ artists: [Artist], by key: ArtistSortKey, arrivals: [String: Date] = [:], calendar: Calendar = .current) -> [LibraryGroup<Artist>] {
+        split(artists) { artist in
+            switch key {
+            case .name: letter(artist.sortName ?? artist.name)
+            case .dateAdded: arrivals[artist.id].map { month($0, calendar) } ?? .unknownDate
+            case .albumCount: nil
+            }
+        }
     }
 
     private static func letter(_ name: String) -> GroupTitle { .letter(LibrarySort.sectionTitle(name)) }

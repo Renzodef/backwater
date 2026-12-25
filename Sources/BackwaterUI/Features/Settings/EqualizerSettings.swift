@@ -16,53 +16,30 @@ extension Equalizer.Preset {
     }
 }
 
-struct EqualizerSettings: View {
-    @Environment(AppModel.self) private var model
-    @State private var isMoving = false
+/// The ready-made sounds, and the ten bands only for those who want their own.
+struct EqualizerRows: View {
+    @Binding var isMoving: Bool
 
-    private var presets: [Equalizer.Preset] {
-        Equalizer.Preset.allCases.filter { $0 != .custom || model.preferences.equalizer.custom.contains { abs($0) >= 0.05 } }
-    }
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         let equalizer = model.preferences.equalizer
-        VStack(spacing: 0) {
+        let preset = Binding { equalizer.preset } set: { value in
+            var changed = equalizer
+            changed.choose(value)
+            withAnimation(Theme.Motion.settle) { model.setEqualizer(changed) }
+        }
+        Picker("Equalizer", selection: preset) {
+            ForEach(Equalizer.Preset.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        if equalizer.preset == .custom {
             EqualizerBands(gains: equalizer.gains, isMoving: $isMoving) { gain, band in
                 var changed = model.preferences.equalizer
                 changed.setGain(gain, at: band)
                 model.setEqualizer(changed)
             }
-            .frame(height: 260)
-            .padding(.horizontal, Theme.Space.screen)
-            .padding(.top, Theme.Space.standard)
-            Form {
-                Section {
-                    ForEach(presets, id: \.self) { preset in
-                        Button {
-                            var changed = equalizer
-                            changed.preset = preset
-                            withAnimation(Theme.Motion.settle) { model.setEqualizer(changed) }
-                        } label: {
-                            HStack {
-                                Text(preset.title).foregroundStyle(Theme.ink)
-                                Spacer()
-                                if preset == equalizer.preset {
-                                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent)
-                                }
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(preset == equalizer.preset ? .isSelected : [])
-                    }
-                } footer: {
-                    Text("Drag a band up or down to make your own. Everything gets a little quieter when a band is raised, so that nothing distorts.")
-                }
-            }
+            .frame(height: 220)
         }
-        .settingsForm(title: "Equalizer")
-        // Pulling a band down must not pull the page down.
-        .interactiveDismissDisabled(isMoving)
     }
 }
 
@@ -136,7 +113,8 @@ struct EqualizerBands: View {
                         .position(x: min(max(points[band].x, 24), plot.width - 24), y: Self.labelHeight / 2 - 2)
                 }
             }
-            .contentShape(.rect)
+            // Only the knobs take the finger. Beside them the page scrolls.
+            .contentShape(Knobs(points: points, reach: max(step, 44) / 2))
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
@@ -174,6 +152,18 @@ struct EqualizerBands: View {
             }
         }
     }
+
+    private struct Knobs: Shape {
+        let points: [CGPoint]
+        let reach: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                for point in points { path.addRect(CGRect(x: point.x - reach, y: point.y - reach, width: reach * 2, height: reach * 2)) }
+            }
+        }
+    }
+
     private struct AnimatablePoints: VectorArithmetic {
         var values: [CGFloat]
 

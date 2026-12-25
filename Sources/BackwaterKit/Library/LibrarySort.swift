@@ -18,7 +18,16 @@ public enum AlbumSortKey: String, Codable, CaseIterable, Sendable {
 
 public enum ArtistSortKey: String, Codable, CaseIterable, Sendable {
     case name
+    case dateAdded
     case albumCount
+
+    public var defaultAscending: Bool { self == .name }
+}
+
+public enum PlaylistSortKey: String, Codable, CaseIterable, Sendable {
+    case name
+    case lastChanged
+    case songCount
 
     public var defaultAscending: Bool { self == .name }
 }
@@ -181,13 +190,43 @@ public extension Array where Element == Album {
     }
 }
 
+public extension Array where Element == Album {
+    /// When the newest album of each artist arrived. The server gives no date for artists.
+    var arrivals: [String: Date] {
+        var result: [String: Date] = [:]
+        for album in self {
+            guard let created = album.created else { continue }
+            for id in Set([album.artistId].compactMap { $0 } + (album.artists ?? []).map(\.id)) {
+                result[id] = Swift.max(created, result[id] ?? created)
+            }
+        }
+        return result
+    }
+}
+
 public extension Array where Element == Artist {
-    func sorted(by order: SortChoice<ArtistSortKey>) -> [Artist] {
+    /// The arrivals are only needed for the order by date.
+    func sorted(by order: SortChoice<ArtistSortKey>, arrivals: [String: Date] = [:]) -> [Artist] {
         switch order.key {
         case .name:
             LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.sortName ?? $0.name) }, tie: \.id)
+        case .dateAdded:
+            LibrarySort.ordered(self, ascending: order.ascending, by: { arrivals[$0.id] }, tie: { $0.sortName ?? $0.name })
         case .albumCount:
             LibrarySort.ordered(self, ascending: order.ascending, by: \.albumCount, tie: { $0.sortName ?? $0.name })
+        }
+    }
+}
+
+public extension Array where Element == Playlist {
+    func sorted(by order: SortChoice<PlaylistSortKey>) -> [Playlist] {
+        switch order.key {
+        case .name:
+            LibrarySort.ordered(self, ascending: order.ascending, by: { LibrarySort.text($0.name) }, tie: \.id)
+        case .lastChanged:
+            LibrarySort.ordered(self, ascending: order.ascending, by: \.changed, tie: \.name)
+        case .songCount:
+            LibrarySort.ordered(self, ascending: order.ascending, by: { $0.songCount ?? 0 }, tie: \.name)
         }
     }
 }

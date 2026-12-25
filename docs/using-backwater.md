@@ -27,7 +27,7 @@ orders and filters that depend on what was played appear too.
 Without a history none of this is there, and Settings says that it is not
 available. Navidrome counts plays unless it was set up not to.
 
-To do without it, open your server in Settings and turn off **Play history**. The
+To do without it, turn off **Play history** in Settings. The
 rows go away, and Backwater stops reporting the songs you play.
 
 ## Library
@@ -38,31 +38,34 @@ Pinch the albums to change their size. Fingers apart gives fewer, larger covers.
 Fingers together ends in a wall of covers, divided by month, year or letter,
 depending on the order. The place you were looking at stays in view.
 
-The line below the titles, such as "182, latest arrivals", is a menu. It has the
-same sizes, plus a plain list, for when you prefer not to pinch or use a mouse.
+**Albums** in Settings has the same sizes, plus a plain list, for when you prefer not
+to pinch or use a mouse.
 
 ### Order
 
-The same menu sets the order. Backwater remembers your choice.
+The line below the titles, such as "182, latest arrivals", is a menu. It sets the order,
+and Backwater remembers your choice.
 
 | List | Sort by |
 | --- | --- |
 | Albums | Title, artist, year, date added, play count, last played |
-| Artists | Name, number of albums |
+| Artists | Name, date added, number of albums |
+| Playlists | Name, last changed, number of songs |
 
-In a long list a scale appears at the right edge when you scroll. Tap one of its
-dots or letters, or drag along it, to jump to a month, a year or a letter. Its name
-shows beside your finger.
+Your server keeps no date for artists, so **Date added** goes by the newest album of
+each one. **Favorites** always stays the first playlist. The menu for playlists is there
+once you have two others to put in order.
+
+In a long list a scale appears at the right edge when you scroll: letters for names,
+years when the albums are sorted by year, and a dot for each month. Tap it or drag along
+it to jump. The letters below your finger grow, and the place shows beside it.
 
 ### Filters
 
-Filters are in the same menu, and above the search field when you tap it:
-
-- **Downloaded**, **Never played** and **Not heard lately**,
-- decades and the genres you have most of.
-
-Two decades or two genres show both. Other filters narrow each other down.
-Active filters stay visible above the list. Tap one to remove it.
+**Downloaded**, **Never played** and **Not heard lately** are in the same menu, and
+above the search field when you tap it. Each shows up only when there is something to
+find with it. Together they narrow each other down. Active filters stay visible above the
+list. Tap one to remove it.
 
 ### Favorites
 
@@ -258,27 +261,28 @@ on the iPhone, the watch deletes its music too.
 
 ## Settings
 
-The first page has four groups: the server, listening, appearance, and what is kept on
-this device. What is rarely changed is one tap further.
+Everything is on one page. Only your server opens another one, because an address and a
+password have to be typed.
 
 | Row | What it does |
 | --- | --- |
-| Your server | Opens the address in use, whether it is the home or the remote one, and the server version. **Address and password** changes them without signing out, so your downloads stay. [Play history](#play-history) and **Sign out** are here too. |
+| Your server | Shows the address in use, and whether it is the home or the remote one. Tap it to change the addresses or the password without signing out, so your downloads stay. **Sign out** is there too. |
 | Sync now | Reads the library again, and says when that last happened. |
 | Offline mode | Shows and plays only what is on the device. |
-| Audio quality | Quality on Wi-Fi and on mobile data. Fixed on **Original** when your server does not [convert music](#quality). |
+| Play history | Counts what you play and shows the rows made from it. See [above](#play-history). |
+| Quality on Wi-Fi, on mobile data | Fixed on **Original** when your server does not [convert music](#quality). |
 | Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
 | Even volume | On or off. See [below](#even-volume). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Theme | Follow the system, or always light or dark. |
+| Albums | The [size of the covers](#cover-size), or a plain list. |
 | Size of the lyrics | How large the words are in the player. |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
 | Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
-| Covers and library data | A button to get every cover again, the size of the cache and its limit, and buttons to clear the covers and the saved library data. |
+| Covers and library data | A button to get every cover again, the space they may take, and a button to clear the cache, with its size. |
 
-The order of albums, artists and playlists and the size of the covers are not here, because
-you set them where you see them: in the [line below the titles](#cover-size) or above the
-songs of a playlist.
+The order of albums, artists and playlists is not here, because you set it where you see
+it: in the [line below the titles](#order) or above the songs of a playlist.
 
 ### Sync
 
@@ -297,16 +301,16 @@ cover cannot be fetched, a download keeps the one it has.
 
 An artist without a picture on the server shows the cover of one of their albums.
 
-**Clear cover cache** only frees space. Covers come back as you browse, and the
-ones stored with downloads are not touched. When the cache reaches its limit,
-the covers you have not seen for the longest time are removed.
+**Clear cache** only frees space. It removes the covers and the saved library data, which
+come back from your server, and leaves your downloads alone. When the covers reach their
+limit, those you have not seen for the longest time are removed.
 
 ### Equalizer
 
-Choose a ready-made sound, or drag any of the ten bands up or down to make your own. The
-bands go from 32 Hz to 16 kHz, each by up to 12 dB. You hear the change while the song
-plays, and it also works in the car, over AirPlay and for downloads. Your own sound is kept
-when you try another one.
+Choose a ready-made sound, or **Custom** to make your own. Ten bands then appear, from
+32 Hz to 16 kHz, and each can be dragged up or down by up to 12 dB. They begin with the
+sound you had before. You hear the change while the song plays, and it also works in the
+car, over AirPlay and for downloads. Your own sound is kept when you try another one.
 
 Raising a band makes everything a little quieter by the same amount, so that loud
 passages do not distort. **Off** plays the file as it is.

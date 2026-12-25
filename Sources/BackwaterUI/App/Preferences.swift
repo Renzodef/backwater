@@ -41,6 +41,7 @@ public final class Preferences {
     public var scrobble: Bool { didSet { defaults.set(scrobble, forKey: "scrobble") } }
     public var albumSort: SortChoice<AlbumSortKey> { didSet { store(albumSort, "albumSort") } }
     public var artistSort: SortChoice<ArtistSortKey> { didSet { store(artistSort, "artistSort") } }
+    public var playlistSort: SortChoice<PlaylistSortKey> { didSet { store(playlistSort, "playlistSort") } }
     /// By playlist id. A playlist in its own order is not kept.
     private var playlistOrders: [String: SortChoice<SongSortKey>] { didSet { store(playlistOrders, "playlistOrders") } }
     public var coverSize: CoverSize { didSet { defaults.set(coverSize.rawValue, forKey: "coverSize") } }
@@ -77,6 +78,7 @@ public final class Preferences {
         scrobble = defaults.object(forKey: "scrobble") as? Bool ?? true
         albumSort = Self.load(defaults, "albumSort") ?? SortChoice(key: .dateAdded, ascending: false)
         artistSort = Self.load(defaults, "artistSort") ?? SortChoice(key: .name, ascending: true)
+        playlistSort = Self.load(defaults, "playlistSort") ?? SortChoice(key: .name, ascending: true)
         playlistOrders = Self.load(defaults, "playlistOrders") ?? [:]
         // Before build 6 the only choice was between a list and a grid.
         coverSize = CoverSize(rawValue: defaults.string(forKey: "coverSize") ?? "") ?? (defaults.bool(forKey: "albumsAsList") ? .list : .medium)

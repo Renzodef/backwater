@@ -8,9 +8,9 @@ On a device the dock is Liquid Glass.
 
 ![The library, an album in dark mode, the player and synced lyrics](assets/screenshots/overview.png)
 
-## Wall of covers, search, filters and artist page
+## Wall of covers, search, years and artist page
 
-![A wall of covers divided by month, search results, jazz albums from the 1990s and an artist page](assets/screenshots/library.png)
+![A wall of covers divided by month, search results, albums sorted by year and an artist page](assets/screenshots/library.png)
 
 ## Favorites, play history, queue and first screen
 

@@ -33,17 +33,18 @@ louder than the music.
   playlist that is always there.
 - **One kind of heart.** Only songs have one, because it does something: it puts the
   song in a playlist.
-- **Filters instead of folders.** Downloads, decades and unheard albums are
-  ways to look at the library, so they combine with each other, with the order
-  and with search.
-- **One place for each choice.** Order and cover size are set where you see them,
-  so they are not in Settings. Settings has one short page, and what is rarely
-  touched is one tap further.
+- **Filters instead of folders.** Downloads and unheard albums are ways to look at
+  the library, so they combine with each other, with the order and with search.
+  There are only three. An order by year and its scale lead to a decade faster than
+  a filter for it.
+- **One place for each choice.** Orders are set where you see them, everything else
+  is in Settings. Settings is a single page. Only the server opens another one,
+  because an address and a password have to be typed.
 - **Nothing to arrange.** What depends on the server shows itself when it is there,
   like the rows made from the play history. What the server cannot do is said
   once, without a switch that has no effect.
 - **Always another way.** Everything a pinch or a long press does is also in a
-  menu, for VoiceOver, for a mouse, and for hands that do not pinch.
+  menu or in Settings, for VoiceOver, for a mouse, and for hands that do not pinch.
 - **iPad and Mac.** The same single screen, without a sidebar that would only repeat
   the titles. The player and the search field share the dock, as on the phone.
 - **The player is always dark** and takes its colours from the artwork.

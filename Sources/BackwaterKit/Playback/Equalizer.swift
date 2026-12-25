@@ -28,6 +28,12 @@ public struct Equalizer: Codable, Equatable, Sendable {
 
     public var isFlat: Bool { gains.allSatisfy { abs($0) < 0.05 } }
 
+    /// An own setting without any change begins with the sound that was heard until then.
+    public mutating func choose(_ preset: Preset) {
+        if preset == .custom, custom.allSatisfy({ abs($0) < 0.05 }) { custom = gains }
+        self.preset = preset
+    }
+
     /// Moving one band of a preset makes it the user's own.
     public mutating func setGain(_ gain: Double, at band: Int) {
         guard Self.frequencies.indices.contains(band) else { return }

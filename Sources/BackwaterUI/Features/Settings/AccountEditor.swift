@@ -1,9 +1,10 @@
 import BackwaterKit
 import SwiftUI
 
-/// Changes the address or the password of the current server without signing out.
+/// The current server: its address and password, which can change without signing out, and the way out.
 public struct AccountEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var remote = ""
     @State private var local = ""
@@ -11,6 +12,7 @@ public struct AccountEditor: View {
     @State private var isSaving = false
     @State private var failure: String?
     @State private var isFilled = false
+    @State private var confirmsSignOut = false
 
     public init() {}
 
@@ -49,8 +51,24 @@ public struct AccountEditor: View {
                 SettingsAction(title: "Save", isBusy: isSaving, action: save)
                     .disabled(!canSave)
             }
+            Section {
+                if let info = model.serverInfo {
+                    LabeledContent("Server version") {
+                        Text(verbatim: [info.type?.capitalized, info.serverVersion].compactMap { $0 }.joined(separator: " "))
+                    }
+                }
+                Button("Sign out", role: .destructive) { confirmsSignOut = true }
+                    .confirmationDialog("Sign out of this server?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
+                        Button("Sign out", role: .destructive) {
+                            router.isSettingsPresented = false
+                            Task { await model.signOut() }
+                        }
+                    } message: {
+                        Text("Downloads on this device are removed. Nothing changes on your server.")
+                    }
+            }
         }
-        .settingsForm(title: "Address and password")
+        .settingsForm(title: "Server")
         .onAppear {
             guard !isFilled else { return }
             isFilled = true

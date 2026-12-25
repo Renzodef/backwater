@@ -56,8 +56,10 @@ struct ListingInput: Equatable, Sendable {
     var library: [Album]
     var albumSort = SortChoice(key: AlbumSortKey.dateAdded, ascending: false)
     var artistSort = SortChoice(key: ArtistSortKey.name, ascending: true)
+    var playlistSort = SortChoice(key: PlaylistSortKey.name, ascending: true)
     var albums: [Album] = []
     var artists: [Artist] = []
+    /// Already in order, because favorites always come first.
     var playlists: [Playlist] = []
 }
 
@@ -66,6 +68,7 @@ struct Listing: Sendable {
     struct Order: Equatable, Sendable {
         var albums = SortChoice(key: AlbumSortKey.dateAdded, ascending: false)
         var artists = SortChoice(key: ArtistSortKey.name, ascending: true)
+        var playlists = SortChoice(key: PlaylistSortKey.name, ascending: true)
     }
 
     /// A place to jump to: the first line of a month, a year or a letter.
@@ -97,15 +100,16 @@ struct Listing: Sendable {
         filters = input.filters
         suggestions = LibraryFilter.suggestions(albums: input.library, facts: input.facts)
         self.arrangement = arrangement
-        order = Order(albums: input.albumSort, artists: input.artistSort)
+        order = Order(albums: input.albumSort, artists: input.artistSort, playlists: input.playlistSort)
         switch input.kind {
         case .albums:
             albums = input.albums.filtered(by: input.filters, facts: input.facts).sorted(by: input.albumSort)
             albumGroups = LibraryGroups.albums(albums, by: input.albumSort.key)
             layCovers()
         case .artists:
-            artists = input.artists.filtered(by: input.filters, facts: input.facts, albums: input.library).sorted(by: input.artistSort)
-            lay(LibraryGroups.artists(artists, by: input.artistSort.key)) { $0.map { LibraryRow($0) } }
+            let arrivals = input.artistSort.key == .dateAdded ? input.library.arrivals : [:]
+            artists = input.artists.filtered(by: input.filters, facts: input.facts, albums: input.library).sorted(by: input.artistSort, arrivals: arrivals)
+            lay(LibraryGroups.artists(artists, by: input.artistSort.key, arrivals: arrivals)) { $0.map { LibraryRow($0) } }
         case .playlists:
             playlists = input.playlists.filtered(by: input.filters, facts: input.facts)
             lay([LibraryGroup(title: nil, items: playlists)]) { $0.map { LibraryRow($0) } }

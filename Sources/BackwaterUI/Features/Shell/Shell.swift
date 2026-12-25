@@ -61,7 +61,7 @@ struct Dock: View {
         let offer = isTight ? nil : model.queueElsewhere
         let showsPlayer = model.player.currentSong != nil && !isTight && offer == nil
         VStack(spacing: Theme.Space.medium) {
-            if isTyping {
+            if isTyping, !router.browser.usefulFilters.isEmpty {
                 FilterStrip()
                     .transition(.opacity)
             }

@@ -36,6 +36,12 @@ extension AppModel {
         await artwork.setLimit(limit.bytes)
     }
 
+    /// Everything that comes back from the server by itself.
+    public func clearCache() async {
+        await clearCovers()
+        await clearLibraryData()
+    }
+
     public func clearLibraryData() async {
         await DiskCache(directory: paths.apiCache).removeAll()
         await sync(.automatic)

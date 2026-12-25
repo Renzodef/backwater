@@ -31,16 +31,6 @@
         }
       }
     },
-    "%@s": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anni %@"
-          }
-        }
-      }
-    },
     "%lld albums": {
       "localizations": {
         "en": {
@@ -331,12 +321,12 @@
         }
       }
     },
-    "A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. If it does not recognize an album, MusicBrainz is asked in the same way. They see your IP address and the albums you open or download.": {
+    "A star beside the most played songs of an album": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, contattato senza account né credenziali. Se non riconosce un album, viene chiesto allo stesso modo a MusicBrainz. Vedono il tuo indirizzo IP e gli album che apri o scarichi."
+            "value": "Una stella accanto alle canzoni più ascoltate di un album"
           }
         }
       }
@@ -417,16 +407,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Indirizzo"
-          }
-        }
-      }
-    },
-    "Address and password": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indirizzo e password"
           }
         }
       }
@@ -607,16 +587,6 @@
         }
       }
     },
-    "Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backwater si sincronizza all’apertura e ogni 15 minuti mentre lo usi. I file nuovi compaiono dopo che il server li ha scansionati."
-          }
-        }
-      }
-    },
     "Bright": {
       "localizations": {
         "it": {
@@ -657,12 +627,12 @@
         }
       }
     },
-    "Clear cover cache": {
+    "Clear cache": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancella cache copertine"
+            "value": "Svuota la cache"
           }
         }
       }
@@ -673,16 +643,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Togli i filtri"
-          }
-        }
-      }
-    },
-    "Clear library data": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancella dati libreria"
           }
         }
       }
@@ -743,36 +703,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connettiti al server per caricare questa playlist."
-          }
-        }
-      }
-    },
-    "Connection": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connessione"
-          }
-        }
-      }
-    },
-    "Cover size": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dimensione delle copertine"
-          }
-        }
-      }
-    },
-    "Covers": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copertine"
           }
         }
       }
@@ -1007,16 +937,6 @@
         }
       }
     },
-    "Drag a band up or down to make your own. Everything gets a little quieter when a band is raised, so that nothing distorts.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trascina una banda in su o in giù per crearne uno tuo. Quando una banda sale, tutto il resto si abbassa un po’, così il suono non distorce."
-          }
-        }
-      }
-    },
     "Earlier": {
       "localizations": {
         "it": {
@@ -1097,22 +1017,12 @@
         }
       }
     },
-    "Filters": {
+    "fewest songs": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filtri"
-          }
-        }
-      }
-    },
-    "Gets every cover from your server again, also for your downloads.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Riscarica ogni copertina dal server, anche quelle dei download."
+            "value": "meno canzoni"
           }
         }
       }
@@ -1243,6 +1153,26 @@
         }
       }
     },
+    "Last changed": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ultima modifica"
+          }
+        }
+      }
+    },
+    "last changed": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ultime modificate"
+          }
+        }
+      }
+    },
     "Last played": {
       "localizations": {
         "it": {
@@ -1313,16 +1243,6 @@
         }
       }
     },
-    "Limit": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limite"
-          }
-        }
-      }
-    },
     "List": {
       "localizations": {
         "it": {
@@ -1353,12 +1273,12 @@
         }
       }
     },
-    "Loud music is turned down, so you do not reach for the volume between one song and the next.": {
+    "longest unchanged": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "La musica più forte viene abbassata, così non devi toccare il volume tra una canzone e l’altra."
+            "value": "ferme da più tempo"
           }
         }
       }
@@ -1439,6 +1359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Più ascoltati"
+          }
+        }
+      }
+    },
+    "most songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "più canzoni"
           }
         }
       }
@@ -1709,6 +1639,16 @@
         }
       }
     },
+    "Number of songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numero di canzoni"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "en": {
@@ -1775,36 +1715,6 @@
         }
       }
     },
-    "On Wi-Fi": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con Wi-Fi"
-          }
-        }
-      }
-    },
-    "On mobile data": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Con rete cellulare"
-          }
-        }
-      }
-    },
-    "On this device": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Su questo dispositivo"
-          }
-        }
-      }
-    },
     "One": {
       "localizations": {
         "it": {
@@ -1861,6 +1771,16 @@
         }
       }
     },
+    "Order and filters": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine e filtri"
+          }
+        }
+      }
+    },
     "Order of the songs": {
       "localizations": {
         "it": {
@@ -1871,32 +1791,12 @@
         }
       }
     },
-    "Order, filters and cover size": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ordine, filtri e dimensione delle copertine"
-          }
-        }
-      }
-    },
     "Original": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Originale"
-          }
-        }
-      }
-    },
-    "Original plays the file as it is on your server. Formats the device cannot play are converted automatically.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originale riproduce il file così com'è sul server. I formati che il dispositivo non legge vengono convertiti automaticamente."
           }
         }
       }
@@ -2191,6 +2091,26 @@
         }
       }
     },
+    "Quality on mobile data": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualità con rete cellulare"
+          }
+        }
+      }
+    },
+    "Quality on Wi-Fi": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualità con Wi-Fi"
+          }
+        }
+      }
+    },
     "Queue": {
       "localizations": {
         "it": {
@@ -2227,6 +2147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ascoltati di recente"
+          }
+        }
+      }
+    },
+    "Recently played, Most played and Rediscover": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascoltati di recente, Più ascoltati e Da riscoprire"
           }
         }
       }
@@ -2391,16 +2321,6 @@
         }
       }
     },
-    "Saved library data": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dati libreria salvati"
-          }
-        }
-      }
-    },
     "Say an artist, an album or a song": {
       "localizations": {
         "en": {
@@ -2529,6 +2449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostra meno"
+          }
+        }
+      }
+    },
+    "Show only": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra solo"
           }
         }
       }
@@ -2683,6 +2613,16 @@
         }
       }
     },
+    "Songs come with their heart and go without it": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrivano con il cuore e se ne vanno senza"
+          }
+        }
+      }
+    },
     "Sort by": {
       "localizations": {
         "it": {
@@ -2729,6 +2669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In ordine di anno"
+          }
+        }
+      }
+    },
+    "Space for covers": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio per le copertine"
           }
         }
       }
@@ -2839,16 +2789,6 @@
         }
       }
     },
-    "The %@s": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anni %@"
-          }
-        }
-      }
-    },
     "The home address is tried first, so playback stays on your network when you are there. Your password is never stored: only a salted token is kept in the keychain.": {
       "localizations": {
         "it": {
@@ -2889,16 +2829,6 @@
         }
       }
     },
-    "The oldest covers are removed when the limit is reached.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Raggiunto il limite, vengono tolte le copertine più vecchie."
-          }
-        }
-      }
-    },
     "The server address is not valid.": {
       "localizations": {
         "it": {
@@ -2929,12 +2859,12 @@
         }
       }
     },
-    "The server no longer accepts the saved password. Enter the new one in “Address and password”.": {
+    "The server no longer accepts the saved password. Tap the server to enter the new one.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il server non accetta più la password salvata. Inserisci quella nuova in «Indirizzo e password»."
+            "value": "Il server non accetta più la password salvata. Tocca il server per inserire quella nuova."
           }
         }
       }
@@ -2945,6 +2875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il server ha rifiutato il download."
+          }
+        }
+      }
+    },
+    "The stars come from ListenBrainz and MusicBrainz, which are asked without an account or a password. They see your IP address and the albums you open or download.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le stelle arrivano da ListenBrainz e MusicBrainz, contattati senza account né password. Vedono il tuo indirizzo IP e gli album che apri o scarichi."
           }
         }
       }
@@ -3055,6 +2995,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattiva"
+          }
+        }
+      }
+    },
+    "Turned off on your server, or still empty": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivata sul server, o ancora vuota"
+          }
+        }
+      }
+    },
+    "Turns loud music down to match the rest": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbassa la musica troppo forte, per avere un volume simile"
           }
         }
       }
@@ -3243,12 +3203,12 @@
         }
       }
     },
-    "With “Download favorites”, a heart on a song also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.": {
+    "What you clear comes back from your server by itself. Downloads stay.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Con «Scarica i preferiti» il cuore su una canzone fa anche partire il download. Senza il cuore il download viene rimosso alla sincronizzazione successiva, a meno che non sia stato avviato da te."
+            "value": "Quello che svuoti torna da solo dal server. I download restano."
           }
         }
       }
@@ -3293,32 +3253,12 @@
         }
       }
     },
-    "Your server counts what you play here, and the main screen shows Recently played, Most played and Rediscover.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il server conta quello che ascolti qui e la schermata principale mostra Ascoltati di recente, Più ascoltati e Da riscoprire."
-          }
-        }
-      }
-    },
     "Your server does not convert music.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Il tuo server non converte la musica."
-          }
-        }
-      }
-    },
-    "Your server has it turned off, or nothing was played yet. Once there is some, the main screen shows Recently played, Most played and Rediscover.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il tuo server la tiene spenta, oppure non hai ancora ascoltato nulla. Quando c’è, nella schermata principale compaiono Ascoltati di recente, Più ascoltati e Da riscoprire."
           }
         }
       }

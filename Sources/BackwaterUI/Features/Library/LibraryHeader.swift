@@ -171,7 +171,6 @@ struct KindPivot: View {
 /// How many, in which order, and one tap for those who do not want to choose.
 struct ListingControls: View {
     let listing: Listing
-    let onSize: (CoverSize) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -181,9 +180,13 @@ struct ListingControls: View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             HStack(spacing: Theme.Space.standard) {
                 if let order = model.orderTitle(for: listing.kind) {
-                    ListingMenu(listing: listing, onSize: onSize) {
+                    ListingMenu {
                         HStack(spacing: 6) {
-                            Text("\(Text(listing.count, format: .number)), \(Text(order))")
+                            if listing.kind == .playlists {
+                                Text(order)
+                            } else {
+                                Text("\(Text(listing.count, format: .number)), \(Text(order))")
+                            }
                             Image(systemName: "chevron.down")
                                 .font(.caption2.weight(.semibold))
                                 .accessibilityHidden(true)
@@ -211,7 +214,6 @@ struct ListingControls: View {
 /// Stays on top once the large titles have scrolled away.
 struct ListingBar: View {
     let listing: Listing
-    let onSize: (CoverSize) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -237,7 +239,7 @@ struct ListingBar: View {
             .lineLimit(1)
             .layoutPriority(1)
             if let order = model.orderTitle(for: listing.kind) {
-                ListingMenu(listing: listing, onSize: onSize) {
+                ListingMenu {
                     Text(order)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkSoft)
@@ -298,7 +300,7 @@ struct ActiveFilters: View {
 
     var body: some View {
         let browser = router.browser
-        let filters = (isForSearch ? browser.filters : browser.activeFilters).sorted { $0.order < $1.order }
+        let filters = LibraryFilter.allCases.filter((isForSearch ? browser.filters : browser.activeFilters).contains)
         if !filters.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.small) {
@@ -313,17 +315,15 @@ struct ActiveFilters: View {
     }
 }
 
-/// Every filter with something to show, the chosen ones first.
+/// Every filter with something to show.
 struct FilterStrip: View {
     @Environment(Router.self) private var router
 
     var body: some View {
         let browser = router.browser
-        let chosen = browser.filters.sorted { $0.order < $1.order }
-        let others = browser.suggestions.filter { !browser.filters.contains($0) }
         ScrollView(.horizontal) {
             HStack(spacing: Theme.Space.small) {
-                ForEach(chosen + others, id: \.self) { filter in
+                ForEach(browser.usefulFilters, id: \.self) { filter in
                     FilterChip(filter: filter, isOn: browser.filters.contains(filter)) { router.toggle(filter) }
                 }
             }
@@ -334,9 +334,8 @@ struct FilterStrip: View {
     }
 }
 
+/// The order and the filters. The size of the covers is in Settings.
 struct ListingMenu<Label: View>: View {
-    let listing: Listing
-    let onSize: (CoverSize) -> Void
     @ViewBuilder let label: Label
 
     @Environment(AppModel.self) private var model
@@ -352,30 +351,23 @@ struct ListingMenu<Label: View>: View {
                 SortPickers(keys: keys, choice: $preferences.albumSort, title: \.title, defaultAscending: \.defaultAscending)
             case .artists:
                 SortPickers(keys: ArtistSortKey.allCases, choice: $preferences.artistSort, title: \.title, defaultAscending: \.defaultAscending)
-            case .playlists: EmptyView()
+            case .playlists:
+                SortPickers(keys: PlaylistSortKey.allCases, choice: $preferences.playlistSort, title: \.title, defaultAscending: \.defaultAscending)
             }
-            Menu("Filters", systemImage: "line.3.horizontal.decrease") {
-                let filters = browser.suggestions + browser.filters.filter { !browser.suggestions.contains($0) }
-                ForEach(filters.filter { $0.applies(to: browser.kind) }, id: \.self) { filter in
-                    Toggle(isOn: Binding { browser.filters.contains(filter) } set: { _ in router.toggle(filter) }) { filter.title }
+            let filters = browser.usefulFilters.filter { $0.applies(to: browser.kind) }
+            if !filters.isEmpty {
+                Section("Show only") {
+                    ForEach(filters, id: \.self) { filter in
+                        Toggle(isOn: Binding { browser.filters.contains(filter) } set: { _ in router.toggle(filter) }) { filter.title }
+                    }
                 }
-                if !browser.activeFilters.isEmpty {
-                    Divider()
-                    Button("Clear filters", systemImage: "xmark") { router.clearFilters() }
-                }
-            }
-            if browser.kind == .albums {
-                Picker("Cover size", systemImage: "square.grid.2x2", selection: Binding { preferences.coverSize } set: { onSize($0) }) {
-                    ForEach(CoverSize.allCases, id: \.self) { size in Text(size.title).tag(size) }
-                }
-                .pickerStyle(.menu)
             }
         } label: {
             label
         }
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .accessibilityHint("Order, filters and cover size")
+        .accessibilityHint("Order and filters")
     }
 }
 

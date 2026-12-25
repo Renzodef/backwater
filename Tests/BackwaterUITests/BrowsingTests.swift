@@ -84,7 +84,7 @@ private func date(_ year: Int, _ month: Int) -> Date {
 
     @Test func forgetsEverythingWithTheAccount() {
         let router = Router()
-        router.toggle(.genre("Jazz"))
+        router.toggle(.neverPlayed)
         router.requestSearch()
         router.browser.query = "night"
         router.open(album)
@@ -98,11 +98,11 @@ private func date(_ year: Int, _ month: Int) -> Date {
 
     @Test func ignoresFiltersThatDoNotApply() {
         let router = Router()
-        router.toggle(.decade(1990))
+        router.toggle(.neverPlayed)
         router.show(.playlists)
         #expect(router.browser.activeFilters.isEmpty)
         router.show(.albums)
-        #expect(router.browser.activeFilters == [.decade(1990)])
+        #expect(router.browser.activeFilters == [.neverPlayed])
     }
 }
 
@@ -328,6 +328,28 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(server.count("search3") == 0)
     }
 
+    @Test func anOrderNeedsTwoPlaylistsBesidesFavorites() {
+        let model = AppModel.preview(playing: false)
+        model.library.playlists = [Playlist(id: "1", name: "Night", songCount: 3)]
+        #expect(model.orderTitle(for: .playlists) == nil)
+        model.library.playlists.append(Playlist(id: "2", name: "Alba", songCount: 9))
+        #expect(model.orderTitle(for: .playlists) != nil)
+        #expect(model.visiblePlaylists.map(\.id) == [Playlist.favoritesID, "2", "1"])
+        model.preferences.playlistSort = SortChoice(key: .songCount, ascending: true)
+        #expect(model.visiblePlaylists.map(\.id) == [Playlist.favoritesID, "1", "2"])
+        let listing = Listing(model.listingInput(kind: .playlists, filters: []))
+        #expect(listing.playlists.map(\.id) == [Playlist.favoritesID, "1", "2"])
+    }
+
+    @Test func filtersInUseCanAlwaysBeTakenOff() {
+        let router = Router()
+        router.browser.suggestions = [.downloaded]
+        router.toggle(.notPlayedLately)
+        #expect(router.browser.usefulFilters == [.downloaded, .notPlayedLately])
+        router.toggle(.notPlayedLately)
+        #expect(router.browser.usefulFilters == [.downloaded])
+    }
+
     @Test func artistsWithoutAPictureShowAnAlbum() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
@@ -374,10 +396,10 @@ private func date(_ year: Int, _ month: Int) -> Date {
 
     @Test func findsOnTheDeviceFirstAndThenAsksTheServer() async throws {
         let finder = Finder()
-        var input = Finder.Input(filters: [], facts: LibraryFacts(), artists: [], albums: [Album(id: "1", name: "Night Ferry", year: 1994)],
+        var input = Finder.Input(filters: [], facts: LibraryFacts(), artists: [], albums: [Album(id: "1", name: "Night Ferry")],
                                  playlists: [Playlist(id: "1", name: "Night drive")], songs: [])
         await finder.prepare(input)
-        let answer = SearchResults(songs: [Song(id: "9", title: "Nightfall", year: 2020), Song(id: "8", title: "Good night", year: 1991)])
+        let answer = SearchResults(songs: [Song(id: "9", title: "Nightfall", playCount: 3), Song(id: "8", title: "Good night")])
         await finder.find("night") { _ in nil }
         #expect(finder.hits.map(\.name) == ["Night drive", "Night Ferry"])
         await finder.find("night") { _ in answer }
@@ -396,8 +418,8 @@ private func date(_ year: Int, _ month: Int) -> Date {
         }
         #expect(finder.hits.map(\.name) == ["Nightfall"])
 
-        // With a filter also the server's answers are narrowed, and playlists have no year.
-        input.filters = [.decade(1990)]
+        // With a filter also the server's answers are narrowed, and nobody knows how often a playlist was played.
+        input.filters = [.neverPlayed]
         await finder.prepare(input)
         await finder.find("night") { _ in answer }
         #expect(finder.hits.map(\.name) == ["Night Ferry", "Good night"])

@@ -28,7 +28,7 @@ struct PlaylistPickerSheet: View {
                     Text("\(songs.count) songs will be added.")
                 }
                 Section {
-                    ForEach([model.library.favorites] + model.library.playlists) { playlist in
+                    ForEach([model.library.favorites] + model.library.playlists.sorted(by: model.preferences.playlistSort)) { playlist in
                         Button {
                             add(to: playlist)
                         } label: {

@@ -24,7 +24,7 @@ with no account, no analytics and no service in the middle.
   <img src="docs/assets/screenshots/overview.png" width="880" alt="Four iPhone screens: the library, an album in dark mode, the player and synced lyrics">
 </p>
 <p align="center">
-  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: a wall of covers divided by month, search results, jazz albums from the 1990s and an artist page">
+  <img src="docs/assets/screenshots/library.png" width="880" alt="Four iPhone screens: a wall of covers divided by month, search results, albums sorted by year and an artist page">
 </p>
 <p align="center"><sub>An invented catalogue, generated for the documentation. <a href="docs/screenshots.md">More screenshots</a>.</sub></p>
 
@@ -34,8 +34,9 @@ with no account, no analytics and no service in the middle.
 - **One screen, no tabs.** Your albums, artists and playlists, with search always
   at the bottom. When your server keeps a play history, what you play most sits on
   top. Pinch to go from a few large covers to a wall of them, divided by month.
-- **Filters that combine.** Downloaded, never played, not heard lately, a decade, a
-  genre. They work together, with search and with every order.
+- **Quick to find your way.** Letters, months or years at the edge of a long list take
+  you there. Three filters, for what is downloaded, never played or not heard lately,
+  work with search and with every order.
 - **Playback that keeps going.** Background audio, lock screen and Control
   Center controls, AirPlay, a queue you can edit, shuffle, repeat and a sleep
   timer. The next songs are fetched ahead, so a tunnel does not stop the music.

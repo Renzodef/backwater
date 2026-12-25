@@ -20,7 +20,18 @@ extension ArtistSortKey {
     var title: LocalizedStringKey {
         switch self {
         case .name: "Name"
+        case .dateAdded: "Date added"
         case .albumCount: "Number of albums"
+        }
+    }
+}
+
+extension PlaylistSortKey {
+    var title: LocalizedStringKey {
+        switch self {
+        case .name: "Name"
+        case .lastChanged: "Last changed"
+        case .songCount: "Number of songs"
         }
     }
 }
@@ -53,7 +64,7 @@ extension SortChoice where Key == SongSortKey {
 }
 
 extension AppModel {
-    /// The order in words, for the line under the title. Playlists come as the server lists them, so there is nothing to choose.
+    /// The order in words, for the line under the title. Nil when there is nothing to put in order.
     func orderTitle(for kind: LibraryKind) -> LocalizedStringKey? {
         switch kind {
         case .albums:
@@ -70,10 +81,17 @@ extension AppModel {
             let sort = preferences.artistSort
             return switch sort.key {
             case .name: "by name"
+            case .dateAdded: sort.ascending ? "first arrivals" : "latest arrivals"
             case .albumCount: sort.ascending ? "fewest albums" : "most albums"
             }
         case .playlists:
-            return nil
+            guard canOrderPlaylists else { return nil }
+            let sort = preferences.playlistSort
+            return switch sort.key {
+            case .name: "by name"
+            case .lastChanged: sort.ascending ? "longest unchanged" : "last changed"
+            case .songCount: sort.ascending ? "fewest songs" : "most songs"
+            }
         }
     }
 }
@@ -100,7 +118,7 @@ extension GroupTitle {
         }
     }
 
-    /// For the index beside a list, which has room for single letters.
+    /// For the index in the car, which has room for single letters.
     var letter: String? { if case .letter(let letter) = self { letter } else { nil } }
 }
 
@@ -110,20 +128,6 @@ extension LibraryFilter {
         case .downloaded: Text(LocalizedStringResource("filter.downloaded", defaultValue: "Downloaded"))
         case .neverPlayed: Text("Never played")
         case .notPlayedLately: Text("Not heard lately")
-        case .decade(let decade) where decade >= 2000: Text("\(String(decade))s")
-        case .decade(let decade): Text("The \(String(format: "%02d", decade % 100))s")
-        case .genre(let genre): Text(verbatim: genre)
-        }
-    }
-
-    /// Chips keep their places while others come and go.
-    var order: String {
-        switch self {
-        case .downloaded: "1"
-        case .neverPlayed: "2"
-        case .notPlayedLately: "3"
-        case .decade(let decade): "4\(decade)"
-        case .genre(let genre): "5\(genre)"
         }
     }
 }

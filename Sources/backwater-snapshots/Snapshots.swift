@@ -76,11 +76,11 @@ enum Snapshots {
         await shot("10-playlist", phone, dark: true) { $0.path = [.playlist(playlist)] }
         await shot("11-favorites", phone, dark: false) { $0.path = [.playlist(favorites)] }
         await shot("12-search", phone, dark: false) { $0.requestSearch(); $0.browser.query = "ma" }
-        await shot("21-filters", phone, dark: false) { $0.toggle(.genre("Jazz")); $0.toggle(.decade(1990)) }
+        await shot("21-filters", phone, dark: false) { $0.toggle(.downloaded) }
         await shot("22-history", phone, dark: true, hasHistory: true) { _ in }
         await shot("23-list", phone, dark: false, prepare: { $0.preferences.coverSize = .list }) { _ in }
         await shot("25-scrolled", phone, dark: false, prepare: { $0.preferences.coverSize = .wall }) { $0.startOffset = 700 }
-        await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch(); $0.toggle(.decade(1990)) }
+        await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch() }
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("43-align-lyrics", phone, dark: false, prepare: { model in
@@ -92,29 +92,25 @@ enum Snapshots {
             $0.panel = .queue
             $0.queueSelection = Set((model?.player.queue.upNext ?? []).dropFirst().prefix(2).map(\.id))
         }
-        await shot("16-settings", CGSize(width: 460, height: 760), dark: false, content: .settings([])) { _ in }
-        for (index, page) in [SettingsPage.server, .quality, .downloads, .storage].enumerated() {
-            await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
-        }
-        for (name, preset, dark) in [("45-equalizer", Equalizer.Preset.warm, false), ("45-equalizer-custom", .custom, true), ("45-equalizer-off", .off, false)] {
-            await shot(name, CGSize(width: 460, height: 874), dark: dark, content: .settings([.equalizer]), prepare: {
-                var equalizer = Equalizer()
-                if preset == .custom {
-                    for (band, gain) in [6, 4.5, 2, 0, -3, -12, 0, 3, 12, 5].enumerated() { equalizer.setGain(gain, at: band) }
-                } else {
-                    equalizer.preset = preset
-                }
-                $0.setEqualizer(equalizer)
-            }) { _ in }
-        }
+        await shot("16-settings", CGSize(width: 460, height: 1560), dark: false, content: .settings) { _ in }
+        await shot("16-settings-dark", CGSize(width: 460, height: 1560), dark: true, hasHistory: true, content: .settings) { _ in }
+        await shot("45-equalizer", CGSize(width: 460, height: 1000), dark: false, content: .settings, prepare: {
+            var equalizer = Equalizer()
+            for (band, gain) in [6, 4.5, 2, 0, -3, -12, 0, 3, 12, 5].enumerated() { equalizer.setGain(gain, at: band) }
+            $0.setEqualizer(equalizer)
+        }) { _ in }
+        await shot("47-artists-by-date", phone, dark: false, prepare: { $0.preferences.artistSort = SortChoice(key: .dateAdded, ascending: false) }) { $0.show(.artists) }
+        await shot("48-years", phone, dark: false, prepare: { $0.preferences.coverSize = .small; $0.preferences.albumSort = SortChoice(key: .year, ascending: false) }) { $0.startOffset = 700 }
+        await shot("48-years-names", phone, dark: true, prepare: { $0.preferences.albumSort = SortChoice(key: .year, ascending: false) }) { $0.startOffset = 700 }
+        await shot("49-letters", phone, dark: false, prepare: { $0.preferences.albumSort = SortChoice(key: .title, ascending: true) }) { $0.startOffset = 700 }
+        await shot("49-letters-wall", phone, dark: true, prepare: { $0.preferences.coverSize = .wall; $0.preferences.albumSort = SortChoice(key: .artist, ascending: true) }) { $0.startOffset = 700 }
         // The last songs and albums must come out from under the dock.
         await shot("46-end-library", phone, dark: false, showsEnd: true) { _ in }
         await shot("46-end-album", phone, dark: false, showsEnd: true) { $0.path = [.album(album)] }
         await shot("46-end-artist", phone, dark: false, showsEnd: true) { $0.path = [.artist(artist)] }
         await shot("46-end-playlist", phone, dark: false, showsEnd: true) { $0.path = [.playlist(playlist)] }
         await shot("46-end-results", phone, dark: false, showsEnd: true) { $0.requestSearch(); $0.browser.query = "a" }
-        await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }
-        await shot("16-settings-history", CGSize(width: 460, height: 760), dark: false, hasHistory: true, content: .settings([.server])) { _ in }
+        await shot("16-settings-original", CGSize(width: 460, height: 1000), dark: false, content: .settings, prepare: { $0.preferences.serverConverts = false }) { _ in }
         await shot("19-account", phone, dark: true, content: .account) { _ in }
         await shot("20-sleep-timer", phone, dark: false, prepare: {
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
@@ -136,7 +132,7 @@ enum Snapshots {
 
     enum Content {
         case root
-        case settings([SettingsPage])
+        case settings
         case account
         case picture(id: String, name: String)
     }
@@ -160,8 +156,8 @@ enum Snapshots {
         switch content {
         case .root:
             view = AnyView(BackwaterRootView(model: model, layout: layout, router: router))
-        case .settings(let path):
-            view = AnyView(SettingsView(path: path).environment(model).environment(router).tint(Theme.accent))
+        case .settings:
+            view = AnyView(SettingsView().environment(model).environment(router).tint(Theme.accent))
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
         case .picture(let id, let name):

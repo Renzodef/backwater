@@ -45,74 +45,26 @@ extension LyricsSize {
     }
 }
 
-/// The pages behind the first one, for what is rarely changed.
-public enum SettingsPage: Hashable, Sendable {
-    case server
-    case account
-    case quality
-    case equalizer
-    case downloads
-    case storage
-}
-
+/// Everything on one page. Only the address and the password open another one, because they have to be typed.
 public struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [SettingsPage]
     @State private var storage: StorageUse?
+    @State private var isMovingBand = false
 
-    public init(path: [SettingsPage] = []) {
-        self.path = path
-    }
+    public init() {}
 
     public var body: some View {
-        @Bindable var preferences = model.preferences
-        NavigationStack(path: $path) {
+        NavigationStack {
             Form {
                 ServerSection()
-                Section {
-                    QualityRow()
-                    NavigationLink(value: SettingsPage.equalizer) {
-                        LabeledContent("Equalizer") { Text(preferences.equalizer.preset.title) }
-                    }
-                    Toggle("Even volume", isOn: $preferences.evenVolume)
-                } header: {
-                    Text("Listening")
-                } footer: {
-                    VStack(alignment: .leading, spacing: Theme.Space.small) {
-                        Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
-                        HeadphoneNote()
-                    }
-                }
+                ListeningSection(isMovingBand: $isMovingBand)
                 #if os(iOS)
                 SiriSection()
                 #endif
-                Section {
-                    Picker("Theme", selection: $preferences.appearance) {
-                        ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Picker("Size of the lyrics", selection: $preferences.lyricsSize) {
-                        ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Toggle("Popular songs", isOn: $preferences.popularSongs)
-                        .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
-                } header: {
-                    Text("Appearance")
-                } footer: {
-                    Text("A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. If it does not recognize an album, MusicBrainz is asked in the same way. They see your IP address and the albums you open or download.")
-                }
-                Section {
-                    NavigationLink(value: SettingsPage.downloads) {
-                        LabeledContent("Downloads") { ByteCount(bytes: model.downloads.index.totalBytes) }
-                    }
-                    NavigationLink(value: SettingsPage.storage) {
-                        LabeledContent("Covers and library data") { ByteCount(bytes: storage.map { $0.covers + $0.library }) }
-                    }
-                } header: {
-                    Text("On this device")
-                } footer: {
-                    AboutLine()
-                }
+                AppearanceSection()
+                DownloadsSection()
+                CacheSection(storage: storage, measure: measure)
             }
             .settingsForm(title: "Settings")
             .toolbar {
@@ -120,21 +72,9 @@ public struct SettingsView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .navigationDestination(for: SettingsPage.self) { page in
-                switch page {
-                case .server: ServerSettings(close: { dismiss() })
-                case .account: AccountEditor()
-                case .quality: QualitySettings()
-                case .equalizer: EqualizerSettings()
-                case .downloads: DownloadSettings()
-                case .storage: StorageSettings(storage: storage, measure: measure)
-                }
-            }
         }
-        .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
-        .onChange(of: model.serverConverts) { _, converts in
-            if !converts { path.removeAll { $0 == .quality } }
-        }
+        // Pulling a band of the equalizer down must not pull the page down.
+        .interactiveDismissDisabled(isMovingBand)
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif

@@ -5,9 +5,11 @@ import SwiftUI
 extension AppModel {
     /// Favorites always come first.
     public var visiblePlaylists: [Playlist] {
-        [library.favorites] + (isOffline
-            ? downloads.index.pinnedPlaylists.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : library.playlists)
+        [library.favorites] + (isOffline ? Array(downloads.index.pinnedPlaylists.values) : library.playlists).sorted(by: preferences.playlistSort)
     }
+
+    /// Favorites have their place, so an order needs two other playlists.
+    var canOrderPlaylists: Bool { (isOffline ? downloads.index.pinnedPlaylists.count : library.playlists.count) > 1 }
 
     /// Everything the main screen needs to list one part of the library.
     func listingInput(kind: LibraryKind, filters: Set<LibraryFilter>) -> ListingInput {
@@ -36,6 +38,7 @@ extension AppModel {
             input.artistSort = preferences.artistSort
             input.artists = visibleArtists
         case .playlists:
+            input.playlistSort = preferences.playlistSort
             input.playlists = visiblePlaylists
         }
         return input

@@ -105,7 +105,7 @@ struct LibraryView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
                 KindPivot()
                     .padding(.top, model.historyRows.isEmpty ? 0 : Theme.Space.standard)
-                ListingControls(listing: listing) { changeSize(to: $0) }
+                ListingControls(listing: listing)
                     .padding(.bottom, Theme.Space.medium)
                 ListingPlaceholder(listing: listing, isReady: hasListing && !isBuilding)
                     .frame(maxWidth: .infinity)
@@ -131,7 +131,7 @@ struct LibraryView: View {
         .refreshable { await model.syncNow() }
         .overlay(alignment: .top) {
             if isPastTop {
-                ListingBar(listing: listing) { changeSize(to: $0) }
+                ListingBar(listing: listing)
                     .frame(height: barHeight)
                     .transition(.opacity)
             }
@@ -160,11 +160,6 @@ struct LibraryView: View {
     }
 
     // MARK: Size of the covers
-
-    private func changeSize(to size: CoverSize) {
-        let middle = listing.album(among: viewport.visible, x: 0.5, y: 0.5)
-        change(to: size, keeping: middle, at: .center)
-    }
 
     private func change(to size: CoverSize, keeping album: Album?, at anchor: UnitPoint) {
         withAnimation(reduceMotion ? nil : Theme.Motion.settle) {
