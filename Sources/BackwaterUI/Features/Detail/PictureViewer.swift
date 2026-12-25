@@ -33,6 +33,47 @@ struct PictureZoom: Equatable {
     }
 }
 
+/// A picture on a page that opens whole and large when it is tapped.
+struct PictureButton<Label: View>: View {
+    let id: String?
+    let name: String
+    let cornerRadius: CGFloat
+    @ViewBuilder let label: Label
+
+    /// The next song may bring another cover. The one that was tapped stays.
+    private struct Opened: Identifiable {
+        let id: String
+        let name: String
+    }
+
+    @Environment(AppModel.self) private var model
+    @State private var opened: Opened?
+    @Namespace private var namespace
+
+    var body: some View {
+        Button { opened = id.map { Opened(id: $0, name: name) } } label: {
+            label
+                // A cover that is not square reaches beyond its frame, where it would take the taps of others.
+                .contentShape(.rect(cornerRadius: cornerRadius))
+                #if os(iOS)
+                .matchedTransitionSource(id: "picture", in: namespace) { $0.clipShape(.rect(cornerRadius: cornerRadius)) }
+                #endif
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(id == nil)
+        .accessibilityLabel("Show picture")
+        #if os(iOS)
+        .fullScreenCover(item: $opened) { viewer($0).navigationTransition(.zoom(sourceID: "picture", in: namespace)) }
+        #else
+        .sheet(item: $opened) { viewer($0) }
+        #endif
+    }
+
+    private func viewer(_ picture: Opened) -> some View {
+        PictureViewer(id: picture.id, name: picture.name).environment(model)
+    }
+}
+
 /// One picture, whole and as large as the window allows. A pinch or a double tap brings it closer.
 public struct PictureViewer: View {
     private let id: String

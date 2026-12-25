@@ -5,7 +5,12 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public static let lifetime: TimeInterval = 30 * 86_400
     /// For an album that cannot be compared. Not empty, because an empty one was also written for albums without tags
     /// before their songs could be found by name.
-    public static var nothing: ListenCounts { ListenCounts(listens: ["": 0]) }
+    public static var nothing: ListenCounts { ListenCounts(listens: [unrecognized: 0]) }
+
+    /// Stands among the titles of an album whose songs are not known well enough to compare them.
+    static let unrecognized = ""
+
+    public var isRecognized: Bool { listens[Self.unrecognized] == nil }
 
     /// Goes up when songs without tags are found in a better way.
     static let currentLookup = 3
@@ -27,11 +32,8 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public var isOutdated: Bool {
         guard lookup != Self.currentLookup, listens.keys.contains(where: { UUID(uuidString: $0) == nil }) else { return false }
         // After the second version only albums it did not recognize at all can be found better.
-        return lookup != 2 || isEmpty
+        return lookup != 2 || listens.values.allSatisfy { $0 == 0 }
     }
-
-    /// No song of the album was recognized, or nobody has played any of them.
-    public var isEmpty: Bool { listens.values.allSatisfy { $0 == 0 } }
 }
 
 /// Picks the songs that stand out on their own album. Where everything is played alike, picks the first one and those close to it.
@@ -42,7 +44,7 @@ public enum PopularSongs {
     /// Fewer plays than this say more about one listener than about the song.
     static let minimumForFirst = 10
     static let closeToFirst = 0.9
-    static let minimumSongs = 4
+    public static let minimumSongs = 4
     static let minimumShare = 0.8
     /// A song that cannot be found even by searching is hardly a famous one, so fewer are enough.
     static let minimumShareByName = 0.6
@@ -157,7 +159,10 @@ public actor ListenBrainz {
             guard let found = await recordings(of: names, artist: artist, album: album) else { return nil }
             var result = Dictionary(uniqueKeysWithValues: names.map { ($0.title, 0) })
             // With too many songs unknown the others prove little, so nothing stands out.
-            guard PopularSongs.isEnough(found.count, of: names.count, share: PopularSongs.minimumShareByName) else { return result }
+            guard PopularSongs.isEnough(found.count, of: names.count, share: PopularSongs.minimumShareByName) else {
+                result[ListenCounts.unrecognized] = 0
+                return result
+            }
             guard let counts = await listens(of: found.values.reduce(into: Set()) { $0.formUnion($1) }.sorted()) else { return nil }
             for (title, recordings) in found { result[title] = recordings.reduce(0) { $0 + (counts[$1] ?? 0) } }
             return result

@@ -256,11 +256,17 @@ public final class LibraryStore {
     }
 
     /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
-    /// Nil when ListenBrainz was asked and did not answer.
-    func popularSongs(of songs: [Song], on album: Album) async -> Set<String>? {
-        guard let comparison = PopularSongs.comparison(of: songs, on: album) else { return [] }
-        guard let counts = await listens(for: comparison, albumID: album.id) else { return isOffline() ? [] : nil }
-        return PopularSongs.pick(from: songs, by: comparison, listens: counts.listens)
+    /// Counts that give no star are asked for again every time, and all of them when `recalculating`.
+    func popularSongs(of songs: [Song], on album: Album, recalculating: Bool = false) async -> AlbumStars {
+        guard let comparison = PopularSongs.comparison(of: songs, on: album) else {
+            return .missing(songs.count < PopularSongs.minimumSongs ? .tooFewSongs : .unrecognized)
+        }
+        func stars(_ counts: ListenCounts) -> Set<String> { PopularSongs.pick(from: songs, by: comparison, listens: counts.listens) }
+        let counts = await listens(for: comparison, albumID: album.id) { recalculating || stars($0).isEmpty }
+        guard let counts else { return .missing(isOffline() ? .offline : .unanswered) }
+        let found = stars(counts)
+        guard found.isEmpty else { return .songs(found) }
+        return .missing(counts.isRecognized ? .tooFewPlays : .unrecognized)
     }
 
     /// Keeps the counts of a downloaded album with it. An album that cannot be compared is noted too, so it is not looked up again.
@@ -281,7 +287,9 @@ public final class LibraryStore {
         return !counts.listens.isEmpty && !counts.isOutdated
     }
 
-    private func listens(for comparison: PopularSongs.Comparison, albumID: String) async -> ListenCounts? {
+    /// The counts kept here while they are fresh. Those that are `rejected` are no answer, so without a new one there is none.
+    private func listens(for comparison: PopularSongs.Comparison, albumID: String,
+                         rejected: (ListenCounts) -> Bool = { _ in false }) async -> ListenCounts? {
         let keys = comparison.keys
         let key = "listens.\(albumID)"
         let cache = cache
@@ -289,14 +297,17 @@ public final class LibraryStore {
         if stored == nil { stored = await cache.value(ListenCounts.self, for: key) }
         if stored?.covers(keys) != true { stored = await kept.value(ListenCounts.self, for: key) }
         if let counts = stored, !counts.covers(keys) { stored = nil }
-        if stored?.isFresh() != true, !isOffline(), let listens = await listenBrainz.listens(for: comparison) {
+        guard !isOffline() else { return stored }
+        let isRejected = stored.map(rejected) ?? false
+        if stored?.isFresh() == true, !isRejected { return stored }
+        if let listens = await listenBrainz.listens(for: comparison) {
             let fresh = ListenCounts(listens: listens)
             stored = fresh
             await cache.store(fresh, for: key)
             if await kept.value(ListenCounts.self, for: key) != nil { await kept.store(fresh, for: key) }
+        } else if isRejected {
+            return nil
         }
-        // What an earlier version did not find is not an answer.
-        if let counts = stored, counts.isOutdated, counts.isEmpty { return nil }
         return stored
     }
 

@@ -51,9 +51,24 @@ struct AlbumDetailView: View {
     @State private var detail: AlbumDetail?
     @State private var didFail = false
     @State private var related: [Album] = []
-    /// Nil when ListenBrainz does not answer.
-    @State private var popular: Set<String>? = []
-    @State private var isFindingStars = false
+    @State private var popular: Set<String> = []
+    @State private var starSearch = StarSearch.finished
+    /// Goes up when the stars are asked for from the menu.
+    @State private var recalculations = 0
+    @State private var isRecalculating = false
+
+    private enum StarSearch: Equatable {
+        case finished
+        case running
+        case stopped(AlbumStars.Obstacle)
+    }
+
+    private struct StarRequest: Equatable {
+        var songs: [String]?
+        var comparison: PopularSongs.Comparison?
+        var isOffline: Bool
+        var recalculations: Int
+    }
 
     init(album: Album) {
         self.album = album
@@ -74,22 +89,36 @@ struct AlbumDetailView: View {
         }
         .screenTitle(verbatim: current.name)
         .task(id: album.id) { await load() }
-        .task(id: comparable) { await findStars() }
+        .task(id: StarRequest(songs: detail?.songs.map(\.id), comparison: comparable, isOffline: model.isOffline,
+                              recalculations: recalculations)) { await findStars() }
     }
 
     private func findStars() async {
-        isFindingStars = false
+        let recalculating = isRecalculating
+        isRecalculating = false
+        guard detail != nil else { return }
+        withAnimation(Theme.Motion.settle) { starSearch = recalculating ? .running : .finished }
         // Answers that are kept here come at once, and need no announcement.
         let announcement = Task {
             try await Task.sleep(for: .milliseconds(400))
-            withAnimation(Theme.Motion.settle) { isFindingStars = true }
+            withAnimation(Theme.Motion.settle) { starSearch = .running }
         }
-        let found = await model.popularSongs(of: songs, on: current)
+        let found = await model.popularSongs(of: songs, on: current, recalculating: recalculating)
         announcement.cancel()
         guard !Task.isCancelled else { return }
         withAnimation(Theme.Motion.settle) {
-            isFindingStars = false
-            popular = found
+            switch found {
+            case .songs(let songs):
+                popular = songs
+                starSearch = .finished
+            case .missing(let obstacle):
+                // The stars from before stay when there is no answer to compare them with.
+                if obstacle != .unanswered { popular = [] }
+                starSearch = .stopped(obstacle)
+            case nil:
+                popular = []
+                starSearch = .finished
+            }
         }
     }
 
@@ -163,14 +192,18 @@ struct AlbumDetailView: View {
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
             Group {
-                if isFindingStars {
+                switch starSearch {
+                case .finished:
+                    EmptyView()
+                case .running:
                     HStack(spacing: Theme.Space.small) {
                         ProgressView().controlSize(.small)
                         Text("Finding the stars…")
                     }
                     .accessibilityElement(children: .combine)
-                } else if popular == nil {
-                    Label("Stars not available: the service does not answer", systemImage: "star.slash")
+                case .stopped(let obstacle):
+                    Label(popular.isEmpty ? obstacle.message : "Stars not updated: the service does not answer", systemImage: "star.slash")
+                        .multilineTextAlignment(alignment == .center ? .center : .leading)
                 }
             }
             .font(.footnote)
@@ -192,6 +225,14 @@ struct AlbumDetailView: View {
                 downloadControl
                 Menu {
                     AlbumMenuItems(album: current)
+                    if model.preferences.popularSongs {
+                        Divider()
+                        Button("Recalculate stars", systemImage: "star") {
+                            isRecalculating = true
+                            recalculations += 1
+                        }
+                        .disabled(model.isOffline || comparable == nil || starSearch == .running)
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis")
                 }
@@ -236,7 +277,7 @@ struct AlbumDetailView: View {
                     }
                     ForEach(disc) { song in
                         SongRow(song: song, leading: .number(song.track), showsArtist: song.artist != current.artist,
-                                showsAlbumLink: false, isPopular: popular?.contains(song.id) == true) {
+                                showsAlbumLink: false, isPopular: popular.contains(song.id)) {
                             model.play(songs: songs, startAt: song)
                         }
                         Hairline().padding(.leading, 38)

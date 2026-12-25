@@ -82,15 +82,11 @@ public struct NowPlayingView: View {
         }
     }
 
-    /// The cover leads to its album, like the name above it.
     private func cover(_ song: Song) -> some View {
-        Button { open(song.albumRoute) } label: {
+        PictureButton(id: song.coverArt, name: song.album ?? song.title, cornerRadius: Theme.Radius.hero) {
             ArtworkView(id: song.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
-                .shadow(color: .black.opacity(0.35), radius: 30, y: 18)
         }
-        .buttonStyle(PressableStyle(scale: 0.98))
-        .disabled(song.albumRoute == nil)
-        .accessibilityLabel("Go to album")
+        .shadow(color: .black.opacity(0.35), radius: 30, y: 18)
     }
 
     private func open(_ route: Route?) {

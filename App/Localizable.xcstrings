@@ -2051,6 +2051,16 @@
         }
       }
     },
+    "Recalculate stars": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricalcola le stelle"
+          }
+        }
+      }
+    },
     "Refresh covers": {
       "localizations": {
         "it": {
@@ -2493,12 +2503,62 @@
         }
       }
     },
-    "Stars not available: the service does not answer": {
+    "Stars not calculated: few plays on ListenBrainz": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stelle non disponibili: il servizio non risponde"
+            "value": "Stelle non calcolate: pochi ascolti su ListenBrainz"
+          }
+        }
+      }
+    },
+    "Stars not calculated: fewer than four songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non calcolate: meno di quattro canzoni"
+          }
+        }
+      }
+    },
+    "Stars not calculated: no connection": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non calcolate: manca la connessione"
+          }
+        }
+      }
+    },
+    "Stars not calculated: songs not recognized": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non calcolate: canzoni non riconosciute"
+          }
+        }
+      }
+    },
+    "Stars not calculated: the service does not answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non calcolate: il servizio non risponde"
+          }
+        }
+      }
+    },
+    "Stars not updated: the service does not answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stelle non aggiornate: il servizio non risponde"
           }
         }
       }

@@ -105,8 +105,8 @@ double-tap to look closer.
 ## The player
 
 The player shows the artwork, a scrubber and the transport controls. Tap the artist
-to go to their page. Tap the cover, or the album name at the top, to go to the album.
-Two buttons at the bottom switch the panel:
+to go to their page, and the album name at the top to go to the album. Tap the cover
+to see it whole and large. Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
@@ -304,15 +304,26 @@ The numbers come from [ListenBrainz](https://listenbrainz.org), an open record o
 what its users listen to. You need no account there, and Backwater sends no password.
 It asks for the numbers when you open or download an
 album. It uses the answer for a month, and then asks again the next time you open
-the album. Nothing else in the app talks to a service other than your server. The [privacy policy](privacy.md#popular-songs) says what is sent.
+the album. An album without any star is asked for again every time you open it. To
+ask at once, choose **Recalculate stars** in the menu of the album. Nothing else in the app talks to a service other than your server. The [privacy policy](privacy.md#popular-songs) says what is sent.
 
 Without a connection you see the stars of the albums you have downloaded, and of
 those you have opened before. When you turn the switch on, albums that are already
 downloaded get their stars too.
 
 While Backwater waits for the numbers, the page of the album says **Finding the
-stars…**. When there is no answer it says **Stars not available**. Open the album
-again later and Backwater asks again.
+stars…**. When an album gets none, the page says **Stars not calculated** and why:
+
+| Reason | What it means |
+| --- | --- |
+| Fewer than four songs | There is too little to compare. |
+| Songs not recognized | ListenBrainz and MusicBrainz do not know enough of the songs. |
+| Few plays on ListenBrainz | Even the most played song has fewer than 10 plays. |
+| No connection | You are offline, and the numbers for this album are not on the device. |
+| The service does not answer | ListenBrainz or MusicBrainz is busy or down. Open the album again later. |
+
+**Stars not updated** means that you asked to recalculate them and there was no
+answer. The stars you see are the ones from before.
 
 Songs are recognized by the MusicBrainz recording in their tags, which programs
 like MusicBrainz Picard write. If more than one song in five has none, Backwater

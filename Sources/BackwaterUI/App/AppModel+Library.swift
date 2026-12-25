@@ -1,5 +1,6 @@
 import BackwaterKit
 import Foundation
+import SwiftUI
 
 extension AppModel {
     /// Favorites always come first.
@@ -76,12 +77,31 @@ private extension Array where Element: Identifiable, Element.ID == String {
     }
 }
 
+/// The songs of an album to mark with a star, or why there are none.
+enum AlbumStars: Equatable {
+    case songs(Set<String>)
+    case missing(Obstacle)
+
+    enum Obstacle {
+        case tooFewSongs, unrecognized, tooFewPlays, offline, unanswered
+
+        var message: LocalizedStringKey {
+            switch self {
+            case .tooFewSongs: "Stars not calculated: fewer than four songs"
+            case .unrecognized: "Stars not calculated: songs not recognized"
+            case .tooFewPlays: "Stars not calculated: few plays on ListenBrainz"
+            case .offline: "Stars not calculated: no connection"
+            case .unanswered: "Stars not calculated: the service does not answer"
+            }
+        }
+    }
+}
+
 extension AppModel {
-    /// The songs of an album to mark with a star, or nil when ListenBrainz does not answer.
-    /// Nothing is asked while the stars are turned off.
-    func popularSongs(of songs: [Song], on album: Album) async -> Set<String>? {
-        guard preferences.popularSongs else { return [] }
-        return await library.popularSongs(of: songs, on: album)
+    /// Nil while the stars are turned off. Then nothing is asked.
+    func popularSongs(of songs: [Song], on album: Album, recalculating: Bool = false) async -> AlbumStars? {
+        guard preferences.popularSongs else { return nil }
+        return await library.popularSongs(of: songs, on: album, recalculating: recalculating)
     }
 
     /// Keeps the listen counts of downloaded albums on the device, so their stars are there without a connection.

@@ -191,7 +191,7 @@ struct ListenBrainzTests {
         transport.unknown = ["Song 2", "Song 3", "Song 4"]
         let service = ListenBrainz(userAgent: "test", transport: transport, pace: 0)
         let titles = (2...6).map { "Song \($0)" }
-        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album")) == Dictionary(uniqueKeysWithValues: titles.map { ($0, 0) }))
+        #expect(await service.listens(for: .names(names(titles), artist: "Artist", album: "Album")) == Dictionary(uniqueKeysWithValues: (titles + [ListenCounts.unrecognized]).map { ($0, 0) }))
         #expect(transport.asked.isEmpty)
     }
 
