@@ -9,5 +9,5 @@ if not defined studio (echo The C++ tools of Visual Studio are missing & exit /b
 call "%studio%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist "%~1" mkdir "%~1"
 rem /MT puts the runtime of C++ inside, so that nothing else has to be installed.
-cl /nologo /std:c++17 /permissive- /EHsc /O2 /MT /W4 /LD /I"%JAVA_HOME%\include" /I"%JAVA_HOME%\include\win32" "%~dp0MediaControls.cpp" /Fo"%TEMP%\MediaControls.obj" /Fe"%~1\backwater-media.dll" /link /IMPLIB:"%TEMP%\backwater-media.lib" WindowsApp.lib
+cl /nologo /std:c++20 /permissive- /EHsc /O2 /MT /W4 /LD /I"%JAVA_HOME%\include" /I"%JAVA_HOME%\include\win32" "%~dp0MediaControls.cpp" /Fo"%TEMP%\MediaControls.obj" /Fe"%~1\backwater-media.dll" /link /IMPLIB:"%TEMP%\backwater-media.lib" WindowsApp.lib
 exit /b %errorlevel%

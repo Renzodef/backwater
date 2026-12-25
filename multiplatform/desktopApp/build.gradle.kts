@@ -15,7 +15,7 @@ val mediaControls = tasks.register<Exec>("mediaControls") {
     val result = layout.buildDirectory.dir("media-controls")
     inputs.dir(source)
     outputs.dir(result)
-    onlyIf { isWindows }
+    enabled = isWindows
     environment("JAVA_HOME", System.getProperty("java.home"))
     commandLine("cmd", "/c", source.file("build.cmd").asFile.path, result.get().asFile.path)
     // The build server has the tools, and a package without the library must not come from there.
