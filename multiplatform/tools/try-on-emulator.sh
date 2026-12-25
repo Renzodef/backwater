@@ -60,7 +60,8 @@ picture demo-dark
 # The package for users has other settings than the one for tests, so it has to start as well.
 adb uninstall $app > /dev/null
 adb install androidApp/build/outputs/apk/release/androidApp-release.apk
-adb logcat -c
+# Android 8 cannot always empty its log. Then a crash is only harder to find in it.
+adb logcat -c || true
 adb shell am start -W -n $app/app.backwater.android.MainActivity
 sleep 6
 picture release
