@@ -23,7 +23,7 @@ android {
 
     buildFeatures.buildConfig = true
 
-    // There is no key for the store yet. The key that every Android SDK makes for itself lets people install the app.
+    // The build server does not have the key of the project. A release is signed again with tools/sign-apk.sh.
     buildTypes.named("release") { signingConfig = signingConfigs.getByName("debug") }
 
     // The smoke test plays the same recordings, from the same small server, as the tests of the desktop.

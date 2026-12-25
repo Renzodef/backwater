@@ -10,10 +10,8 @@ This is a first version. It has been tested by programs more than by people.
 
 ## Getting it
 
-There is no release and no store page yet. Every change to `multiplatform` is
-built by the workflow [Android, Windows and Linux](https://github.com/Renzodef/backwater/actions/workflows/multiplatform.yml).
-Open its latest run with a green mark and take the packages from the bottom of
-the page. GitHub asks you to sign in for this.
+Take the package for your system from the [test version 1.0.0](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.0.0).
+There is no store page yet.
 
 | System | Package | How |
 | --- | --- | --- |
@@ -22,9 +20,18 @@ the page. GitHub asks you to sign in for this.
 | Debian, Ubuntu and the like, x64 | `backwater_…_amd64.deb` | `sudo apt install ./backwater_…_amd64.deb` |
 | Other Linux systems, x64 | `backwater-…-linux-x64.tar.gz` | Unpack it and start `bin/Backwater` |
 
-The Android package is signed with a key that is made anew for each build. To
-install a newer one, remove the old one first. Your music stays on the server,
-but you have to sign in again and to repeat your downloads.
+A newer version installs over the older one and keeps your account and your
+downloads. The app does not look for new versions by itself. The certificate of
+the Android package has this SHA-256:
+
+```
+54:72:32:8E:E4:5B:C6:75:27:84:A2:90:F8:4B:CB:25:F7:E2:3B:FE:56:1F:62:70:1E:60:E6:E9:E5:24:47:00
+```
+
+The packages of every change are at the bottom of the latest green run of the
+workflow [Android, Windows and Linux](https://github.com/Renzodef/backwater/actions/workflows/multiplatform.yml),
+for people who are signed in to GitHub. The Android package there has another
+key, made anew each time, so it does not install over a release.
 
 ## What is there
 
@@ -124,6 +131,17 @@ packages, installs them and starts each one once. `Backwater --check <folder>
 <songs…>` is what it calls for that: the app opens with the invented library,
 takes two pictures of its window, decodes the songs, writes `report.txt` and
 leaves.
+
+### Making a release
+
+1. Raise `backwater.version` and `backwater.versionCode` in `gradle.properties`.
+   Windows and Android only replace an older version with a higher number.
+2. Wait for the workflow to be green and download its packages.
+3. Sign the Android package with `tools/sign-apk.sh <package of the build server> <signed package>`.
+   The key is in a private folder on the computer of the owner. Without that key
+   nobody can make an update for the people who have the app.
+4. Publish the packages with a file of their SHA-256 sums, on a tag like
+   `multiplatform-v1.0.0` at the commit of the run.
 
 ## Licenses
 
