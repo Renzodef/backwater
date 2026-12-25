@@ -258,9 +258,7 @@ public final class LibraryStore {
     /// The songs of an album that people play most, from the counts kept here or from ListenBrainz.
     /// Counts that give no star are asked for again every time, and all of them when `recalculating`.
     func popularSongs(of songs: [Song], on album: Album, recalculating: Bool = false) async -> AlbumStars {
-        guard let comparison = PopularSongs.comparison(of: songs, on: album) else {
-            return .missing(songs.count < PopularSongs.minimumSongs ? .tooFewSongs : .unrecognized)
-        }
+        guard let comparison = PopularSongs.comparison(of: songs, on: album) else { return .missing(.unrecognized) }
         func stars(_ counts: ListenCounts) -> Set<String> { PopularSongs.pick(from: songs, by: comparison, listens: counts.listens) }
         let counts = await listens(for: comparison, albumID: album.id) { recalculating || stars($0).isEmpty }
         guard let counts else { return .missing(isOffline() ? .offline : .unanswered) }

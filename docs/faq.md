@@ -89,9 +89,9 @@ screen, so that screen is a build option. See
 ### Why does an album have no stars?
 
 Stars are off until you turn on **Popular songs** in Settings. After that, an album
-without stars says why on its page: it has fewer than four songs, ListenBrainz and
-MusicBrainz do not recognize them, almost nobody there has played it, you are offline,
-or there was no answer. Backwater looks again each time you open an album without
+without stars says why on its page: ListenBrainz and MusicBrainz do
+not recognize its songs, almost nobody there has played them, you are offline, or there
+was no answer. Backwater looks again each time you open an album without
 stars, and when you choose **Recalculate stars** in its menu. See [Popular songs](using-backwater.md#popular-songs).
 
 ### Seeking does not work on mobile data. Why?

@@ -13,7 +13,7 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public var isRecognized: Bool { listens[Self.unrecognized] == nil }
 
     /// Goes up when songs without tags are found in a better way.
-    static let currentLookup = 3
+    static let currentLookup = 4
 
     public var checked: Date
     public var listens: [String: Int]
@@ -31,8 +31,13 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     /// Songs were looked up by name by an earlier version, which found fewer of them.
     public var isOutdated: Bool {
         guard lookup != Self.currentLookup, listens.keys.contains(where: { UUID(uuidString: $0) == nil }) else { return false }
-        // After the second version only albums it did not recognize at all can be found better.
-        return lookup != 2 || listens.values.allSatisfy { $0 == 0 }
+        switch lookup {
+        // Only albums it did not recognize at all can be found better.
+        case 2: return listens.values.allSatisfy { $0 == 0 }
+        // It did not look at albums with fewer than four songs.
+        case 3: return listens.keys.elementsEqual([Self.unrecognized])
+        default: return true
+        }
     }
 }
 
@@ -44,7 +49,8 @@ public enum PopularSongs {
     /// Fewer plays than this say more about one listener than about the song.
     static let minimumForFirst = 10
     static let closeToFirst = 0.9
-    public static let minimumSongs = 4
+    /// So many different titles make an album recognizable. A shorter one needs all of its titles to be different.
+    static let minimumTitles = 4
     static let minimumShare = 0.8
     /// A song that cannot be found even by searching is hardly a famous one, so fewer are enough.
     static let minimumShareByName = 0.6
@@ -79,17 +85,17 @@ public enum PopularSongs {
         song.musicBrainzId.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()
     }
 
-    /// What to ask for. Nil when there are too few songs to compare, or nothing to recognize them by.
+    /// What to ask for. Nil when there is nothing to recognize the songs by.
     public static func comparison(of songs: [Song], on album: Album) -> Comparison? {
-        guard songs.count >= minimumSongs else { return nil }
+        guard !songs.isEmpty else { return nil }
         let known = songs.compactMap(recording)
-        if known.count >= minimumSongs, isEnough(known.count, of: songs.count) { return .recordings(Array(Set(known)).sorted()) }
+        if isEnough(known.count, of: songs.count) { return .recordings(Array(Set(known)).sorted()) }
         guard let artist = album.artist, !artist.isEmpty, !album.name.isEmpty else { return nil }
         var seen: Set<String> = [""]
         let names = songs.filter { seen.insert($0.title).inserted }.map { song in
             SongName(title: song.title, artist: song.artist.flatMap { $0.isEmpty ? nil : $0 } ?? artist)
         }
-        guard names.count >= minimumSongs else { return nil }
+        guard names.count >= min(minimumTitles, songs.count) else { return nil }
         return .names(names.sorted { $0.title < $1.title }, artist: artist, album: album.name)
     }
 

@@ -96,7 +96,7 @@ struct AlbumDetailView: View {
     private func findStars() async {
         let recalculating = isRecalculating
         isRecalculating = false
-        guard detail != nil else { return }
+        guard !songs.isEmpty else { return }
         withAnimation(Theme.Motion.settle) { starSearch = recalculating ? .running : .finished }
         // Answers that are kept here come at once, and need no announcement.
         let announcement = Task {

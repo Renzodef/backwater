@@ -83,11 +83,10 @@ enum AlbumStars: Equatable {
     case missing(Obstacle)
 
     enum Obstacle {
-        case tooFewSongs, unrecognized, tooFewPlays, offline, unanswered
+        case unrecognized, tooFewPlays, offline, unanswered
 
         var message: LocalizedStringKey {
             switch self {
-            case .tooFewSongs: "Stars not calculated: fewer than four songs"
             case .unrecognized: "Stars not calculated: songs not recognized"
             case .tooFewPlays: "Stars not calculated: few plays on ListenBrainz"
             case .offline: "Stars not calculated: no connection"

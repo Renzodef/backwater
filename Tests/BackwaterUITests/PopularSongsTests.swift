@@ -79,11 +79,10 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await model.popularSongs(of: songs, on: album("a")) == nil)
         model.preferences.popularSongs = true
         #expect(await model.popularSongs(of: songs, on: album("a")) == .missing(.unanswered))
-        // Without a connection that is no surprise, and an album that is too short has none anyway.
+        // Without a connection that is no surprise.
         model.preferences.offlineMode = true
         #expect(await model.popularSongs(of: songs, on: album("a")) == .missing(.offline))
         model.preferences.offlineMode = false
-        #expect(await model.popularSongs(of: Array(songs.prefix(3)), on: album("a")) == .missing(.tooFewSongs))
         transport.isDown = false
         #expect(await model.popularSongs(of: songs, on: album("a")) == .songs(["s2"]))
     }
@@ -161,10 +160,11 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(transport.calls == 2)
         #expect(await model.popularSongs(of: untagged, on: album("a")) == .songs(["s2"]))
         #expect(transport.calls == 2)
-        // Nothing to look for without an artist, or with too few songs to compare.
+        // Nothing to look for without an artist, but a short record will do.
         #expect(await model.popularSongs(of: untagged, on: Album(id: "b", name: "Album b")) == .missing(.unrecognized))
-        #expect(await model.popularSongs(of: Array(untagged.prefix(3)), on: album("c")) == .missing(.tooFewSongs))
         #expect(transport.calls == 2)
+        #expect(await model.popularSongs(of: Array(untagged.prefix(3)), on: album("c")) == .songs(["s2"]))
+        #expect(transport.calls == 4)
     }
 
     @Test func saysWhenTheSongsAreNotRecognized() async {
@@ -278,14 +278,22 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await model.library.hasKeptListens(albumID: "a1"))
     }
 
-    @Test func looksOnceAtADownloadThatIsTooShort() async throws {
+    @Test func comeWithADownloadedSingle() async throws {
         let server = try await FakeServer()
+        server.update { $0.songsPerAlbum = 1 }
         let model = try await signedIn(server)
         model.preferences.popularSongs = true
+        transport.popular = "1"
         await model.download(album: Album(id: "a1", name: "Album a1"))
-        let asked = server.count("getAlbum")
-        await model.keepPopularSongs()
-        #expect(server.count("getAlbum") == asked)
+        await waitForDownload(model, songs: 1)
+        #expect(await starsWithoutConnection(model, album: "a1") == .songs(["a11"]))
+    }
+
+    @Test func looksOnceAtADownloadThatCannotBeCompared() async {
+        let library = model().library
+        let untagged = songs.map { Song(id: $0.id, title: $0.title, musicBrainzId: "") }
+        #expect(await library.keepListens(of: untagged, on: Album(id: "a", name: "Album a")))
+        #expect(await library.hasKeptListens(albumID: "a"))
         #expect(transport.calls == 0)
     }
 }

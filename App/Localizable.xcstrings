@@ -2513,16 +2513,6 @@
         }
       }
     },
-    "Stars not calculated: fewer than four songs": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stelle non calcolate: meno di quattro canzoni"
-          }
-        }
-      }
-    },
     "Stars not calculated: no connection": {
       "localizations": {
         "it": {

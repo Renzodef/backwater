@@ -298,7 +298,8 @@ most. Up to three songs get one:
 - First come the songs that stand out, with at least 100 plays and half as many
   again as the middle song of the album.
 - On an album where none does, the most played song gets the star, together with
-  any that comes within 10% of it. It needs at least 10 plays.
+  any that comes within 10% of it. It needs at least 10 plays. This also holds for
+  singles and short records.
 
 The numbers come from [ListenBrainz](https://listenbrainz.org), an open record of
 what its users listen to. You need no account there, and Backwater sends no password.
@@ -316,7 +317,6 @@ stars…**. When an album gets none, the page says **Stars not calculated** and 
 
 | Reason | What it means |
 | --- | --- |
-| Fewer than four songs | There is too little to compare. |
 | Songs not recognized | ListenBrainz and MusicBrainz do not know enough of the songs. |
 | Few plays on ListenBrainz | Even the most played song has fewer than 10 plays. |
 | No connection | You are offline, and the numbers for this album are not on the device. |

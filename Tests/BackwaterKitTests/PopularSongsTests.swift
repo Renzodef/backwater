@@ -138,8 +138,25 @@ struct PopularSongsTests {
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: named) == .names(titles, artist: "Artist", album: "Album"))
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: Album(id: "a", name: "Album")) == nil)
         #expect(PopularSongs.comparison(of: album(10, identified: 7), on: Album(id: "a", name: "", artist: "Artist")) == nil)
-        #expect(PopularSongs.comparison(of: album(3), on: named) == nil)
+        // Singles and short records too, but not by one title that every song has.
+        #expect(PopularSongs.comparison(of: album(3), on: named) == .recordings((1...3).map(recording)))
+        #expect(PopularSongs.comparison(of: album(1), on: named) == .recordings([recording(1)]))
+        #expect(PopularSongs.comparison(of: album(2, identified: 0), on: named) == .names(names(["Song 1", "Song 2"]), artist: "Artist", album: "Album"))
+        #expect(PopularSongs.comparison(of: (1...3).map { Song(id: "s\($0)", title: "Untitled") }, on: named) == nil)
         #expect(PopularSongs.comparison(of: [], on: named) == nil)
+    }
+
+    @Test func marksSongsOnSinglesAndShortRecords() {
+        func stars(_ listens: Int...) -> Set<String> {
+            let songs = album(listens.count)
+            let counts = Dictionary(uniqueKeysWithValues: listens.enumerated().map { (recording($0.offset + 1), $0.element) })
+            return PopularSongs.pick(from: songs, by: .recordings(Array(counts.keys)), listens: counts)
+        }
+        #expect(stars(40) == ["s1"])
+        #expect(stars(9) == [])
+        #expect(stars(5000, 1000) == ["s1"])
+        #expect(stars(1000, 990) == ["s1", "s2"])
+        #expect(stars(200, 5000, 300) == ["s2"])
     }
 
     @Test func marksOneOfTwoSongsWithTheSameName() {
@@ -418,6 +435,10 @@ struct SongNamesTests {
         #expect(try stored("Low Tide", lookup: 2).isFresh())
         #expect(try stored("Low Tide", 0, lookup: 2).isOutdated)
         #expect(try stored(recording(1), 0, lookup: 2).isFresh())
+        // The third version noted that it did not look at short albums.
+        #expect(try stored("", 0, lookup: 3).isOutdated)
+        #expect(try stored("Low Tide", 0, lookup: 3).isFresh())
+        #expect(ListenCounts.nothing.isFresh())
         #expect(ListenCounts(listens: ["Low Tide": 0]).isFresh())
         #expect(ListenCounts(listens: ["Low Tide": 3]).isFresh())
         #expect(try JSONDecoder().decode(ListenCounts.self, from: JSONEncoder().encode(ListenCounts(listens: ["Low Tide": 3]))).isFresh())
