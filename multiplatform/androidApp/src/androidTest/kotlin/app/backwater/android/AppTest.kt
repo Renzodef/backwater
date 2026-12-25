@@ -138,6 +138,8 @@ class AppTest : PhoneTest() {
 
     @Test
     fun opensOnTheLibraryAndNotInTheSearch() = signedIn {
+        // Another test may have left another part of the library open.
+        onMain { app.model.change { it.copy(libraryKind = LibraryKind.Albums) } }
         openTheApp()
         assertTrue(device.wait(Until.hasObject(By.descContains("Two Halves")), 10_000))
         // The system hands out the focus a moment after the window has come up.

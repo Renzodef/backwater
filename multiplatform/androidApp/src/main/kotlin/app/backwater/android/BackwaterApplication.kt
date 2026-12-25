@@ -4,7 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import app.backwater.app.AndroidPlatform
@@ -50,7 +50,17 @@ class BackwaterApplication : Application() {
     val hasAccount: Boolean get() = isDemo || File(noBackupFilesDir, "account").isFile
 
     /** The app is on the screen. Android allows more then. */
-    var isVisible by mutableStateOf(false)
+    val isVisible: Boolean get() = screens > 0
+    /** A new screen can start before the one it replaces has stopped. */
+    private var screens by mutableIntStateOf(0)
+
+    fun screenStarted() {
+        screens++
+    }
+
+    fun screenStopped() {
+        screens--
+    }
 
     override fun onCreate() {
         super.onCreate()

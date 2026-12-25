@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        app.isVisible = true
+        app.screenStarted()
         if (app.isDemo) return
         app.setInUse(this, true)
         connection = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
         connection?.let(MediaController::releaseFuture)
         connection = null
         app.setInUse(this, false)
-        app.isVisible = false
+        app.screenStopped()
         super.onStop()
     }
 
