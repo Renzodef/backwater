@@ -143,6 +143,7 @@
     <string name="not_available">Non disponibile</string>
     <string name="not_heard_lately">Non ascoltati da mesi</string>
     <string name="not_now">Non ora</string>
+    <string name="not_signed_in">Backwater non è collegata a un server</string>
     <string name="nothing_downloaded">Nessun download</string>
     <string name="nothing_downloaded_offline">Scarica gli album quando sei online per ascoltarli qui.</string>
     <string name="nothing_downloaded_text">Scarica un album o una playlist per ascoltare senza connessione.</string>
@@ -242,6 +243,7 @@
     <string name="small">Piccolo</string>
     <string name="small_covers">Copertine piccole</string>
     <string name="song_not_offline">Questa canzone non è disponibile offline.</string>
+    <string name="songs_title">Canzoni</string>
     <string name="sort_by">Ordina per</string>
     <string name="sorted_by_album">In ordine di album</string>
     <string name="sorted_by_artist">In ordine di artista</string>

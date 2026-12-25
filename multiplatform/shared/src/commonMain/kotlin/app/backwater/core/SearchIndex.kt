@@ -1,5 +1,7 @@
 package app.backwater.core
 
+import kotlin.math.abs
+
 sealed interface SearchHit {
     val key: String
     val name: String
@@ -23,6 +25,9 @@ sealed interface SearchHit {
         override val key get() = "song." + song.id
         override val name get() = song.title
     }
+
+    /** True for the artist, and for an album or a song of the artist. */
+    fun isBy(artist: String): Boolean = SearchIndex.fold(artist) in SearchIndex.fold(if (this is OfArtist) name else artistName)
 }
 
 private val SearchHit.artistName: String
@@ -94,7 +99,35 @@ class SearchIndex(
         }
     }
 
+    /** The name that sounds most like this one, for words that were heard a little wrong. Null when none is close. */
+    fun closest(text: String, isWanted: (SearchHit) -> Boolean = { true }): SearchHit? {
+        val query = fold(text).replace(" ", "")
+        if (query.length <= 3) return null
+        val allowed = query.length / 4
+        return entries.values.asSequence().filter { isWanted(it.hit) }
+            .map { it.hit to it.name.replace(" ", "") }
+            .filter { (_, name) -> abs(name.length - query.length) <= allowed }
+            .map { (hit, name) -> hit to distance(name, query) }
+            .filter { it.second <= allowed }
+            .minWithOrNull(compareBy<Pair<SearchHit, Int>> { it.second }.thenByDescending { it.first.kindRank })?.first
+    }
+
     companion object {
+        /** How many letters have to be added, removed or replaced. */
+        private fun distance(left: String, right: String): Int {
+            val row = IntArray(right.length + 1) { it }
+            for ((i, a) in left.withIndex()) {
+                var diagonal = row[0]
+                row[0] = i + 1
+                for ((j, b) in right.withIndex()) {
+                    val above = row[j + 1]
+                    row[j + 1] = minOf(above + 1, row[j] + 1, diagonal + if (a == b) 0 else 1)
+                    diagonal = above
+                }
+            }
+            return row[right.length]
+        }
+
         private val limits = mapOf(3 to 8, 2 to 8, 1 to 24, 0 to 40)
 
         private fun score(entry: Entry, query: String, words: List<String>): Int? {

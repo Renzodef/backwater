@@ -43,7 +43,7 @@ import kotlinx.serialization.builtins.ListSerializer
 
 /** Something to tell the user in passing. The text itself is chosen where it is shown. */
 data class Message(val kind: Kind, val detail: String = "") {
-    enum class Kind { PlaysNext, PlaysLast, NothingToPlay, PlaylistsNeedServer, AddedToPlaylist, FromServer }
+    enum class Kind { PlaysNext, PlaysLast, NothingToPlay, PlaylistsNeedServer, AddedToPlaylist, NothingFound, FromServer }
 }
 
 private val SubsonicError.isConnection: Boolean get() = this is SubsonicError.Unreachable || this is SubsonicError.Http || this is SubsonicError.NotSubsonic
@@ -360,6 +360,15 @@ class Library(private val platform: Platform, private val scope: CoroutineScope,
             withContext(platform.io) { client.search(text) }
         } catch (_: SubsonicError) {
             SearchResults()
+        }
+    }
+
+    suspend fun songsOfGenre(genre: String): List<Song> {
+        val client = client?.takeIf { !isOffline() } ?: return emptyList()
+        return try {
+            withContext(platform.io) { client.songsOfGenre(genre) }
+        } catch (_: SubsonicError) {
+            emptyList()
         }
     }
 

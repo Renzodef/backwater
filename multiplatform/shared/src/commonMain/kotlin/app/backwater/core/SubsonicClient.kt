@@ -152,6 +152,9 @@ class SubsonicClient(
 
     suspend fun randomSongs(count: Int): List<Song> = body("getRandomSongs", "randomSongs", SongsBody.serializer(), "size" to "$count").song
 
+    suspend fun songsOfGenre(genre: String, count: Int = 200): List<Song> =
+        body("getSongsByGenre", "songsByGenre", SongsBody.serializer(), "genre" to genre, "count" to "$count").song
+
     // Favorites
 
     suspend fun starredSongs(): List<Song> = body("getStarred2", "starred2", SongsBody.serializer()).song

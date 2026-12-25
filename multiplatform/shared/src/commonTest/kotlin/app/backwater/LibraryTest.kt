@@ -19,7 +19,9 @@ import app.backwater.core.PendingAction
 import app.backwater.core.PendingActions
 import app.backwater.core.Playlist
 import app.backwater.core.ReplayGain
+import app.backwater.core.SearchHit
 import app.backwater.core.SearchIndex
+import app.backwater.core.SearchQuery
 import app.backwater.core.SearchResults
 import app.backwater.core.Song
 import app.backwater.core.SongSortKey
@@ -249,10 +251,45 @@ class SearchIndexTest {
         assertEquals(listOf("Notte", "Strada di notte", "Buonanotte"), index.hits("notte", extra, trustsExtra = false).map { it.name })
     }
 
+    @Test fun findsANameThatWasHeardALittleWrong() {
+        assertEquals("Kōri Ensemble", index.closest("cori ansemble")?.name)
+        assertEquals("Goodnight", index.closest("good nigt")?.name)
+        assertEquals("Goodnight", index.closest("Goodnigh") { it is SearchHit.OfAlbum }?.name)
+        assertNull(index.closest("Goodnigh") { it is SearchHit.OfArtist })
+        assertNull(index.closest("Nothing like this"))
+        // Short words are close to everything.
+        assertNull(index.closest("Kar"))
+    }
+
+    @Test fun knowsWhoseMusicItIs() {
+        assertTrue(SearchHit.OfArtist(Artist("1", "Kōri Ensemble")).isBy("kori"))
+        assertTrue(SearchHit.OfAlbum(Album("1", "Night Ferry", artist = "Kōri Ensemble")).isBy("Kori Ensemble"))
+        assertFalse(SearchHit.OfPlaylist(Playlist("1", "Kōri")).isBy("Kori"))
+    }
+
     @Test fun highlightsTheStartOfAWord() {
         assertEquals(8..12, SearchIndex.highlight("NOTTE", "Annotte notte"))
         assertEquals(0..3, SearchIndex.highlight("kori", "Kōri"))
         assertNull(SearchIndex.highlight("x", "Kōri"))
+    }
+}
+
+class SearchQueryTest {
+    @Test fun keepsPlainQueriesAsTheyAre() {
+        assertEquals(listOf("marea bassa"), SearchQuery.candidates("  marea   bassa "))
+        assertEquals(emptyList(), SearchQuery.candidates(" \n"))
+    }
+
+    @Test fun dropsSpokenCommandsAndConnectors() {
+        assertEquals(listOf("Metti Faro spento dei Marea Bassa", "Faro spento Marea Bassa"), SearchQuery.candidates("Metti Faro spento dei Marea Bassa"))
+        assertEquals(listOf("play Paper Rivers by Halden Row", "Paper Rivers Halden Row"), SearchQuery.candidates("play Paper Rivers by Halden Row"))
+        assertEquals(listOf("cerca l’album Tessellate", "Tessellate"), SearchQuery.candidates("cerca l’album Tessellate"))
+        assertEquals(listOf("le canzoni di Brask", "Brask"), SearchQuery.candidates("le canzoni di Brask"))
+    }
+
+    @Test fun neverReturnsAnEmptyQuery() {
+        assertEquals(listOf("the"), SearchQuery.candidates("the"))
+        assertEquals(listOf("..."), SearchQuery.candidates("..."))
     }
 }
 

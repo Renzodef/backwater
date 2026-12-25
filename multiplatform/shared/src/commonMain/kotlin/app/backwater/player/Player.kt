@@ -100,6 +100,8 @@ class Player(
     var onChange: () -> Unit = {}
 
     val currentSong: Song? get() = queue.current?.song
+    /** False for a song that is shown but has not been started, such as the one of the last time. */
+    val isLoaded: Boolean get() = loadedItem != null && loadedItem == queue.current?.id
     val progress: Double get() = if (duration > 0) (position / duration).coerceIn(0.0, 1.0) else 0.0
 
     private var ticker: Job? = null
@@ -127,6 +129,23 @@ class Player(
         if (songs.isEmpty()) return
         queue = queue.replacedWith(songs, startAt, shuffled)
         startByCommand(position)
+    }
+
+    /** Makes this the queue. The music starts when someone presses play. */
+    fun prepare(songs: List<Song>, startAt: Int = 0, shuffled: Boolean = false) {
+        if (songs.isEmpty()) return
+        stopWaiting()
+        engine.stop()
+        ticker?.cancel()
+        queue = queue.replacedWith(songs, startAt, shuffled)
+        loadedItem = null
+        isPlaying = false
+        isWaiting = false
+        position = 0.0
+        duration = currentSong?.duration?.toDouble() ?: 0.0
+        notice = null
+        songChanged()
+        host.queueChanged()
     }
 
     fun playNext(songs: List<Song>) = add(songs) { it.playingNext(songs) }

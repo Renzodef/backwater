@@ -325,7 +325,7 @@ private fun StarLine(page: Page.OfAlbum, align: Alignment) = AnimatedContent(pag
     }
 }
 
-private fun newestFirst(albums: List<Album>) = LibrarySort.albums(albums, SortChoice(AlbumSortKey.Year, false))
+internal fun newestFirst(albums: List<Album>) = LibrarySort.albums(albums, SortChoice(AlbumSortKey.Year, false))
 
 @Composable
 private fun AlbumHeader(page: Page.OfAlbum, album: Album, songs: List<Song>, hasComparison: Boolean) {

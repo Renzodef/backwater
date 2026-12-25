@@ -32,16 +32,20 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.getStringArray
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
+
+/** The same where there is no screen. */
+suspend fun counted(resource: PluralStringResource, count: Int): String = getPluralString(resource, count, grouped(count))
 
 @Composable
 fun count(resource: PluralStringResource, count: Int): String = pluralStringResource(resource, count, grouped(count))
 
 /** 1.234 or 1,234, as the language writes it. */
-@Composable
 fun grouped(number: Int): String {
     val mark = if (Locale.current.language == "it") "." else ","
     return number.toString().reversed().chunked(3).joinToString(mark).reversed()
@@ -114,12 +118,23 @@ fun ago(milliseconds: Long): String {
 fun GroupTitle.text(): String = when (this) {
     is GroupTitle.Letter -> letter
     is GroupTitle.Year -> year.toString()
-    is GroupTitle.Month -> {
-        val name = stringArrayResource(Res.array.months).getOrElse(month - 1) { "" }.replaceFirstChar { it.uppercase() }
-        if (year == now().year) name else "$name $year"
-    }
+    is GroupTitle.Month -> name(stringArrayResource(Res.array.months))
     GroupTitle.UnknownDate -> stringResource(Res.string.unknown_date)
     GroupTitle.NeverPlayed -> stringResource(Res.string.never_played)
+}
+
+/** The same where there is no screen. */
+suspend fun GroupTitle.name(): String = when (this) {
+    is GroupTitle.Letter -> letter
+    is GroupTitle.Year -> year.toString()
+    is GroupTitle.Month -> name(getStringArray(Res.array.months))
+    GroupTitle.UnknownDate -> getString(Res.string.unknown_date)
+    GroupTitle.NeverPlayed -> getString(Res.string.never_played)
+}
+
+private fun GroupTitle.Month.name(months: List<String>): String {
+    val name = months.getOrElse(month - 1) { "" }.replaceFirstChar { it.uppercase() }
+    return if (year == now().year) name else "$name $year"
 }
 
 val LibraryKind.title: StringResource
@@ -269,6 +284,7 @@ fun Message.text(): String = when (kind) {
     Message.Kind.NothingToPlay -> stringResource(Res.string.nothing_to_play)
     Message.Kind.PlaylistsNeedServer -> stringResource(Res.string.playlists_need_server)
     Message.Kind.AddedToPlaylist -> stringResource(Res.string.added_to, detail)
+    Message.Kind.NothingFound -> stringResource(Res.string.no_results, detail)
     Message.Kind.FromServer -> detail
 }
 
@@ -279,6 +295,14 @@ val PlayerNotice.text: StringResource
         PlayerNotice.Failed -> Res.string.playback_failed
         PlayerNotice.NoOutput -> Res.string.no_output
     }
+
+/** What a car or an assistant is told. The driver never has to look at the phone. */
+object Answers {
+    suspend fun notSignedIn(): String = getString(Res.string.not_signed_in)
+    suspend fun nothingToPlay(): String = getString(Res.string.nothing_to_play)
+    suspend fun nothingFound(words: String): String = getString(Res.string.no_results, words)
+    suspend fun about(notice: PlayerNotice): String = getString(notice.text)
+}
 
 suspend fun SubsonicError.text(): String = when (this) {
     is SubsonicError.InvalidServerUrl -> getString(Res.string.error_address)

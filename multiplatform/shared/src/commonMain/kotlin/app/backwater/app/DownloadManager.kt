@@ -2,6 +2,7 @@ package app.backwater.app
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,6 +53,26 @@ class DownloadManager(
     var failed by mutableStateOf(emptySet<String>())
         private set
 
+    /** Songs that did not arrive because the connection was lost. A song that the server refuses is not one of them. */
+    private var cutOff by mutableStateOf(emptySet<String>())
+    /** Songs that have arrived since there was last nothing to do. */
+    private var arrived by mutableIntStateOf(0)
+
+    /** What is on its way or waits for its turn. */
+    data class Work(val arrived: Int, val total: Int, val progress: Float)
+
+    /** Null when there is nothing left that could arrive now. */
+    val work: Work?
+        get() = progress.size.takeIf { it > 0 }?.let { left ->
+            val total = arrived + left
+            Work(arrived, total, ((arrived + progress.values.sum()) / total).coerceIn(0f, 1f))
+        }
+
+    /** Some songs can still arrive when the server is back. */
+    val isCutOff: Boolean get() = cutOff.isNotEmpty()
+    /** Bytes are coming in right now. */
+    val isMoving: Boolean get() = running.isNotEmpty()
+
     /** Where the server has a song. Null while nothing should be downloaded. */
     var source: (Song) -> Source? = { null }
     var onConversionRefused: () -> Unit = {}
@@ -75,10 +96,13 @@ class DownloadManager(
     private val running = mutableMapOf<String, Job>()
 
     suspend fun load() {
+        // A file that was not finished starts again from the beginning.
+        withContext(io) { files.listOrNull(folder).orEmpty().filter { it.name.endsWith(".part") }.forEach { files.discard(it) } }
         index = store.read(INDEX, DownloadIndex.serializer()) ?: DownloadIndex()
         for (song in store.read(JOBS, ListSerializer(Song.serializer())).orEmpty()) if (song.id !in index) {
             jobs[song.id] = song
             failed = failed + song.id
+            cutOff = cutOff + song.id
         }
     }
 
@@ -118,7 +142,9 @@ class DownloadManager(
             jobs[song.id] = song
             progress[song.id] = 0f
         }
-        failed = failed - songs.map { it.id }.toSet()
+        val ids = songs.map { it.id }.toSet()
+        failed = failed - ids
+        cutOff = cutOff - ids
         saveJobs()
         startNext()
     }
@@ -172,11 +198,28 @@ class DownloadManager(
         saveJobs()
     }
 
+    /** What has not arrived is not wanted any more. What is on the device stays. */
+    fun cancelUnfinished() {
+        val songs = jobs.values.toList()
+        if (songs.isEmpty()) return
+        // An album or a playlist that was asked for as a whole would bring them back.
+        var updated = index
+        for (album in songs.mapNotNull { it.albumId }.distinct()) updated = updated.unpinningAlbum(album)
+        for ((playlist, ids) in updated.playlistSongs) if (ids.any { it in jobs }) updated = updated.unpinningPlaylist(playlist)
+        val covers = updated.songs.values.mapNotNull { it.song.coverArt }.toSet() + updated.pinnedAlbums.values.mapNotNull { it.coverArt }
+        songs.forEach { forget(it.id) }
+        change(updated)
+        songs.mapNotNull { it.coverArt }.distinct().filter { it !in covers }.forEach(unpinCover)
+        saveJobs()
+    }
+
     private fun forget(songId: String) {
         running.remove(songId)?.cancel()
         progress.remove(songId)
         jobs.remove(songId)
         if (songId in failed) failed = failed - songId
+        if (songId in cutOff) cutOff = cutOff - songId
+        if (progress.isEmpty()) arrived = 0
     }
 
     /** Tries again what did not arrive, for example when the server is back. */
@@ -230,6 +273,7 @@ class DownloadManager(
             running.remove(song.id)
             jobs.remove(song.id)
             progress.remove(song.id)
+            arrived = if (progress.isEmpty()) 0 else arrived + 1
             change(index.adding(DownloadedSong(song, name, bytes, Clock.System.now())))
             song.coverArt?.let(pinCover)
             saveJobs()
@@ -241,10 +285,10 @@ class DownloadManager(
                 onConversionRefused()
                 if (source(song)?.isConverted == false) return startNext()
             }
-            fail(song)
+            fail(song, isCutOff = error.status in BUSY)
         } catch (_: IOException) {
             running.remove(song.id)
-            fail(song)
+            fail(song, isCutOff = true)
         }
         startNext()
     }
@@ -254,9 +298,11 @@ class DownloadManager(
         if (songId in running && (abs(shown - value) >= 0.02f || value >= 1)) progress[songId] = value.coerceAtLeast(0.01f)
     }
 
-    private fun fail(song: Song) {
+    private fun fail(song: Song, isCutOff: Boolean) {
         progress.remove(song.id)
         failed = failed + song.id
+        if (isCutOff) cutOff = cutOff + song.id
+        if (progress.isEmpty()) arrived = 0
     }
 
     private fun change(index: DownloadIndex) {
@@ -271,6 +317,8 @@ class DownloadManager(
 
     private companion object {
         const val AT_ONCE = 3
+        /** The server has too much to do, which passes. */
+        val BUSY = setOf(429, 502, 503, 504)
         const val INDEX = "downloads"
         const val JOBS = "downloads.unfinished"
     }

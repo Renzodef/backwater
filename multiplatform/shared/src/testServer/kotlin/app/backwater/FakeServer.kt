@@ -30,6 +30,8 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
     @Volatile var hasLyricsFailure = false
     /** The pause between the head of an answer and its content, in milliseconds. A server that converts a song makes one. */
     @Volatile var bodyDelay = 0L
+    /** How long a whole song takes to arrive, in milliseconds. */
+    @Volatile var songTime = 0L
     val port: Int = socket.localPort
     val address: String get() = "http://127.0.0.1:$port"
 
@@ -71,7 +73,7 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
             "duration":2,"suffix":"flac","bitRate":900,"size":${file("audio/$name").size},"replayGain":{"trackGain":-6.0,"trackPeak":0.9}$tag$heart}"""
     }
 
-    private val album = """"id":"al1","name":"Two Halves","artist":"Marea Bassa","artistId":"ar1","songCount":2,"duration":4,"created":"2026-01-01T10:00:00Z","coverArt":"c1""""
+    private val album = """"id":"al1","name":"Two Halves","artist":"Marea Bassa","artistId":"ar1","songCount":2,"duration":4,"created":"2026-01-01T10:00:00Z","coverArt":"c1","genre":"Folk""""
 
     private fun answer(exchange: Exchange) {
         val endpoint = exchange.target.substringBefore('?').substringAfterLast('/')
@@ -91,6 +93,13 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
         when (endpoint) {
             "getArtists" -> json(exchange, """"artists":{"index":[{"name":"M","artist":[{"id":"ar1","name":"Marea Bassa","albumCount":1}]}]}""")
             "getAlbumList2" -> json(exchange, """"albumList2":{"album":[${if (value("offset").ifEmpty { "0" } == "0") "{$album}" else ""}]}""")
+            "getArtist" -> json(exchange, """"artist":{"id":"ar1","name":"Marea Bassa","albumCount":1,"album":[{$album}]}""")
+            "getSongsByGenre" -> json(exchange, """"songsByGenre":{"song":[${song("s1")},${song("s2")}]}""")
+            "search3" -> {
+                val words = value("query").lowercase().split(' ')
+                val songs = listOf("s1" to "first half marea bassa", "s2" to "second half marea bassa").filter { (_, text) -> words.all { it in text } }
+                json(exchange, """"searchResult3":{"song":[${songs.joinToString(",") { song(it.first) }}]}""")
+            }
             "getAlbum" -> json(exchange, """"album":{$album,"song":[${song("s1")},${song("s2")}]}""")
             "getStarred2" -> json(exchange, """"starred2":{"song":[${starred.joinToString(",", transform = ::song)}]}""")
             "star", "unstar" -> {
@@ -146,7 +155,19 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
             exchange.output.flush()
             Thread.sleep(bodyDelay)
         }
-        exchange.output.write(body, from ?: 0, body.size - (from ?: 0))
+        val time = if (type.startsWith("audio/")) songTime else 0L
+        val pieces = if (time > 0) 40 else 1
+        val rest = body.size - (from ?: 0)
+        for (piece in 0 until pieces) {
+            // A server that stops leaves the caller with a part of the file.
+            if (time > 0 && socket.isClosed) return
+            val start = rest * piece / pieces
+            exchange.output.write(body, (from ?: 0) + start, rest * (piece + 1) / pieces - start)
+            if (time > 0) {
+                exchange.output.flush()
+                Thread.sleep(time / pieces)
+            }
+        }
     }
 
     override fun close() = socket.close()

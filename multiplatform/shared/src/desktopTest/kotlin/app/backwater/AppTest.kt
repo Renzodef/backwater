@@ -220,6 +220,66 @@ class AppTest {
     }
 
     @Test
+    fun downloadsTellHowFarTheyAreAndCanBeCancelled() = run {
+        val model = signedIn()
+        val album = model.library.albums.first()
+        assertNull(model.downloads.work)
+        server.songTime = 1_000
+        model.download(model.library.album("al1").songs.take(1))
+        until("the first song") { "s1" in model.downloads.index }
+        assertNull(model.downloads.work)
+        server.songTime = 20_000
+        model.downloads.remove(listOf("s1"))
+        model.download(album)
+        until("a part") { (model.downloads.work?.progress ?: 0f) > 0.05f }
+        assertEquals(2, model.downloads.work?.total)
+        assertEquals(0, model.downloads.work?.arrived)
+        assertTrue(model.downloads.isMoving)
+
+        model.downloads.cancelUnfinished()
+        assertNull(model.downloads.work)
+        assertFalse(model.downloads.isMoving || model.downloads.isCutOff)
+        assertTrue(model.downloads.failed.isEmpty() && model.downloads.index.pinnedAlbums.isEmpty())
+        model.syncNow()
+        assertNull(model.downloads.work, "They do not come back on their own")
+    }
+
+    @Test
+    fun aCancelledDownloadKeepsWhatHasArrived() = run {
+        val model = signedIn()
+        model.download(model.library.album("al1").songs.take(1))
+        until("the first song") { "s1" in model.downloads.index }
+        server.songTime = 20_000
+        model.download(model.library.albums.first())
+        until("a part") { (model.downloads.work?.progress ?: 0f) > 0.05f }
+        model.downloads.cancelUnfinished()
+        assertEquals(setOf("s1"), model.downloads.index.songs.keys)
+        assertEquals(DownloadState.None, model.downloads.state("s2"))
+    }
+
+    @Test
+    fun downloadsGoOnWhenTheServerIsBack() = run {
+        val model = signedIn()
+        val album = model.library.albums.first()
+        server.songTime = 20_000
+        model.download(album)
+        until("a part") { (model.downloads.work?.progress ?: 0f) > 0.05f }
+        server.close()
+        until("the end of the connection") { model.downloads.isCutOff && model.downloads.work == null }
+        assertEquals(DownloadState.Failed, model.downloads.state("s1"))
+
+        // Another start of the app, as after a restart of the phone.
+        val again = model()
+        again.start()
+        assertTrue(again.downloads.isCutOff || again.downloads.work != null)
+        server = newServer(server.port)
+        again.findServer()
+        until("download") { again.downloads.isDownloaded(album) }
+        assertFalse(again.downloads.isCutOff)
+        assertTrue(File(folder, "data/downloads").list().orEmpty().none { it.endsWith(".part") })
+    }
+
+    @Test
     fun heartsTouchedOfflineArriveLater() = run {
         val model = signedIn()
         val songs = model.library.album("al1").songs
