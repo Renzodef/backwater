@@ -14,8 +14,8 @@ left it. Tap the mini player to open the full player.
 There is no list of every song. Search finds any of them, and the ones you love
 are in [Favorites](#favorites).
 
-On an iPad and on a Mac the same screen sits beside a sidebar, with a player bar
-along the bottom and the search field in the toolbar.
+On an iPad and on a Mac it is the same screen. The player in the dock has more
+buttons there, and Settings is in the toolbar.
 
 ## Play history
 
@@ -85,8 +85,8 @@ changed while it is reachable.
 
 ## Search
 
-The search field is always at the bottom of the screen on an iPhone. On an iPad
-and a Mac it is in the toolbar, and ⌘F goes to it.
+The search field is always at the bottom of the screen. With a keyboard, ⌘F goes to
+it.
 
 Results appear as you type, in one list, best matches first. Backwater looks on
 the device at once and adds what your server finds a moment later. Accents do
@@ -110,7 +110,11 @@ to see it whole and large. Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
-  to jump there. Lyrics without timings are shown as plain text.
+  to jump there. Lyrics without timings are shown as plain text. If the words come
+  too soon or too late, tap the metronome and then **Earlier** or **Later**. Each tap
+  moves them by a tenth of a second, up to ten seconds. This applies to that song
+  only, also on CarPlay, and stays on the device. Tap the number to go back to the
+  original timing.
 - **Queue** shows what plays next. Swipe a song to remove it, or tap **Edit** to
   tick several and remove them, or move them to the top or to the end. While
   editing you can also drag rows. **Clear** empties the list.
@@ -244,7 +248,7 @@ further.
 | Offline mode | Shows and plays only what is on the device. |
 | Sync now | Reads the library again, and says when that last happened. |
 | Audio quality | Quality on Wi-Fi, on mobile data and for downloads. Fixed on **Original** when your server does not [convert music](#quality). |
-| Lyrics | Text size, and timing if the words come too soon or too late. The timing also applies to CarPlay. |
+| Size of the lyrics | How large the words are in the player. |
 | Even volume | On or off. See [below](#even-volume). |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
@@ -349,8 +353,7 @@ in a format the device cannot play, such as Ogg or Opus, do not play.
 
 ## On the Mac
 
-The Mac app has the same screen in a window with a sidebar for the library,
-downloads, favorites and your playlists. The **Playback** menu has keyboard
+The Mac app has the same screen in a window. The **Playback** menu has keyboard
 shortcuts:
 
 | Action | Shortcut |

@@ -53,7 +53,8 @@ public final class Player {
         /// Called every few seconds while music plays and enough of the current song is there.
         public var fetchAhead: () -> Void = {}
         public var volume: (Song) -> Float = { _ in 1 }
-        public var lyricsOffset: () -> TimeInterval = { 0 }
+        /// How much earlier the words of a song are wanted.
+        public var lyricsOffset: (Song) -> TimeInterval = { _ in 0 }
 
         public init() {}
     }
@@ -91,11 +92,15 @@ public final class Player {
     @ObservationIgnored private var startCount = 0
     @ObservationIgnored private var statusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     @ObservationIgnored private var trackTask: Task<Void, Never>?
+    @ObservationIgnored private var nextLine: Task<Void, Never>?
     @ObservationIgnored private var reconnection: Task<Void, Never>?
     @ObservationIgnored private var lastFetchAhead = Date.distantPast
     @ObservationIgnored private var lastPersist = Date.distantPast
     @ObservationIgnored private var pendingSeek: TimeInterval?
     @ObservationIgnored private static let fadeDuration: TimeInterval = 8
+    @ObservationIgnored private static let tickInterval: TimeInterval = 0.25
+    /// A line comes up a little early, so it is there when it is sung.
+    @ObservationIgnored private static let lyricsLead: TimeInterval = 0.15
     /// Seconds of silence without a connection before a later song that is on the device plays instead.
     @ObservationIgnored static var patience: TimeInterval = 20
     @ObservationIgnored static var fetchAheadDelay: TimeInterval = 5
@@ -105,7 +110,7 @@ public final class Player {
     public init() {
         engine.actionAtItemEnd = .advance
         engine.automaticallyWaitsToMinimizeStalling = true
-        timeObserver = engine.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
+        timeObserver = engine.addPeriodicTimeObserver(forInterval: CMTime(seconds: Self.tickInterval, preferredTimescale: 600), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.tick(time.seconds) }
         }
         observations.append(engine.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
@@ -302,6 +307,7 @@ public final class Player {
     public func seek(to time: TimeInterval) {
         let target = min(max(time, 0), max(clock.duration - 0.5, 0))
         clock.time = target
+        nextLine?.cancel()
         updateLyricIndex()
         guard engine.currentItem != nil else {
             pendingSeek = target
@@ -314,7 +320,7 @@ public final class Player {
 
     /// Jumps to a line of the lyrics, taking the user's timing correction into account.
     public func seek(toLyric start: TimeInterval) {
-        seek(to: start - hooks.lyricsOffset())
+        seek(to: start - lyricsOffset)
     }
 
     public func stop() {
@@ -389,8 +395,10 @@ public final class Player {
         engine.volume = volume
     }
 
-    /// The position in the lyrics: a little early, so a line is there when it is sung.
-    public var lyricTime: TimeInterval { clock.time + 0.15 + hooks.lyricsOffset() }
+    private var lyricsOffset: TimeInterval { currentSong.map(hooks.lyricsOffset) ?? 0 }
+
+    /// Where the music is right now. The clock only follows it four times a second.
+    var position: TimeInterval { engine.currentTime().seconds }
 
     public func lyricsTimingChanged() {
         updateLyricIndex()
@@ -681,6 +689,7 @@ public final class Player {
             return
         }
         updateLyricIndex()
+        awaitNextLine()
         submitIfNeeded(force: false)
         persist(force: false)
         // Not at once, so looking for something to hear does not fetch ten songs each time.
@@ -690,8 +699,20 @@ public final class Player {
         }
     }
 
-    private func updateLyricIndex() {
-        let index = lyrics?.lineIndex(at: lyricTime)
+    /// A line that starts before the next tick comes at its own moment, or moving the words by a tenth of a second would often change nothing.
+    private func awaitNextLine() {
+        nextLine?.cancel()
+        guard isPlaying, let wait = lyrics?.wait(at: clock.time + Self.lyricsLead + lyricsOffset), wait < Self.tickInterval else { return }
+        nextLine = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait), tolerance: .milliseconds(10))
+            guard let self, !Task.isCancelled, isPlaying, pendingSeek == nil, position.isFinite,
+                  let item = engine.currentItem, itemIDs[ObjectIdentifier(item)] == queue.current?.id else { return }
+            updateLyricIndex(at: position)
+        }
+    }
+
+    private func updateLyricIndex(at time: TimeInterval? = nil) {
+        let index = lyrics?.lineIndex(at: (time ?? clock.time) + Self.lyricsLead + lyricsOffset)
         if index != lyricIndex {
             lyricIndex = index
             onLyricLineChange?()
@@ -707,6 +728,7 @@ public final class Player {
     }
 
     private func trackChanged() {
+        nextLine?.cancel()
         lyricIndex = nil
         applyVolume()
         if let song = currentSong { hooks.report(song, false) }

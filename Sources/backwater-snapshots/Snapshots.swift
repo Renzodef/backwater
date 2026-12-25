@@ -83,6 +83,9 @@ enum Snapshots {
         await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch(); $0.toggle(.decade(1990)) }
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
+        await shot("43-align-lyrics", phone, dark: false, prepare: { model in
+            if let song = model.player.currentSong { model.setLyricsOffset(0.3, for: song) }
+        }) { $0.isNowPlayingPresented = true; $0.panel = .lyrics; $0.isAligningLyrics = true }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
         await shot("24-queue-edit", phone, dark: false, prepare: { model = $0 }) {
             $0.isNowPlayingPresented = true
@@ -90,7 +93,7 @@ enum Snapshots {
             $0.queueSelection = Set((model?.player.queue.upNext ?? []).dropFirst().prefix(2).map(\.id))
         }
         await shot("16-settings", CGSize(width: 460, height: 760), dark: false, content: .settings([])) { _ in }
-        for (index, page) in [SettingsPage.server, .quality, .lyrics, .downloads, .covers].enumerated() {
+        for (index, page) in [SettingsPage.server, .quality, .downloads, .covers].enumerated() {
             await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
         }
         await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }
@@ -109,7 +112,8 @@ enum Snapshots {
         await shot("31-mac-home-dark", desktop, dark: true, layout: .regular) { _ in }
         await shot("32-mac-album", desktop, dark: false, layout: .regular) { $0.path = [.album(album)] }
         await shot("35-mac-popular", desktop, dark: false, layout: .regular, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
-        await shot("33-mac-downloads", desktop, dark: true, layout: .regular) { $0.choose(.downloads) }
+        await shot("44-mac-search", desktop, dark: false, layout: .regular) { $0.requestSearch(); $0.browser.query = "ma" }
+        await shot("33-mac-downloads", desktop, dark: true, layout: .regular) { $0.toggle(.downloaded) }
         await shot("34-mac-now-playing", desktop, dark: false, layout: .regular) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
     }
 
@@ -134,7 +138,6 @@ enum Snapshots {
         if !signedOut { BackwaterPreview.furnish(model, hasHistory: hasHistory) }
         prepare(model)
         let router = Router()
-        router.layout = layout
         configure(router)
         let view: AnyView
         switch content {

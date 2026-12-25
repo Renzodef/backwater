@@ -180,17 +180,19 @@ struct ListingControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
             HStack(spacing: Theme.Space.standard) {
-                ListingMenu(listing: listing, onSize: onSize) {
-                    HStack(spacing: 6) {
-                        summary
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .accessibilityHidden(true)
+                if let order = model.orderTitle(for: listing.kind) {
+                    ListingMenu(listing: listing, onSize: onSize) {
+                        HStack(spacing: 6) {
+                            Text("\(Text(listing.count, format: .number)), \(Text(order))")
+                            Image(systemName: "chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkSoft)
+                        .frame(minHeight: 40)
+                        .contentShape(.rect)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkSoft)
-                    .frame(minHeight: 40)
-                    .contentShape(.rect)
                 }
                 Spacer(minLength: 0)
                 if listing.kind == .playlists, !model.isOffline {
@@ -203,12 +205,6 @@ struct ListingControls: View {
             ActiveFilters()
             DownloadsStatus()
         }
-    }
-
-    private var summary: Text {
-        let count = Text(listing.count, format: .number)
-        guard let order = model.orderTitle(for: listing.kind) else { return count }
-        return Text("\(count), \(Text(order))")
     }
 }
 
@@ -240,14 +236,14 @@ struct ListingBar: View {
             .menuIndicator(.hidden)
             .lineLimit(1)
             .layoutPriority(1)
-            ListingMenu(listing: listing, onSize: onSize) {
-                Group {
-                    if let order = model.orderTitle(for: listing.kind) { Text(order) } else { Text(listing.count, format: .number) }
+            if let order = model.orderTitle(for: listing.kind) {
+                ListingMenu(listing: listing, onSize: onSize) {
+                    Text(order)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkSoft)
+                        .lineLimit(1)
+                        .contentShape(.rect)
                 }
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkSoft)
-                .lineLimit(1)
-                .contentShape(.rect)
             }
             Spacer(minLength: 0)
         }

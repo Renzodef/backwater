@@ -107,7 +107,6 @@ final class Finder {
 struct ResultsView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
-    @Environment(\.layoutMode) private var layoutMode
     @State private var finder = Finder()
 
     private struct Request: Equatable {
@@ -119,8 +118,8 @@ struct ResultsView: View {
         let needle = router.browser.needle
         let input = model.finderInput(filters: router.browser.filters)
         ScrollView {
-            // While typing on a phone they are right above the keyboard.
-            if layoutMode == .regular || !router.isSearchFocused {
+            // While typing they are right above the field.
+            if !router.isSearchFocused {
                 ActiveFilters(isForSearch: true).padding(.top, Theme.Space.small)
             }
             LazyVStack(spacing: 0) {

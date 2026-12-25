@@ -55,13 +55,6 @@ extension Song {
     }
 }
 
-public enum SidebarItem: Hashable, Sendable {
-    case kind(LibraryKind)
-    case favorites
-    case downloads
-    case playlist(Playlist)
-}
-
 /// What the main screen shows: which part of the library, narrowed by filters or by a search.
 @MainActor
 @Observable
@@ -90,25 +83,23 @@ public enum NowPlayingPanel: Hashable, Sendable {
 public final class Router {
     public let browser = Browser()
     public var path: [Route] = []
-    public private(set) var sidebar: SidebarItem? = .kind(.albums)
-    public var columns: NavigationSplitViewVisibility = .automatic
     /// Where the main screen starts, for pictures of a page that is already scrolled.
     public var startOffset: CGFloat = 0
     public var isNowPlayingPresented = false
     public var panel: NowPlayingPanel = .artwork
     /// The ticked songs while the queue is being edited.
     public var queueSelection: Set<UUID>?
+    /// The buttons that move the words of the current song are open.
+    public var isAligningLyrics = false
     public var playlistPickerSongs: [Song]?
     public var isSettingsPresented = false
-    public var layout: LayoutMode = .compact
     /// Whether the search field has the keyboard. The field follows this, and this follows the field.
     var isSearchFocused = false
     /// Where the search began, to go back there when it is cancelled.
-    @ObservationIgnored private var beforeSearch: (path: [Route], sidebar: SidebarItem?, filters: Set<LibraryFilter>)?
+    @ObservationIgnored private var beforeSearch: (path: [Route], filters: Set<LibraryFilter>)?
 
     public init(kind: LibraryKind = .albums) {
         browser.kind = kind
-        sidebar = .kind(kind)
     }
 
     public func open(_ route: Route) {
@@ -126,55 +117,27 @@ public final class Router {
     /// Another part of the library with the same filters.
     public func show(_ kind: LibraryKind) {
         browser.kind = kind
-        if case .kind = sidebar { sidebar = .kind(kind) }
     }
 
     public func toggle(_ filter: LibraryFilter) {
         if browser.filters.remove(filter) == nil { browser.filters.insert(filter) }
-        leaveFilteredItem()
     }
 
     public func clearFilters() {
         browser.filters = []
-        leaveFilteredItem()
     }
 
-    /// The sidebar must not say Downloads once that filter is gone.
-    private func leaveFilteredItem() {
-        if sidebar == .downloads, !browser.filters.contains(.downloaded) { sidebar = .kind(browser.kind) }
-    }
-
-    public func choose(_ item: SidebarItem) {
-        sidebar = item
-        path.removeAll()
-        finishSearch()
-        switch item {
-        case .kind(let kind):
-            browser.kind = kind
-            browser.filters = []
-        case .downloads:
-            browser.filters = [.downloaded]
-        case .favorites, .playlist:
-            break
-        }
-    }
-
-    /// Wide windows keep the page until there is something to search for. A phone needs the room for the keyboard.
     public func requestSearch() {
         isNowPlayingPresented = false
-        if layout == .compact { beginSearch() }
+        beginSearch()
         isSearchFocused = true
     }
 
     /// Results take the place of whatever is open. Coming back to the field also comes back to them.
     func beginSearch() {
         if !browser.isSearching {
-            beforeSearch = (path, sidebar, browser.filters)
+            beforeSearch = (path, browser.filters)
             browser.isSearching = true
-        }
-        switch sidebar {
-        case .favorites, .playlist: sidebar = .kind(browser.kind)
-        default: break
         }
         path.removeAll()
     }
@@ -189,7 +152,6 @@ public final class Router {
         finishSearch()
         guard path.isEmpty, let origin, origin.filters == browser.filters else { return }
         path = origin.path
-        sidebar = origin.sidebar
     }
 
     /// Nothing of one account may show up in the next.
@@ -199,7 +161,6 @@ public final class Router {
         browser.filters = []
         browser.suggestions = []
         browser.kind = kind
-        sidebar = .kind(kind)
         isSearchFocused = false
         isSettingsPresented = false
         isNowPlayingPresented = false

@@ -255,7 +255,82 @@ struct LyricsPanel: View {
             LyricsScroll(lyrics: lyrics, currentIndex: model.player.lyricIndex, size: model.preferences.lyricsSize) {
                 model.player.seek(toLyric: $0)
             }
+            .overlay(alignment: .bottomTrailing) {
+                if lyrics.isSynced, let song = model.player.currentSong {
+                    LyricsAligner(song: song)
+                        .padding(.horizontal, Theme.Space.screen)
+                        .padding(.bottom, Theme.Space.tight)
+                }
+            }
         }
+    }
+}
+
+/// Moves the words of one song, for timings that were made for another recording of it.
+private struct LyricsAligner: View {
+    let song: Song
+
+    @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        let offset = model.preferences.lyricsOffset(for: song)
+        let isOpen = router.isAligningLyrics
+        HStack(spacing: 0) {
+            if isOpen {
+                step("Earlier", to: offset + 0.1)
+                Button { model.setLyricsOffset(0, for: song) } label: {
+                    HStack(spacing: Theme.Space.tight) {
+                        Text(verbatim: Self.shift(offset))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                        if offset != 0 { Image(systemName: "arrow.counterclockwise").font(.caption2.weight(.semibold)) }
+                    }
+                    .frame(minWidth: 72, minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(PressableStyle(scale: 0.96))
+                .disabled(offset == 0)
+                .accessibilityLabel("Original timing")
+                .accessibilityValue(Text(Self.title(offset)))
+                step("Later", to: offset - 0.1)
+            }
+            Button(isOpen ? "Done" : "Align lyrics", systemImage: isOpen ? "checkmark" : "metronome") {
+                withAnimation(Theme.Motion.settle) { router.isAligningLyrics.toggle() }
+            }
+            .buttonStyle(IconButtonStyle())
+            .foregroundStyle(offset == 0 || isOpen ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.accent))
+        }
+        .font(.subheadline.weight(.medium))
+        .lineLimit(1)
+        .chrome(in: .capsule, isInteractive: true, isOnArtwork: true)
+        .animation(Theme.Motion.quick, value: offset)
+        // What is moved next must not be another song by mistake.
+        .onChange(of: song.id) { router.isAligningLyrics = false }
+        .onDisappear { router.isAligningLyrics = false }
+    }
+
+    private func step(_ title: LocalizedStringKey, to offset: Double) -> some View {
+        Button { model.setLyricsOffset(offset, for: song) } label: {
+            Text(title)
+                .padding(.horizontal, Theme.Space.standard)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.94))
+        .buttonRepeatBehavior(.enabled)
+        .accessibilityValue(Text(Self.title(model.preferences.lyricsOffset(for: song))))
+    }
+
+    private static func title(_ offset: Double) -> LocalizedStringKey {
+        let seconds = abs(offset).formatted(.number.precision(.fractionLength(1)))
+        if offset == 0 { return "In time" }
+        return offset > 0 ? "\(seconds) s earlier" : "\(seconds) s later"
+    }
+
+    /// Less than nothing means that the words come before their time.
+    private static func shift(_ offset: Double) -> String {
+        (offset == 0 ? 0 : -offset).formatted(.number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))) + " s"
     }
 }
 

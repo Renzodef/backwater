@@ -26,7 +26,7 @@ extension ArtistSortKey {
 }
 
 extension AppModel {
-    /// The order in words, for the line under the title. Playlists come as the server lists them.
+    /// The order in words, for the line under the title. Playlists come as the server lists them, so there is nothing to choose.
     func orderTitle(for kind: LibraryKind) -> LocalizedStringKey? {
         switch kind {
         case .albums:

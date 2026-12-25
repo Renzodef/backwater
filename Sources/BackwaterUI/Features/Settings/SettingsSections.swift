@@ -221,42 +221,6 @@ struct SleepTimerStatus: View {
     }
 }
 
-struct LyricsSettings: View {
-    @Environment(AppModel.self) private var model
-
-    private var timing: LocalizedStringKey {
-        let offset = model.preferences.lyricsOffset
-        let seconds = abs(offset).formatted(.number.precision(.fractionLength(1)))
-        if abs(offset) < 0.05 { return "In time" }
-        return offset > 0 ? "\(seconds) s earlier" : "\(seconds) s later"
-    }
-
-    var body: some View {
-        @Bindable var preferences = model.preferences
-        let offset = Binding { preferences.lyricsOffset } set: { preferences.lyricsOffset = ($0 * 10).rounded() / 10 }
-        Form {
-            Section {
-                Picker("Text size", selection: $preferences.lyricsSize) {
-                    ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Stepper(value: offset, in: Preferences.lyricsOffsetRange, step: 0.1) {
-                    HStack {
-                        Text("Timing")
-                        Spacer()
-                        Text(timing)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } footer: {
-                Text("If the words come too soon or too late, for example over Bluetooth, move them here. It also applies to CarPlay.")
-            }
-        }
-        .settingsForm(title: "Lyrics")
-        .onChange(of: preferences.lyricsOffset) { model.player.lyricsTimingChanged() }
-    }
-}
-
 struct DownloadSettings: View {
     @Environment(AppModel.self) private var model
     @State private var confirmsFavorites = false

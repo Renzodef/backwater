@@ -142,7 +142,7 @@ import Testing
         model.player.stop()
     }
 
-    @Test func movesLyricsByTheChosenOffset() async throws {
+    @Test func movesTheWordsOfOneSong() async throws {
         let server = try await FakeServer()
         server.update { $0.songSeconds = 8 }
         let model = try await signedIn(server)
@@ -152,13 +152,32 @@ import Testing
         model.player.pause()
         model.player.seek(to: 0.5)
         #expect(model.player.lyricIndex == 0)
-        model.preferences.lyricsOffset = 1
-        model.player.lyricsTimingChanged()
+        model.setLyricsOffset(1, for: songs[1])
+        #expect(model.player.lyricIndex == 0)
+        model.setLyricsOffset(1, for: songs[0])
         #expect(model.player.lyricIndex == 1)
-        model.preferences.lyricsOffset = -1
+        model.setLyricsOffset(-1, for: songs[0])
         model.player.seek(toLyric: 1)
         #expect(abs(model.player.clock.time - 2) < 0.01)
         #expect(model.player.lyricIndex == 1)
+        model.player.stop()
+    }
+
+    @Test func aLineComesAtItsOwnMoment() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        let model = try await signedIn(server)
+        let songs = try await downloadedSongs(model)
+        // The second line is due between two ticks of the clock.
+        model.setLyricsOffset(-0.2, for: songs[0])
+        var changes: [TimeInterval] = []
+        model.player.onLyricLineChange = { if model.player.lyricIndex == 1 { changes.append(model.player.position) } }
+        model.player.play(songs)
+        #expect(await eventually { !changes.isEmpty })
+        let moment = try #require(changes.first)
+        #expect(moment >= 1.049 && moment < 1.15, "came at \(moment)")
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(changes.count == 1)
         model.player.stop()
     }
 

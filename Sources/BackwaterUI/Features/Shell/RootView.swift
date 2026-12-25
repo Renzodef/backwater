@@ -54,7 +54,6 @@ public struct BackwaterRootView: View {
         .tint(Theme.accent)
         .preferredColorScheme(scheme)
         .task { await model.start() }
-        .onChange(of: layout, initial: true) { _, value in router.layout = value }
         .onChange(of: model.phase) { _, phase in
             if phase == .signedOut { router.reset(kind: .albums) }
         }
@@ -79,13 +78,7 @@ struct ShellHost: View {
 
     var body: some View {
         @Bindable var router = router
-        Group {
-            if layoutMode == .compact {
-                CompactShell(namespace: namespace)
-            } else {
-                RegularShell(namespace: namespace)
-            }
-        }
+        Shell(namespace: namespace)
         #if os(iOS)
         .fullScreenCover(isPresented: $router.isNowPlayingPresented) {
             NowPlayingView()

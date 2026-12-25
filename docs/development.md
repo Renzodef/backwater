@@ -72,8 +72,8 @@ The widget and the watch app are drawn too, without the frame that the system pu
 around them.
 
 Two things do not render offscreen and are replaced or missing in these
-images: Liquid Glass surfaces, which are drawn as solid panels, and the Mac
-sidebar.
+images: Liquid Glass surfaces, which are drawn as solid panels, and the
+toolbar of a window.
 
 ## Translations
 

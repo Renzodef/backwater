@@ -44,8 +44,8 @@ louder than the music.
   once, without a switch that has no effect.
 - **Always another way.** Everything a pinch or a long press does is also in a
   menu, for VoiceOver, for a mouse, and for hands that do not pinch.
-- **iPad and Mac.** The same screen beside a sidebar, with a player bar along the
-  bottom.
+- **iPad and Mac.** The same single screen, without a sidebar that would only repeat
+  the titles. The player and the search field share the dock, as on the phone.
 - **The player is always dark** and takes its colours from the artwork.
 
 ## Accessibility

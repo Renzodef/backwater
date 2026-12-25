@@ -4,6 +4,10 @@ import SwiftUI
 /// The field under the thumb. It is always there, on every page.
 struct SearchField: View {
     @FocusState private var isFocused: Bool
+    #if os(macOS)
+    /// A Mac puts the cursor in the first field of a new window. Here that would open the search.
+    @State private var isReady = false
+    #endif
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -30,6 +34,13 @@ struct SearchField: View {
                 .accessibilityAddTraits(.isSearchField)
             #if os(iOS)
                 .textInputAutocapitalization(.never)
+            #else
+                .disabled(!isReady)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    isReady = true
+                }
+                .onExitCommand(perform: close)
             #endif
             #if os(iOS)
             Button(voice.isListening ? "Stop listening" : "Voice search", systemImage: voice.isListening ? "waveform" : "microphone", action: listen)
@@ -38,13 +49,9 @@ struct SearchField: View {
                 .symbolEffect(.variableColor.iterative, isActive: voice.isListening)
             #endif
             if browser.isSearching {
-                Button("Close search", systemImage: "xmark") {
-                    stopListening()
-                    isFocused = false
-                    router.cancelSearch()
-                }
-                .buttonStyle(IconButtonStyle(size: 44))
-                .foregroundStyle(Theme.inkSoft)
+                Button("Close search", systemImage: "xmark", action: close)
+                    .buttonStyle(IconButtonStyle(size: 44))
+                    .foregroundStyle(Theme.inkSoft)
             }
         }
         .padding(.leading, 18)
@@ -74,6 +81,12 @@ struct SearchField: View {
             Button("OK", role: .cancel) {}
         }
         #endif
+    }
+
+    private func close() {
+        stopListening()
+        isFocused = false
+        router.cancelSearch()
     }
 
     private func left() {

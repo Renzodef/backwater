@@ -2,7 +2,7 @@
 
 Every image shows an invented catalogue, generated for the documentation. They
 are rendered offscreen on a Mac, so the glass surfaces appear as solid panels.
-On a device the dock and the player bar are Liquid Glass.
+On a device the dock is Liquid Glass.
 
 ## Library, album, player and lyrics
 

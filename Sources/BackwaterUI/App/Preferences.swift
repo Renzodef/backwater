@@ -28,7 +28,7 @@ public enum CoverCacheLimit: Int, CaseIterable, Sendable {
 @MainActor
 @Observable
 public final class Preferences {
-    public static let lyricsOffsetRange = -3.0...3.0
+    static let lyricsOffsetRange = -10.0...10.0
 
     private let defaults: UserDefaults
 
@@ -49,8 +49,8 @@ public final class Preferences {
     /// Off until someone asks for it, because it is the only thing that talks to a service other than the server.
     public var popularSongs: Bool { didSet { defaults.set(popularSongs, forKey: "popularSongs") } }
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
-    /// Seconds. Positive values show the words earlier.
-    public var lyricsOffset: Double { didSet { defaults.set(lyricsOffset, forKey: "lyricsOffset") } }
+    /// Seconds by song id, for songs whose words do not fit the recording. Positive values show the words earlier.
+    private var lyricsOffsets: [String: Double] { didSet { defaults.set(lyricsOffsets, forKey: "lyricsOffsets") } }
     public var coverLimit: CoverCacheLimit { didSet { defaults.set(coverLimit.rawValue, forKey: "coverLimit") } }
     /// Whether the server can convert music. Nil until it has been asked.
     public var serverConverts: Bool? { didSet { defaults.set(serverConverts, forKey: "serverConverts") } }
@@ -82,7 +82,7 @@ public final class Preferences {
         evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
         popularSongs = defaults.bool(forKey: "popularSongs")
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
-        lyricsOffset = min(max(defaults.double(forKey: "lyricsOffset"), Self.lyricsOffsetRange.lowerBound), Self.lyricsOffsetRange.upperBound)
+        lyricsOffsets = defaults.dictionary(forKey: "lyricsOffsets") as? [String: Double] ?? [:]
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard
         // Before build 8 only a refusal was kept.
         serverConverts = defaults.object(forKey: "serverConverts") as? Bool ?? (defaults.object(forKey: "conversionRefused") == nil ? nil : false)
@@ -94,6 +94,21 @@ public final class Preferences {
         defaults.set(deviceTag, forKey: "deviceTag")
         // Until build 7 the rows above the library were arranged by hand.
         defaults.removeObject(forKey: "homeLayout")
+        // Until build 25 one correction moved the words of every song.
+        defaults.removeObject(forKey: "lyricsOffset")
+    }
+
+    public func lyricsOffset(for song: Song) -> Double { lyricsOffsets[song.id] ?? 0 }
+
+    /// In tenths of a second. Songs in time are not kept.
+    func setLyricsOffset(_ seconds: Double, for song: Song) {
+        let range = Self.lyricsOffsetRange
+        let offset = (min(max(seconds, range.lowerBound), range.upperBound) * 10).rounded() / 10
+        lyricsOffsets[song.id] = offset == 0 ? nil : offset
+    }
+
+    func forgetLyricsOffsets() {
+        lyricsOffsets = [:]
     }
 
     /// Another server may do what the last one could not.

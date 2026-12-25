@@ -22,6 +22,7 @@ import Testing
         #expect(!lyrics.isSynced)
         #expect(lyrics.lines.map(\.text) == ["one", "two"])
         #expect(lyrics.lineIndex(at: 10) == nil)
+        #expect(lyrics.wait(at: 10) == nil)
         #expect(Lyrics(lrc: "  \n ") == nil)
     }
 
@@ -32,6 +33,10 @@ import Testing
         #expect(lyrics.lineIndex(at: 9.99) == 0)
         #expect(lyrics.lineIndex(at: 10) == 1)
         #expect(lyrics.lineIndex(at: 500) == 2)
+        #expect(lyrics.wait(at: 0) == 5)
+        #expect(lyrics.wait(at: 9.5) == 0.5)
+        #expect(lyrics.wait(at: 10) == 5)
+        #expect(lyrics.wait(at: 15) == nil)
     }
 
     @Test func unsyncedServerLyricsWithEmbeddedTimestampsBecomeSynced() {

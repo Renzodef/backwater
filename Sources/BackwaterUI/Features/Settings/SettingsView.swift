@@ -50,7 +50,6 @@ public enum SettingsPage: Hashable, Sendable {
     case server
     case account
     case quality
-    case lyrics
     case downloads
     case covers
 }
@@ -72,7 +71,9 @@ public struct SettingsView: View {
                 ServerSection()
                 Section {
                     QualityRow()
-                    NavigationLink("Lyrics", value: SettingsPage.lyrics)
+                    Picker("Size of the lyrics", selection: $preferences.lyricsSize) {
+                        ForEach(LyricsSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
                     Toggle("Even volume", isOn: $preferences.evenVolume)
                 } footer: {
                     Text("Loud music is turned down, so you do not reach for the volume between one song and the next.")
@@ -113,7 +114,6 @@ public struct SettingsView: View {
                 case .server: ServerSettings(storage: storage, measure: measure, close: { dismiss() })
                 case .account: AccountEditor()
                 case .quality: QualitySettings()
-                case .lyrics: LyricsSettings()
                 case .downloads: DownloadSettings()
                 case .covers: CoverSettings(storage: storage, measure: measure)
                 }

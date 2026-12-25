@@ -471,6 +471,16 @@
         }
       }
     },
+    "Align lyrics": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allinea i testi"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "it": {
@@ -957,6 +967,16 @@
         }
       }
     },
+    "Earlier": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "it": {
@@ -1103,16 +1123,6 @@
         }
       }
     },
-    "If the words come too soon or too late, for example over Bluetooth, move them here. It also applies to CarPlay.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se le parole arrivano troppo presto o troppo tardi, per esempio via Bluetooth, spostale qui. Vale anche per CarPlay."
-          }
-        }
-      }
-    },
     "In time": {
       "localizations": {
         "it": {
@@ -1179,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ultimo ascolto"
+          }
+        }
+      }
+    },
+    "Later": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo"
           }
         }
       }
@@ -1747,6 +1767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Originale riproduce il file così com'è sul server. I formati che il dispositivo non legge vengono convertiti automaticamente."
+          }
+        }
+      }
+    },
+    "Original timing": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronia originale"
           }
         }
       }
@@ -2413,6 +2443,16 @@
         }
       }
     },
+    "Size of the lyrics": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimensione dei testi"
+          }
+        }
+      }
+    },
     "Sleep timer": {
       "localizations": {
         "it": {
@@ -2599,16 +2639,6 @@
         }
       }
     },
-    "Text size": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dimensione testo"
-          }
-        }
-      }
-    },
     "The %@s": {
       "localizations": {
         "it": {
@@ -2745,16 +2775,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questa canzone non è disponibile offline."
-          }
-        }
-      }
-    },
-    "Timing": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sincronia"
           }
         }
       }

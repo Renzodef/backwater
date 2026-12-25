@@ -54,45 +54,6 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(router.browser.filters == [.neverPlayed])
     }
 
-    @Test func theSidebarFollowsTheFilters() {
-        let router = Router()
-        router.choose(.downloads)
-        #expect(router.browser.filters == [.downloaded])
-        router.show(.artists)
-        #expect(router.sidebar == .downloads)
-        router.toggle(.downloaded)
-        #expect(router.sidebar == .kind(.artists))
-        router.show(.albums)
-        #expect(router.sidebar == .kind(.albums))
-        // Favorites are a playlist, not a filter on what was open before.
-        router.choose(.favorites)
-        #expect(router.browser.filters.isEmpty)
-        #expect(router.sidebar == .favorites)
-        router.browser.query = "n"
-        router.beginSearch()
-        #expect(router.sidebar == .kind(.albums))
-    }
-
-    @Test func aWideWindowKeepsThePageUntilThereIsText() {
-        let router = Router()
-        router.layout = .regular
-        let playlist = SidebarItem.playlist(Playlist(id: "p", name: "P"))
-        router.choose(playlist)
-        router.path = [album]
-        router.isNowPlayingPresented = true
-        router.requestSearch()
-        #expect(router.path == [album])
-        #expect(!router.isNowPlayingPresented)
-        router.browser.query = "n"
-        router.beginSearch()
-        #expect(router.path.isEmpty)
-        #expect(router.sidebar == .kind(.albums))
-        router.browser.query = ""
-        router.cancelSearch()
-        #expect(router.path == [album])
-        #expect(router.sidebar == playlist)
-    }
-
     @Test func forgetsEverythingWithTheAccount() {
         let router = Router()
         router.toggle(.genre("Jazz"))
@@ -104,7 +65,7 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(router.browser.filters.isEmpty)
         #expect(router.browser.query.isEmpty)
         #expect(!router.browser.isSearching)
-        #expect(router.sidebar == .kind(.artists))
+        #expect(router.browser.kind == .artists)
     }
 
     @Test func ignoresFiltersThatDoNotApply() {
@@ -130,6 +91,24 @@ private func date(_ year: Int, _ month: Int) -> Date {
         defaults.set(Data("{}".utf8), forKey: "homeLayout")
         _ = Preferences(defaults: defaults)
         #expect(defaults.object(forKey: "homeLayout") == nil)
+    }
+
+    @Test func movesTheWordsOfSingleSongs() {
+        let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
+        defaults.set(1.5, forKey: "lyricsOffset")
+        let song = Song(id: "s", title: "S")
+        let first = Preferences(defaults: defaults)
+        #expect(defaults.object(forKey: "lyricsOffset") == nil)
+        #expect(first.lyricsOffset(for: song) == 0)
+        for _ in 0..<3 { first.setLyricsOffset(first.lyricsOffset(for: song) - 0.1, for: song) }
+        #expect(first.lyricsOffset(for: song) == -0.3)
+        #expect(Preferences(defaults: defaults).lyricsOffset(for: song) == -0.3)
+        #expect(first.lyricsOffset(for: Song(id: "t", title: "T")) == 0)
+        first.setLyricsOffset(99, for: song)
+        #expect(first.lyricsOffset(for: song) == 10)
+        for _ in 0..<100 { first.setLyricsOffset(first.lyricsOffset(for: song) - 0.1, for: song) }
+        #expect(first.lyricsOffset(for: song) == 0)
+        #expect(defaults.dictionary(forKey: "lyricsOffsets")?.isEmpty == true)
     }
 
     @Test func keepsWhatIsKnownAboutConverting() {

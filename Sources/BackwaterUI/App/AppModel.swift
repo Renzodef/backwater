@@ -102,7 +102,7 @@ public final class AppModel {
             guard let self, preferences.evenVolume else { return 1 }
             return EvenVolume.volume(for: song, inAlbum: player.queue.isPlayingAlbum)
         }
-        player.hooks.lyricsOffset = { [weak self] in self?.preferences.lyricsOffset ?? 0 }
+        player.hooks.lyricsOffset = { [weak self] in self?.preferences.lyricsOffset(for: $0) ?? 0 }
         player.hooks.url = { [weak self] song in
             guard let self else { return nil }
             if let local = downloads.localURL(for: song) ?? songsAhead.file(for: song) { return local }
@@ -434,6 +434,7 @@ public final class AppModel {
         serverInfo = nil
         preferences.offlineMode = false
         preferences.lastSync = nil
+        preferences.forgetLyricsOffsets()
         lastSyncFailed = false
         syncFailures = 0
         isSignInRefused = false

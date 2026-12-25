@@ -44,11 +44,7 @@ extension Snapshots {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for shot in shots where device.shots.contains(shot.name) && (only.isEmpty || only.contains(where: shot.name.hasPrefix)) {
                 let view = screen(device.screen, dark: shot.dark, layout: device.layout, top: device.layout == .compact ? 18 : 0,
-                                  prepare: shot.prepare) { router in
-                    // The sidebar cannot be drawn off screen. An iPad held upright hides it as well.
-                    router.columns = .detailOnly
-                    shot.configure(router)
-                }
+                                  prepare: shot.prepare, configure: shot.configure)
                 guard let picture = await draw(view, size: device.screen, dark: shot.dark, scale: device.scale)?.cgImage else { continue }
                 let page = StorePage(caption: isItalian ? shot.caption.1 : shot.caption.0, picture: picture, canvas: device.canvas,
                                      width: device.width, corner: device.corner, captionSize: device.captionSize)

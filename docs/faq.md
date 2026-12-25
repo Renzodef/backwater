@@ -69,6 +69,11 @@ Lyrics scroll with the song only when your server has timings for them.
 Backwater shows what Navidrome returns: timed lyrics line by line, plain lyrics
 as text, and nothing when the server has none.
 
+### The lyrics are timed, but too early or too late. Can I fix that?
+
+Yes. The timings were probably made for another recording of the song. Tap the
+metronome in the lyrics, then **Earlier** or **Later**.
+
 ### The home network address does not connect. Why?
 
 - Allow the local network permission when the system asks. You can change it

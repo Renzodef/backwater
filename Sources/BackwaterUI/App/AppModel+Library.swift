@@ -97,6 +97,12 @@ enum AlbumStars: Equatable {
 }
 
 extension AppModel {
+    /// Shows the words of one song earlier or later, also in the car.
+    public func setLyricsOffset(_ seconds: Double, for song: Song) {
+        preferences.setLyricsOffset(seconds, for: song)
+        player.lyricsTimingChanged()
+    }
+
     /// Nil while the stars are turned off. Then nothing is asked.
     func popularSongs(of songs: [Song], on album: Album, recalculating: Bool = false) async -> AlbumStars? {
         guard preferences.popularSongs else { return nil }

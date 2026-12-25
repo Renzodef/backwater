@@ -1,19 +1,26 @@
 import BackwaterKit
 import SwiftUI
 
-struct CompactShell: View {
+/// The one screen of the app, the same on every device.
+struct Shell: View {
     let namespace: Namespace.ID
 
     @Environment(Router.self) private var router
-
-    init(namespace: Namespace.ID) {
-        self.namespace = namespace
-    }
+    @Environment(\.layoutMode) private var layoutMode
 
     var body: some View {
         @Bindable var router = router
         NavigationStack(path: $router.path) {
-            LibraryView().routeDestinations()
+            LibraryView()
+                .routeDestinations()
+                .toolbar {
+                    // On a phone it is on the page itself, where it takes no extra room.
+                    if layoutMode == .regular {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Settings", systemImage: "gearshape") { router.isSettingsPresented = true }
+                        }
+                    }
+                }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Dock(namespace: namespace)
@@ -29,11 +36,14 @@ struct Dock: View {
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.layoutMode) private var layoutMode
 
     var body: some View {
         let isTyping = router.isSearchFocused
-        let offer = isTyping ? nil : model.queueElsewhere
-        let showsPlayer = model.player.currentSong != nil && !isTyping && offer == nil
+        // On a phone the keyboard needs the room.
+        let isTight = isTyping && layoutMode == .compact
+        let offer = isTight ? nil : model.queueElsewhere
+        let showsPlayer = model.player.currentSong != nil && !isTight && offer == nil
         VStack(spacing: Theme.Space.medium) {
             if isTyping {
                 FilterStrip()
@@ -44,18 +54,26 @@ struct Dock: View {
                     ContinueRow(offer: offer)
                         .transition(.opacity)
                 } else if showsPlayer {
-                    MiniPlayer(namespace: namespace)
-                        .transition(.opacity)
-                    MiniProgress(clock: model.player.clock)
-                        .padding(.horizontal, Theme.Space.standard)
+                    if layoutMode == .compact {
+                        MiniPlayer(namespace: namespace)
+                            .transition(.opacity)
+                        MiniProgress(clock: model.player.clock)
+                            .padding(.horizontal, Theme.Space.standard)
+                    } else {
+                        PlayerBar(namespace: namespace)
+                            .transition(.opacity)
+                        Hairline()
+                            .padding(.horizontal, Theme.Space.screen)
+                    }
                 }
                 SearchField()
             }
             .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
             .padding(.horizontal, Theme.Space.medium)
         }
+        .frame(maxWidth: layoutMode == .compact ? .infinity : 880)
         .padding(.top, Theme.Space.small)
-        .padding(.bottom, isTyping ? Theme.Space.small : Theme.Space.tight)
+        .padding(.bottom, layoutMode == .regular ? Theme.Space.medium : isTyping ? Theme.Space.small : Theme.Space.tight)
         .animation(Theme.Motion.settle, value: showsPlayer)
         .animation(Theme.Motion.settle, value: offer)
         .animation(Theme.Motion.settle, value: isTyping)

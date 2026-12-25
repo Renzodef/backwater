@@ -80,6 +80,13 @@ public struct Lyrics: Codable, Hashable, Sendable {
         language = nil
     }
 
+    /// How long it takes until the next line. Nil after the last one.
+    public func wait(at time: TimeInterval) -> TimeInterval? {
+        let next = lineIndex(at: time).map { $0 + 1 } ?? 0
+        guard isSynced, lines.indices.contains(next), let start = lines[next].start else { return nil }
+        return start - time
+    }
+
     public func lineIndex(at time: TimeInterval) -> Int? {
         guard isSynced, !lines.isEmpty else { return nil }
         var low = 0
