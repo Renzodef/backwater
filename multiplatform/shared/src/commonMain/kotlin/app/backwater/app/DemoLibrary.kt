@@ -129,7 +129,13 @@ object DemoLibrary {
     )
 
     fun fill(model: AppModel, playing: Boolean = true) {
-        val library = model.library
+        fill(model.library)
+        model.showDemo(ServerProfile(remoteUrl = "https://music.example.org", username = "listener"), ServerInfo("1.16.1", "navidrome", "0.65.0", true))
+        if (playing) model.player.play(songs(albums[0]), startAt = 1, position = 47.0)
+    }
+
+    /** Only the lists, also over those of a real server. */
+    fun fill(library: Library) {
         library.artists = LibrarySort.artists(artists, SortChoice(ArtistSortKey.Name, true))
         library.albums = albums + archive
         library.recentlyPlayed = LibrarySort.albums(albums, SortChoice(AlbumSortKey.LastPlayed, false)).take(8)
@@ -156,7 +162,5 @@ object DemoLibrary {
         }
         library.showStarred((songs(albums[0]).take(3) + songs(albums[3]).take(2)).mapIndexed { index, song -> song.copy(starred = reference - index.days) })
         library.hasLoaded = true
-        model.showDemo(ServerProfile(remoteUrl = "https://music.example.org", username = "listener"), ServerInfo("1.16.1", "navidrome", "0.65.0", true))
-        if (playing) model.player.play(songs(albums[0]), startAt = 1, position = 47.0)
     }
 }

@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,7 +47,9 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -86,8 +87,8 @@ private fun Shell() {
     val router = LocalRouter.current
     val isCompact = LocalCompact.current
     val density = LocalDensity.current
-    var dock by remember { mutableIntStateOf(0) }
-    val bottom = with(density) { dock.toDp() }
+    // How much of the end of a page lies under the dock, the bar of the system and the keyboard.
+    var bottom by remember { mutableStateOf(0.dp) }
     Box(Modifier.fillMaxSize()) {
         // What lies under the player or the settings is not there for a screen reader.
         val covered = if (router.isPlayerOpen || router.settings.isNotEmpty()) Modifier.clearAndSetSemantics {} else Modifier
@@ -117,7 +118,7 @@ private fun Shell() {
             Arrangement.spacedBy(Space.small), Alignment.CenterHorizontally,
         ) {
             Toast()
-            Dock(Modifier.onSizeChanged { dock = it.height + with(density) { (Space.medium + Space.standard).roundToPx() } })
+            Dock(Modifier.onGloballyPositioned { dock -> bottom = with(density) { (dock.findRootCoordinates().size.height - dock.positionInRoot().y).toDp() } })
         }
         AnimatedVisibility(router.isPlayerOpen, enter = slideInVertically(tween(340)) { it }, exit = slideOutVertically(tween(280)) { it }) { NowPlaying() }
         AnimatedVisibility(

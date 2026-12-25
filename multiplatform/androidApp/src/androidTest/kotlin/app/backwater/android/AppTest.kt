@@ -2,6 +2,7 @@ package app.backwater.android
 
 import android.content.ComponentName
 import android.content.Intent
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,7 +11,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import app.backwater.FakeServer
+import app.backwater.app.DemoLibrary
 import app.backwater.app.KeystoreFile
+import app.backwater.core.LibraryKind
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.launch
@@ -95,6 +98,65 @@ class AppTest {
             picture("player")
             onMain { controls.release() }
             assertTrue(server.requests.any { it.startsWith("stream id=s1 ") })
+            pagesEndAboveTheDock()
+        }
+    }
+
+    /** The bar of the system and the keyboard lift the dock, and the end of a page has to follow. */
+    private fun pagesEndAboveTheDock() {
+        device.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1")
+        val router = app.router
+        onMain {
+            router.isPlayerOpen = false
+            DemoLibrary.fill(app.model.library)
+        }
+        for (kind in LibraryKind.entries) {
+            onMain { app.model.change { it.copy(libraryKind = kind) } }
+            assertEndIsClear("$kind") { router.library }
+        }
+        val pages = listOf<Pair<String, () -> Unit>>(
+            "album" to { router.open(DemoLibrary.albums.first { it.name == "Second Light" }) },
+            "artist" to { router.open(DemoLibrary.artists[1]) },
+            "playlist" to { router.open(DemoLibrary.playlists.first()) },
+        )
+        for ((name, open) in pages) {
+            onMain(open)
+            assertEndIsClear(name) { router.pages.last().list }
+            picture("end-$name")
+            onMain { router.back() }
+        }
+        val low = dockTop()
+        onMain { router.startSearch() }
+        until("typing") { router.isSearchFocused }
+        onMain { router.search("a") }
+        // The keyboard takes a while the first time.
+        val end = System.currentTimeMillis() + 15_000
+        while (dockTop() > low - 300 && System.currentTimeMillis() < end) Thread.sleep(200)
+        assertEndIsClear("results") { router.pages.last().list }
+        picture("end-results")
+        for ((name, open) in pages) {
+            onMain(open)
+            assertEndIsClear("$name from a search") { router.pages.last().list }
+            onMain { router.back() }
+        }
+    }
+
+    private fun dockTop(): Int = checkNotNull(device.wait(Until.findObject(By.res("dock")), 10_000)) { "There is no dock" }.visibleBounds.top
+
+    private fun assertEndIsClear(place: String, list: () -> LazyListState) {
+        until("$place has rows") { list().layoutInfo.totalItemsCount > 1 }
+        // A list learns how tall its rows are on the way, and the keyboard may still be moving.
+        repeat(4) {
+            onMain { list().requestScrollToItem(list().layoutInfo.totalItemsCount - 1) }
+            Thread.sleep(400)
+        }
+        val dock = dockTop()
+        onMain {
+            val layout = list().layoutInfo
+            val last = layout.visibleItemsInfo.last()
+            assertEquals(place, layout.totalItemsCount - 1, last.index)
+            val end = last.offset + last.size + layout.beforeContentPadding
+            assertTrue("$place ends at $end, under the dock at $dock", end <= dock)
         }
     }
 

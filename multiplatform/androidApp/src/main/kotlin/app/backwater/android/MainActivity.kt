@@ -7,7 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.view.WindowCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -37,7 +41,8 @@ class MainActivity : ComponentActivity() {
                 bars.isAppearanceLightStatusBars = !hasDarkTop
                 bars.isAppearanceLightNavigationBars = !hasDarkTop
             }
-            BackwaterApp(app.model, app.router)
+            // The tests on a phone find parts of the screen by their name.
+            Box(Modifier.semantics { testTagsAsResourceId = true }) { BackwaterApp(app.model, app.router) }
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -172,4 +174,66 @@ class UseTest {
         until("result") { onAllNodesWithText("Kōri Ensemble", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(router.pages.isEmpty())
     }
+
+    /** Goes to the end of a list, where the last row must come out from under the dock. */
+    private fun ComposeUiTest.assertEndIsClear(place: String, list: LazyListState) {
+        until("$place has rows") { list.layoutInfo.totalItemsCount > 1 }
+        // A list learns how tall its rows are on the way.
+        repeat(3) {
+            runOnUiThread { list.requestScrollToItem(list.layoutInfo.totalItemsCount - 1) }
+            waitForIdle()
+        }
+        val layout = list.layoutInfo
+        val last = layout.visibleItemsInfo.last()
+        assertEquals(layout.totalItemsCount - 1, last.index, place)
+        val end = last.offset + last.size + layout.beforeContentPadding
+        val dock = onNodeWithTag("dock").fetchSemanticsNode().boundsInRoot
+        assertTrue(dock.height > 40, "$place has no dock")
+        assertTrue(end <= dock.top, "$place ends at $end, under the dock at ${dock.top}")
+    }
+
+    private fun endsAreClear(width: Int, height: Int, isPhone: Boolean) = use(width, height, isPhone) { model, router ->
+        fun page() = router.pages.last().list
+        fun play() = runOnUiThread {
+            model.player.play(DemoLibrary.songs(DemoLibrary.albums.first()))
+            model.player.pause()
+        }
+        val open = listOf<Pair<String, () -> Unit>>(
+            "album" to { router.open(DemoLibrary.albums.first { it.name == "Second Light" }) },
+            "artist" to { router.open(DemoLibrary.artists[1]) },
+            "playlist" to { router.open(DemoLibrary.playlists.first()) },
+            "favorites" to { router.open(model.favorites) },
+        )
+        for (hasSong in listOf(false, true)) {
+            if (hasSong) play()
+            for (kind in LibraryKind.entries) {
+                runOnUiThread { model.change { it.copy(libraryKind = kind) } }
+                assertEndIsClear("$kind, song: $hasSong", router.library)
+            }
+            for ((name, action) in open) {
+                runOnUiThread(action)
+                assertEndIsClear("$name, song: $hasSong", page())
+                runOnUiThread { router.back() }
+            }
+        }
+        // While someone types there are filters above the search field.
+        onNode(hasSetTextAction()).performClick()
+        until("filters") { router.isSearchFocused && onAllNodesWithText("Jazz").fetchSemanticsNodes().isNotEmpty() }
+        assertEndIsClear("library with filters", router.library)
+        onNode(hasSetTextAction()).performTextInput("a")
+        until("results") { router.pages.lastOrNull() is Page.Search }
+        assertEndIsClear("results with filters", page())
+        for ((name, action) in open) {
+            runOnUiThread(action)
+            assertEndIsClear("$name from a search", page())
+            runOnUiThread { router.back() }
+            assertEndIsClear("results after $name", page())
+        }
+    }
+
+    @Test
+    fun pagesOfAPhoneEndAboveTheDock() = endsAreClear(390, 844, isPhone = true)
+
+    @Test
+    fun pagesOfAComputerEndAboveTheDock() = endsAreClear(1240, 800, isPhone = false)
 }

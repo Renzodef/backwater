@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -77,7 +78,7 @@ fun Dock(modifier: Modifier = Modifier) {
     val isTight = isTyping && isCompact
     val offer = if (isTight) null else model.queueElsewhere
     val song = if (isTight || offer != null) null else model.player.currentSong
-    Column(modifier.widthIn(max = 880.dp).padding(horizontal = Space.medium)) {
+    Column(modifier.testTag("dock").widthIn(max = 880.dp).padding(horizontal = Space.medium)) {
         AnimatedVisibility(isTyping, enter = fadeIn(), exit = fadeOut()) { FilterStrip() }
         Column(Modifier.fillMaxWidth().chrome(RoundedCornerShape(Radius.dock))) {
             AnimatedVisibility(offer != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) { Last(offer) { ContinueRow(it) } }
