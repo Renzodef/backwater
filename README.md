@@ -96,6 +96,14 @@ address of your server, your username and your password.
 
 No server at hand? Tap **Try the public demo server** on the first screen.
 
+## Android, Windows and Linux
+
+There is also a Backwater for Android phones, Windows and Linux, made from one
+Kotlin project in the folder [`multiplatform`](multiplatform). It has the same
+screens, songs without gaps, the equalizer, lyrics and downloads. It is a first
+version without a release: [this page](docs/multiplatform.md) says where to find
+the packages, what is missing and how to build it.
+
 ## Documentation
 
 | Guide | What it covers |
