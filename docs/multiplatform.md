@@ -79,6 +79,9 @@ key, made anew each time, so it does not install over a release.
   second starts after a tiny gap, because it would sound dull at that rate.
 - On Android, an AAC file that does not say where its sound ends can add up to 23
   milliseconds of silence. Files from iTunes and most stores do say it.
+- On Android 8, programs that look for music with the classes of the system
+  instead of the ones in the libraries of Google find an empty library. Android
+  tells an app who is asking only since version 9.
 - On Linux, the media keys need a session bus with a file, which desktops with
   systemd have.
 
@@ -163,6 +166,11 @@ rate is brought to the rate of the one before it, because the output of the
 system would have to be closed to change it. That is done with a windowed sinc
 filter, which keeps everything up to 20 kHz and leaves errors more than 100 dB
 below the music. The same recordings are played on an emulator for each build.
+
+Phones with Android 8.0 may have no decoder for FLAC, and a download keeps the
+format of the file on the server. Only on a phone without one, `FlacDecoder.kt`
+does that work before the sound reaches ExoPlayer. The tests compare its result
+with the checksum that every FLAC file carries.
 
 ### The build server
 

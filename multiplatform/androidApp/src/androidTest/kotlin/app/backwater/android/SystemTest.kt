@@ -14,6 +14,8 @@ import android.media.MediaMetadata
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
 import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -22,6 +24,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.media3.session.SessionToken
+import androidx.media3.session.legacy.MediaBrowserCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -42,9 +45,16 @@ import org.junit.runner.RunWith
 /** What a car, an assistant, the home screen and the download manager of Android do with the app. */
 @RunWith(AndroidJUnit4::class)
 class SystemTest : PhoneTest() {
-    /** Talks to the app with the classes of Android itself, as Android Auto does. */
-    private inner class Car : AutoCloseable {
-        private val connected = CompletableFuture<Unit>()
+    private interface Library {
+        val root: String
+        val token: android.media.session.MediaSession.Token
+        fun subscribe(id: String, answer: CompletableFuture<List<MediaBrowser.MediaItem>>)
+        fun unsubscribe(id: String)
+        fun disconnect()
+    }
+
+    /** The classes of Android itself. */
+    private inner class SystemLibrary(connected: CompletableFuture<Unit>) : Library {
         private val browser = onMain {
             MediaBrowser(
                 context, ComponentName(context, PlaybackService::class.java),
@@ -60,13 +70,78 @@ class SystemTest : PhoneTest() {
                 null,
             ).also { it.connect() }
         }
+        override val root get() = browser.root
+        override val token get() = browser.sessionToken
+
+        override fun subscribe(id: String, answer: CompletableFuture<List<MediaBrowser.MediaItem>>) = browser.subscribe(
+            id,
+            object : MediaBrowser.SubscriptionCallback() {
+                override fun onChildrenLoaded(parentId: String, children: MutableList<MediaBrowser.MediaItem>) {
+                    answer.complete(children)
+                }
+
+                override fun onError(parentId: String) {
+                    answer.completeExceptionally(IllegalStateException("Nothing in $parentId"))
+                }
+            },
+        )
+
+        override fun unsubscribe(id: String) = browser.unsubscribe(id)
+        override fun disconnect() = browser.disconnect()
+    }
+
+    /** The classes that apps bring along for old versions of Android. They say who is asking, which Android itself does only since version 9. */
+    private inner class OlderLibrary(connected: CompletableFuture<Unit>) : Library {
+        private val browser = onMain {
+            MediaBrowserCompat(
+                context, ComponentName(context, PlaybackService::class.java),
+                object : MediaBrowserCompat.ConnectionCallback() {
+                    override fun onConnected() {
+                        connected.complete(Unit)
+                    }
+
+                    override fun onConnectionFailed() {
+                        connected.completeExceptionally(IllegalStateException("No connection"))
+                    }
+                },
+                null,
+            ).also { it.connect() }
+        }
+        override val root get() = browser.root
+        override val token get() = browser.sessionToken.token
+
+        override fun subscribe(id: String, answer: CompletableFuture<List<MediaBrowser.MediaItem>>) = browser.subscribe(
+            id, Bundle(),
+            object : MediaBrowserCompat.SubscriptionCallback() {
+                override fun onChildrenLoaded(parentId: String?, children: MutableList<MediaBrowserCompat.MediaItem>?) {
+                    answer.complete(children.orEmpty().map { MediaBrowser.MediaItem(it.description.mediaDescription, it.flags) })
+                }
+
+                override fun onChildrenLoaded(parentId: String?, children: MutableList<MediaBrowserCompat.MediaItem>?, options: Bundle?) = onChildrenLoaded(parentId, children)
+
+                override fun onError(parentId: String?) {
+                    answer.completeExceptionally(IllegalStateException("Nothing in $parentId"))
+                }
+
+                override fun onError(parentId: String?, options: Bundle?) = onError(parentId)
+            },
+        )
+
+        override fun unsubscribe(id: String) = browser.unsubscribe(id)
+        override fun disconnect() = browser.disconnect()
+    }
+
+    /** Asks the app as Android Auto does. */
+    private inner class Car(isOlder: Boolean = Build.VERSION.SDK_INT < 28) : AutoCloseable {
+        private val connected = CompletableFuture<Unit>()
+        private val browser = if (isOlder) OlderLibrary(connected) else SystemLibrary(connected)
         val controls: MediaController
         /** A car shows them for a moment. */
         val errors = CopyOnWriteArrayList<String>()
 
         init {
             connected.get(20, TimeUnit.SECONDS)
-            controls = onMain { MediaController(context, browser.sessionToken) }
+            controls = onMain { MediaController(context, browser.token) }
             onMain {
                 controls.registerCallback(object : MediaController.Callback() {
                     override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -78,16 +153,7 @@ class SystemTest : PhoneTest() {
 
         fun inside(id: String = browser.root): List<MediaBrowser.MediaItem> {
             val answer = CompletableFuture<List<MediaBrowser.MediaItem>>()
-            val callback = object : MediaBrowser.SubscriptionCallback() {
-                override fun onChildrenLoaded(parentId: String, children: MutableList<MediaBrowser.MediaItem>) {
-                    answer.complete(children)
-                }
-
-                override fun onError(parentId: String) {
-                    answer.completeExceptionally(IllegalStateException("Nothing in $parentId"))
-                }
-            }
-            onMain { browser.subscribe(id, callback) }
+            onMain { browser.subscribe(id, answer) }
             return answer.get(20, TimeUnit.SECONDS).also { onMain { browser.unsubscribe(id) } }
         }
 
@@ -110,8 +176,16 @@ class SystemTest : PhoneTest() {
     private fun repeats() = onMain { app.model.player.setRepeat(RepeatMode.One) }
 
     @Test
-    fun aCarFindsAndPlaysTheLibrary() = signedIn {
-        Car().use { car ->
+    fun aCarFindsAndPlaysTheLibrary() {
+        assumeTrue(Build.VERSION.SDK_INT >= 28)
+        findsAndPlaysTheLibrary(isOlder = false)
+    }
+
+    @Test
+    fun aCarWithOlderClassesFindsAndPlaysTheLibrary() = findsAndPlaysTheLibrary(isOlder = true)
+
+    private fun findsAndPlaysTheLibrary(isOlder: Boolean) = signedIn {
+        Car(isOlder).use { car ->
             val sections = car.inside()
             assertEquals(listOf("Albums", "Artists", "Playlists"), sections.titles)
             assertTrue(sections.all { it.isBrowsable && !it.isPlayable })
@@ -293,6 +367,15 @@ class SystemTest : PhoneTest() {
         until("the album", 60) { app.model.downloads.isDownloaded(album) }
     }
 
+    private fun hasMobileData(): Boolean {
+        val networks = context.getSystemService(ConnectivityManager::class.java)
+        repeat(60) {
+            if (networks.getNetworkCapabilities(networks.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true) return true
+            Thread.sleep(500)
+        }
+        return false
+    }
+
     @Test
     fun downloadsUseMobileDataOnlyWhenTheyMay() = signedIn { server ->
         allowNotifications()
@@ -302,6 +385,8 @@ class SystemTest : PhoneTest() {
         until("the notification") { progress > 5 }
         try {
             shell("svc wifi disable")
+            // Not every emulator has a second network to change to.
+            assumeTrue(hasMobileData())
             until("mobile data") { app.model.isWaitingForWifi }
             until("the pause") { !app.model.downloads.isMoving && note == null }
             // Long enough for a transfer that ignores the setting.

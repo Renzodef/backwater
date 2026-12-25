@@ -24,7 +24,7 @@ import java.io.File
  * Plays with ExoPlayer. It only ever knows the song that plays and the one after it: the queue is the app's own.
  * ExoPlayer joins the two without a pause and skips the silence that MP3 and AAC files carry at their ends.
  */
-class AndroidAudioEngine(context: Context, userAgent: String) : AudioEngine, Player.Listener {
+class AndroidAudioEngine(context: Context, userAgent: String, decodesFlac: Boolean = !hasFlacDecoder) : AudioEngine, Player.Listener {
     val sound = SoundProcessor()
 
     val player: ExoPlayer = ExoPlayer.Builder(context, SoundRenderers(context, sound))
@@ -32,7 +32,7 @@ class AndroidAudioEngine(context: Context, userAgent: String) : AudioEngine, Pla
             DefaultMediaSourceFactory(
                 DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setUserAgent(userAgent).setConnectTimeoutMs(12_000).setReadTimeoutMs(30_000)),
                 // Music that the server converts on the way has no index and no length.
-                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true),
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setConstantBitrateSeekingAlwaysEnabled(true).let { if (decodesFlac) FlacExtractors(it) else it },
             ),
         )
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)

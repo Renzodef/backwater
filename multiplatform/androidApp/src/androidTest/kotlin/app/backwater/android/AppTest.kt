@@ -30,6 +30,8 @@ class AppTest : PhoneTest() {
             server.bodyDelay = 100
             openTheApp()
             signOut()
+            // An earlier run may have left another part of the library open.
+            onMain { app.model.change { it.copy(libraryKind = LibraryKind.Albums) } }
             assertTrue(device.wait(Until.hasObject(By.text("Backwater")), 20_000))
             picture("sign-in")
             var failure: Throwable? = null

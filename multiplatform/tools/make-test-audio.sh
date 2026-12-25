@@ -1,6 +1,7 @@
 #!/bin/sh
 # Makes the short recordings for the tests of the desktop sound engine: noise with a melody in it,
 # whole and cut in two. Needs ffmpeg. The results are in the repository, so tests run without it.
+# The files in flac/ are not made here. They were made once from tones and noise, with unusual formats.
 set -eu
 cd "$(dirname "$0")/../shared/src/desktopTest/resources/audio"
 cut=88211

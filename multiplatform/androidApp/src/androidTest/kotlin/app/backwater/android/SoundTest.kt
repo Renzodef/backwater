@@ -40,7 +40,7 @@ class SoundTest {
         instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun file(name: String) = File(context.cacheDir, "test-$name").also { file ->
+    private fun file(name: String) = File(context.cacheDir, "test-" + name.replace('/', '-')).also { file ->
         instrumentation.context.assets.open("audio/$name").use { source -> file.outputStream().use(source::copyTo) }
     }
 
@@ -49,14 +49,15 @@ class SoundTest {
     private var openings = 0
     private var rates = emptySet<Int>()
 
-    private fun play(vararg tracks: Track, equalizer: Equalizer = Equalizer()): Pair<ShortArray, List<String>> {
+    /** With [decodesFlac] the app does the work of the decoder that phones before Android 8.1 do not have. */
+    private fun play(vararg tracks: Track, equalizer: Equalizer = Equalizer(), from: Double = 0.0, decodesFlac: Boolean? = null): Pair<ShortArray, List<String>> {
         val parts = CopyOnWriteArrayList<ShortArray>()
         val events = CopyOnWriteArrayList<String>()
         openings = 0
         rates = emptySet()
         var engine: AndroidAudioEngine? = null
         instrumentation.runOnMainSync {
-            engine = AndroidAudioEngine(context, "Test").also {
+            engine = (if (decodesFlac == null) AndroidAudioEngine(context, "Test") else AndroidAudioEngine(context, "Test", decodesFlac)).also {
                 it.sound.tap = { samples, rate ->
                     parts += samples
                     rates = rates + rate
@@ -73,7 +74,7 @@ class SoundTest {
                     override fun onProblem(itemId: String, problem: PlaybackProblem) { events += "$problem $itemId" }
                     override fun onPlayingChanged(isPlaying: Boolean) = Unit
                 }
-                it.play(tracks[0], tracks.getOrNull(1), 0.0, true)
+                it.play(tracks[0], tracks.getOrNull(1), from, true)
             }
         }
         val end = System.currentTimeMillis() + 60_000
@@ -102,6 +103,35 @@ class SoundTest {
         assertEquals(listOf("advanced b.flac", "ended"), events)
         assertEquals(2 * CUT * 2, whole.size)
         assertTrue("The two halves are not the whole", whole.contentEquals(halves))
+    }
+
+    @Test
+    fun flacPlaysWithoutADecoderOfThePhone() {
+        val (whole, events) = play(track("whole.flac"), decodesFlac = true)
+        assertEquals(listOf("ended"), events)
+        assertEquals(2 * CUT * 2, whole.size)
+        assertTrue("The decoder of the phone hears something else", whole.contentEquals(play(track("whole.flac")).first))
+        assertTrue("The two halves are not the whole", whole.contentEquals(play(track("a.flac"), track("b.flac"), decodesFlac = true).first))
+
+        // From a place in the middle, and with another kind of file behind it.
+        val (rest) = play(track("whole.flac"), from = 3.0, decodesFlac = true)
+        // ExoPlayer begins with the next whole block.
+        assertTrue("${rest.size / 2} frames are left", 2 * CUT - 3 * 44_100 - rest.size / 2 in 0 until 4096)
+        assertTrue("The end is another one", rest.contentEquals(whole.copyOfRange(whole.size - rest.size, whole.size)))
+        val (mixed, order) = play(track("a.flac"), track("b.mp3"), decodesFlac = true)
+        assertEquals(listOf("advanced b.mp3", "ended"), order)
+        assertEquals(1, openings)
+        assertTrue(whole.copyOf(2 * CUT).contentEquals(mixed.copyOf(2 * CUT)))
+    }
+
+    /** More bits and more samples than usual, and fewer. */
+    @Test
+    fun unusualFlacPlaysWithoutADecoderOfThePhone() {
+        for ((name, frames) in listOf("flac/hires.flac" to 38_400, "flac/eight.flac" to 4_000)) {
+            val (sound, events) = play(track(name), decodesFlac = true)
+            assertEquals(listOf("ended"), events)
+            assertEquals(name, frames, sound.size / if (name == "flac/eight.flac") 1 else 2)
+        }
     }
 
     @Test
