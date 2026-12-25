@@ -65,8 +65,8 @@ key, made anew each time, so it does not install over a release.
   translates it, which the build server tries for each change.
 - On Android, a headset cannot start the music again after the system has closed
   the app, and downloads stop when the app is closed.
-- On Android, two songs with different sample rates can have a tiny gap between
-  them. On computers there is none.
+- On Android, music that follows a recording with fewer than 44,100 samples a
+  second starts after a tiny gap, because it would sound dull at that rate.
 - On Android, an AAC file that does not say where its sound ends can add up to 23
   milliseconds of silence. Files from iTunes and most stores do say it.
 - On Linux, the media keys need a session bus with a file, which desktops with
@@ -136,8 +136,11 @@ with the whole.
 
 On Android, ExoPlayer does the same with the decoders of the phone. The
 equalizer and the volume of each song sit between the decoder and the output,
-and change at the exact sample where a song begins. The same recordings are
-played on an emulator for each build.
+and change at the exact sample where a song begins. A song with another sample
+rate is brought to the rate of the one before it, because the output of the
+system would have to be closed to change it. That is done with a windowed sinc
+filter, which keeps everything up to 20 kHz and leaves errors more than 100 dB
+below the music. The same recordings are played on an emulator for each build.
 
 ### The build server
 

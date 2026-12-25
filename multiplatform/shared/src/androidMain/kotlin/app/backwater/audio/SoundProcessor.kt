@@ -45,8 +45,12 @@ class SoundProcessor : BaseAudioProcessor() {
     private var filter: EqualizerFilter? = null
     private var rate = 0
     private var channels = 0
-    private var floats = FloatArray(0)
+    private var resampler: Resampler? = null
+    /** What the output of the system was opened with. Null while it is closed. */
+    private var open: AudioProcessor.AudioFormat? = null
     private var shorts = ShortArray(0)
+    private var floats = FloatArray(0)
+    private var converted = FloatArray(0)
     private var forgets = false
 
     /** From this moment on the sound belongs to another song. */
@@ -66,14 +70,34 @@ class SoundProcessor : BaseAudioProcessor() {
         forgets = true
     }
 
+    /** Sound has gone to the output, which stays as it is from now on. */
+    internal fun opened() {
+        open = outputAudioFormat
+    }
+
+    internal fun closed() {
+        open = null
+    }
+
+    /**
+     * A song that follows another one comes out in the format of that one. The output of the system can only be
+     * changed by closing it, and that would be heard as a gap.
+     */
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         // Always in between, because the equalizer can be turned on at any time.
-        return inputAudioFormat
+        return open?.takeIf { joins(inputAudioFormat, it) } ?: inputAudioFormat
+    }
+
+    private fun joins(song: AudioProcessor.AudioFormat, open: AudioProcessor.AudioFormat): Boolean {
+        val hasRoom = song.channelCount == open.channelCount || (song.channelCount == 1 && open.channelCount == 2)
+        // After an old recording with few samples, music would sound dull. There the short gap is better.
+        val isGood = open.sampleRate >= GOOD_RATE || song.sampleRate <= open.sampleRate
+        return hasRoom && isGood && (song.sampleRate == open.sampleRate || Resampler.canConvert(song.sampleRate, open.sampleRate))
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        val format = inputAudioFormat
+        val format = outputAudioFormat
         if (filter == null || format.sampleRate != rate || format.channelCount != channels) {
             rate = format.sampleRate
             channels = format.channelCount
@@ -83,38 +107,65 @@ class SoundProcessor : BaseAudioProcessor() {
             filter?.reset()
         }
         forgets = false
+        val song = inputAudioFormat
+        resampler = if (song.sampleRate == rate || rate <= 0) null else Resampler(song.sampleRate, rate, song.channelCount)
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
-        val output = replaceOutputBuffer(size)
-        val filter = filter ?: return Unit.also { output.put(inputBuffer).flip() }
+        val filter = filter ?: return Unit.also { replaceOutputBuffer(size).put(inputBuffer).flip() }
         filter.set(equalizer)
         filter.setVolume(item?.let(volumes::get) ?: 1f, immediately = item != itemInFilter)
         itemInFilter = item
         val count = size / 2
-        if (filter.changesNothing) {
+        if (shorts.size < count) shorts = ShortArray(count)
+        if (filter.changesNothing && inputAudioFormat == outputAudioFormat) {
+            val output = replaceOutputBuffer(size)
+            tap?.let { inputBuffer.asShortBuffer().get(shorts, 0, count) }
             output.put(inputBuffer)
-        } else {
-            if (floats.size < count) {
-                floats = FloatArray(count)
-                shorts = ShortArray(count)
-            }
-            inputBuffer.asShortBuffer().get(shorts, 0, count)
-            inputBuffer.position(inputBuffer.limit())
-            for (index in 0 until count) floats[index] = shorts[index] / 32768f
-            filter.process(floats, 0, count / channels)
-            for (index in 0 until count) shorts[index] = (floats[index] * 32768f).roundToInt().coerceIn(-32768, 32767).toShort()
-            output.asShortBuffer().put(shorts, 0, count)
-            output.position(size)
+            output.flip()
+            tap?.invoke(shorts.copyOf(count), rate)
+            return
         }
+        if (floats.size < count) floats = FloatArray(count)
+        inputBuffer.asShortBuffer().get(shorts, 0, count)
+        inputBuffer.position(inputBuffer.limit())
+        for (index in 0 until count) floats[index] = shorts[index] / 32768f
+        val frames = count / inputAudioFormat.channelCount
+        val resampler = resampler ?: return finish(floats, frames, filter)
+        val room = resampler.room(frames)
+        if (converted.size < room) converted = FloatArray(room)
+        finish(converted, resampler.process(floats, frames, converted), filter)
+    }
+
+    /** The last samples of a song wait in the resampler for the ones that never come. */
+    override fun onQueueEndOfStream() {
+        val resampler = resampler ?: return
+        val filter = filter ?: return
+        val rest = FloatArray(resampler.room(0))
+        finish(rest, resampler.drain(rest), filter)
+    }
+
+    private fun finish(samples: FloatArray, frames: Int, filter: EqualizerFilter) {
+        if (frames == 0) return
+        var sound = samples
+        if (inputAudioFormat.channelCount < channels) {
+            sound = FloatArray(frames * channels) { samples[it / channels] }
+        }
+        if (!filter.changesNothing) filter.process(sound, 0, frames)
+        val count = frames * channels
+        if (shorts.size < count) shorts = ShortArray(count)
+        for (index in 0 until count) shorts[index] = (sound[index] * 32768f).roundToInt().coerceIn(-32768, 32767).toShort()
+        val output = replaceOutputBuffer(count * 2)
+        output.asShortBuffer().put(shorts, 0, count)
+        output.position(count * 2)
         output.flip()
-        tap?.let { tap ->
-            val copy = ShortArray(count)
-            output.duplicate().order(output.order()).asShortBuffer().get(copy)
-            tap(copy, rate)
-        }
+        tap?.invoke(shorts.copyOf(count), rate)
+    }
+
+    private companion object {
+        const val GOOD_RATE = 44_100
     }
 }
 
@@ -124,12 +175,18 @@ internal class SoundRenderers(context: Context, private val sound: SoundProcesso
         object : ForwardingAudioSink(DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(sound)).build()) {
             override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
                 sound.enter(presentationTimeUs)
-                return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+                return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount).also { sound.opened() }
             }
 
             override fun flush() {
                 sound.forget()
                 super.flush()
+                sound.closed()
+            }
+
+            override fun reset() {
+                super.reset()
+                sound.closed()
             }
         }
 

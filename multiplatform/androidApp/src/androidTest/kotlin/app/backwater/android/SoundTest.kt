@@ -1,5 +1,10 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package app.backwater.android
 
+import android.content.Intent
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.backwater.audio.AndroidAudioEngine
@@ -9,11 +14,17 @@ import app.backwater.audio.PlaybackProblem
 import app.backwater.audio.Track
 import app.backwater.core.Song
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -23,19 +34,38 @@ class SoundTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
+    /** Since Android 15 only an app that is on the screen, or has a service in front, may start to play. */
+    @Before
+    fun openTheApp() {
+        instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     private fun file(name: String) = File(context.cacheDir, "test-$name").also { file ->
         instrumentation.context.assets.open("audio/$name").use { source -> file.outputStream().use(source::copyTo) }
     }
 
     private fun track(name: String, volume: Float = 1f) = Track(name, Song(name, name), file = file(name).path, volume = volume)
 
+    private var openings = 0
+    private var rates = emptySet<Int>()
+
     private fun play(vararg tracks: Track, equalizer: Equalizer = Equalizer()): Pair<ShortArray, List<String>> {
         val parts = CopyOnWriteArrayList<ShortArray>()
         val events = CopyOnWriteArrayList<String>()
+        openings = 0
+        rates = emptySet()
         var engine: AndroidAudioEngine? = null
         instrumentation.runOnMainSync {
             engine = AndroidAudioEngine(context, "Test").also {
-                it.sound.tap = { samples, _ -> parts += samples }
+                it.sound.tap = { samples, rate ->
+                    parts += samples
+                    rates = rates + rate
+                }
+                it.player.addAnalyticsListener(object : AnalyticsListener {
+                    override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                        openings++
+                    }
+                })
                 it.setEqualizer(equalizer)
                 it.listener = object : AudioEngine.Listener {
                     override fun onAdvanced(itemId: String) { events += "advanced $itemId" }
@@ -117,6 +147,55 @@ class SoundTest {
         assertTrue(distance(whole, halves, 0, 2 * CUT) < 1)
     }
 
+    /** A recording of a tone that starts at its beginning. */
+    private fun tone(rate: Int, channels: Int = 2, seconds: Int = 2): Track {
+        val name = "tone-$rate-$channels.wav"
+        val size = rate * seconds * channels * 2
+        val bytes = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(channels.toShort())
+        bytes.putInt(rate).putInt(rate * channels * 2).putShort((channels * 2).toShort()).putShort(16).put("data".toByteArray()).putInt(size)
+        for (frame in 0 until rate * seconds) repeat(channels) { bytes.putShort((TONE_LEVEL * sin(2 * PI * TONE * frame / rate)).roundToInt().toShort()) }
+        File(context.cacheDir, "test-$name").writeBytes(bytes.array())
+        return Track(name, Song(name, name), file = File(context.cacheDir, "test-$name").path)
+    }
+
+    /** The largest difference from one tone that never stops, in a part around the join. */
+    private fun worst(sound: ShortArray, rate: Int, frames: IntRange) =
+        frames.maxOf { abs(sound[it * 2] - TONE_LEVEL * sin(2 * PI * TONE * it / rate)) }
+
+    @Test
+    fun songsWithDifferentRatesMeet() {
+        for ((first, second) in listOf(44_100 to 48_000, 48_000 to 44_100, 44_100 to 96_000)) {
+            val (sound, events) = play(tone(first), tone(second))
+            assertEquals(listOf("advanced tone-$second-2.wav", "ended"), events)
+            assertEquals("The output was opened again between $first and $second", 1, openings)
+            assertEquals(setOf(first), rates)
+            assertEquals("$first and $second", 4 * first, sound.size / 2)
+            // One sample missing or too much would already be a difference of more than a thousand here.
+            val difference = worst(sound, first, 0 until 4 * first)
+            // Where a recording begins or ends there is nothing on the other side to make new samples of.
+            val inside = worst(sound, first, 2 * first + 200 until 4 * first - 200)
+            assertTrue("$first and $second differ by $difference at most and by $inside inside", difference < 700 && inside < 3)
+        }
+    }
+
+    @Test
+    fun aSongWithOneChannelFollowsOneWithTwo() {
+        val (sound, events) = play(tone(44_100), tone(48_000, channels = 1))
+        assertEquals(listOf("advanced tone-48000-1.wav", "ended"), events)
+        assertEquals(1, openings)
+        assertEquals(4 * 44_100, sound.size / 2)
+        assertTrue(worst(sound, 44_100, 2 * 44_100 + 200 until 4 * 44_100 - 200) < 3)
+    }
+
+    @Test
+    fun musicAfterAnOldRecordingKeepsItsRate() {
+        val (sound) = play(tone(22_050), tone(44_100))
+        assertEquals(2, openings)
+        assertEquals(setOf(22_050, 44_100), rates)
+        assertEquals(2 * 22_050 + 2 * 44_100, sound.size / 2)
+    }
+
     @Test
     fun aFileThatIsNoSongIsReported() {
         val file = File(context.cacheDir, "test-text.mp3").apply { writeText("This is not music. ".repeat(500)) }
@@ -126,5 +205,7 @@ class SoundTest {
 
     private companion object {
         const val CUT = 88211
+        const val TONE = 1000.0
+        const val TONE_LEVEL = 10_000.0
     }
 }
