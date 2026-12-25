@@ -17,6 +17,7 @@ internal fun safeFileName(key: String): String =
 
 /** Values that are kept as small files. A file is either the old one or the new one, never half of it. */
 class Store(private val files: FileSystem, private val folder: Path, private val io: CoroutineDispatcher) {
+    /** Taken before the work moves to another thread. Values are written in the order in which they were given, so the last one stays. */
     private val lock = Mutex()
 
     private fun path(key: String): Path = folder / (safeFileName(key) + ".json")
@@ -33,8 +34,8 @@ class Store(private val files: FileSystem, private val folder: Path, private val
         null
     }
 
-    suspend fun <Value> write(key: String, serializer: KSerializer<Value>, value: Value) = withContext(io) {
-        lock.withLock {
+    suspend fun <Value> write(key: String, serializer: KSerializer<Value>, value: Value) = lock.withLock {
+        withContext(io) {
             try {
                 files.createDirectories(folder)
                 val target = path(key)
@@ -47,9 +48,9 @@ class Store(private val files: FileSystem, private val folder: Path, private val
         }
     }
 
-    suspend fun remove(key: String) = withContext(io) { lock.withLock { files.discard(path(key)) } }
+    suspend fun remove(key: String) = lock.withLock { withContext(io) { files.discard(path(key)) } }
 
-    suspend fun clear() = withContext(io) { lock.withLock { files.discard(folder) } }
+    suspend fun clear() = lock.withLock { withContext(io) { files.discard(folder) } }
 
     suspend fun size(): Long = withContext(io) { files.sizeOf(folder) }
 }
