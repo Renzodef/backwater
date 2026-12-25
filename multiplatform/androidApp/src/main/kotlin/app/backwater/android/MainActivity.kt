@@ -3,8 +3,10 @@ package app.backwater.android
 import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        keepTheFirstFieldQuiet()
         app.start(wantsDemo = intent.getBooleanExtra("demo", false))
         // Turning the phone makes the screen anew, but nobody has asked for anything again.
         if (savedInstanceState == null) answer(intent)
@@ -59,6 +62,15 @@ class MainActivity : ComponentActivity() {
             }
             // The tests on a phone find parts of the screen by their name.
             Box(Modifier.semantics { testTagsAsResourceId = true }) { BackwaterApp(app.model, app.router) }
+        }
+    }
+
+    /** Before Android 9 a new window gives the focus to its first field, which here would open the search and the keyboard. */
+    private fun keepTheFirstFieldQuiet() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return
+        findViewById<ViewGroup>(android.R.id.content).apply {
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
         }
     }
 

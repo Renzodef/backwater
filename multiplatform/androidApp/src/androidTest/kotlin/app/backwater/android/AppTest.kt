@@ -137,6 +137,21 @@ class AppTest : PhoneTest() {
     }
 
     @Test
+    fun opensOnTheLibraryAndNotInTheSearch() = signedIn {
+        openTheApp()
+        assertTrue(device.wait(Until.hasObject(By.descContains("Two Halves")), 10_000))
+        // The system hands out the focus a moment after the window has come up.
+        Thread.sleep(2_000)
+        picture("opened")
+        assertFalse(onMain { app.router.isSearchFocused })
+        // The field still answers.
+        onMain { app.router.startSearch() }
+        until("typing") { app.router.isSearchFocused }
+        onMain { app.router.closeSearch() }
+        until("the end of the search") { !app.router.isSearchFocused }
+    }
+
+    @Test
     fun theKeystoreKeepsASecret() {
         val file = File(context.noBackupFilesDir, "test-secret")
         val secrets = KeystoreFile(file, "test")
