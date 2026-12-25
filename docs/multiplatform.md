@@ -6,11 +6,11 @@ looks and works like the app for Apple devices, and it uses the same server, so
 playlists, favorites and the queue are the same everywhere. It shares no code
 with the Swift app: the logic was carried over, together with its tests.
 
-This is a first version. It has been tested by programs more than by people.
+This is still a test version. It has been tested by programs more than by people.
 
 ## Getting it
 
-Take the package for your system from the [test version 1.0.0](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.0.0).
+Take the package for your system from the [test version 1.1.0](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.1.0).
 There is no store page yet.
 
 | System | Package | How |
