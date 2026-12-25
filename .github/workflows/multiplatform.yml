@@ -175,7 +175,7 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -189,8 +189,11 @@ jobs:
           ls -l packages androidApp/build/outputs/apk/*
       - uses: actions/upload-artifact@v7
         with: { name: backwater-android, path: multiplatform/packages/*, compression-level: 0 }
-      - name: Try it on a phone
-        run: tools/try-on-emulator.sh
+      - name: Try it on a phone with Android 16
+        run: tools/try-on-emulator.sh 36
+      - name: Try it on a phone with Android 8
+        if: success() || failure()
+        run: tools/try-on-emulator.sh 26
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pictures-android, path: multiplatform/check, if-no-files-found: ignore }

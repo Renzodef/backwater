@@ -52,19 +52,29 @@ key, made anew each time, so it does not install over a release.
 - A server address and a home address, quality for Wi-Fi and mobile data, light
   and dark, English and Italian.
 - On Android: music in the background, the notification and the lock screen,
-  buttons on headsets and watches.
+  buttons on headsets and watches. After the app was closed, the play button of a
+  headset goes on with the last queue at the place where it stopped.
+- On Android: the library in Android Auto, with search. A song brings the rest of
+  its album or playlist along, and without a connection the car shows what is on
+  the phone.
+- On Android: "Play … on Backwater", said to the Google Assistant, with the name
+  of an album, an artist, a playlist, a song or a genre.
+- On Android: a widget for the home screen with the cover, play and next.
+- On Android: downloads that go on when the app is closed, with a notification
+  that shows how far they are and can cancel them. They start again by themselves
+  when the network or the server was gone.
 - On Windows: media keys, and the song with its cover in the panel next to the
   volume control.
 - On Linux: media keys and the player of the desktop, over MPRIS.
 
 ## What is missing
 
-- Voice assistants, widgets, watches and cars.
-  Android Auto is not supported.
+- An app for watches. The buttons of a watch control the music on the phone.
+- Voice assistants and widgets on Windows and Linux.
+- Android Auto and the Google Assistant were tried with programs that ask the same
+  questions, but not yet in a car or with a voice.
 - Packages made for ARM computers. Windows 11 on ARM runs the x64 package and
   translates it, which the build server tries for each change.
-- On Android, a headset cannot start the music again after the system has closed
-  the app, and downloads stop when the app is closed.
 - On Android, music that follows a recording with fewer than 44,100 samples a
   second starts after a tiny gap, because it would sound dull at that rate.
 - On Android, an AAC file that does not say where its sound ends can add up to 23
@@ -85,6 +95,17 @@ keeps the ones it trusts. On Windows that is "Trusted Root Certification
 Authorities", on Debian and Ubuntu `/usr/local/share/ca-certificates` followed by
 `sudo update-ca-certificates`, on Android the security settings. Backwater trusts
 what your system trusts.
+
+## Android Auto
+
+Android Auto hides apps that do not come from a store. To see Backwater in the
+car, open the settings of Android Auto on the phone, tap "Version" near the end
+and then "Version and permission info" ten times. After that, choose "Developer
+settings" in the menu and turn on "Unknown sources".
+
+The car shows albums, artists and playlists in the order that you chose in the
+app. A list with more than 300 entries becomes folders, with the letters, months
+or years of that order as names.
 
 ## Your account
 
@@ -116,7 +137,7 @@ cd multiplatform
 | `shared/src/androidMain` | Sound with Media3, the account in the Keystore, the network. |
 | `shared/src/desktopMain` | Sound with FFmpeg and Java Sound, files, the network. |
 | `shared/src/testServer` | A small music server for the tests of all systems. |
-| `androidApp` | The activity, the service that plays in the background, the icon. |
+| `androidApp` | The activity, the service that plays in the background and answers cars and assistants, the widget, downloads without the app, the icon. |
 | `desktopApp` | The window, MPRIS, the media keys of Windows and the packages. |
 | `desktopApp/windows` | A small C++ library, because Java cannot reach the media keys. Built along with the app on a computer with the C++ tools of Visual Studio. |
 | `ffmpeg` | Picks the four FFmpeg libraries that are needed for the system of the build. |
@@ -144,8 +165,10 @@ below the music. The same recordings are played on an emulator for each build.
 
 ### The build server
 
-The workflow runs the tests on Linux, Windows and an Android emulator, makes the
-packages, installs them and starts each one once. `Backwater --check <folder>
+The workflow runs the tests on Linux, Windows and on emulators with Android 8 and
+Android 16, makes the packages, installs them and starts each one once. On the
+emulators it also closes the app and lets a headset, the widget, an assistant and
+a car start it again. `Backwater --check <folder>
 <songs…>` is what it calls for that: the app opens with the invented library,
 takes two pictures of its window, decodes the songs, writes `report.txt` and
 leaves.

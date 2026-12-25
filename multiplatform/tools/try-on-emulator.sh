@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Runs the tests of the Android app on a new emulator and takes pictures of the invented library.
+# Use: try-on-emulator.sh <version of the Android API>
 # It is made for the build server: it creates an emulator of its own and must not be used on a computer with emulators in use.
 set -euo pipefail
 [ -n "${CI:-}" ] || { echo "Only for the build server"; exit 1; }
 cd "$(dirname "$0")/.."
 sdk=${ANDROID_HOME:?}
-image="system-images;android-36;default;x86_64"
+api=${1:?}
+image="system-images;android-$api;default;x86_64"
 tools="$sdk/cmdline-tools/latest/bin"
 export PATH="$tools:$sdk/platform-tools:$sdk/emulator:$PATH"
 export ANDROID_AVD_HOME=$HOME/.android/avd
-out=$PWD/check
+out=$PWD/check/android-$api
 mkdir -p "$out" "$ANDROID_AVD_HOME"
 
 # The computer lends its processor to the emulator. Without this it would take an hour.
@@ -41,8 +43,10 @@ adb shell settings put global transition_animation_scale 0
 app=app.backwater.music
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 adb install -r androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
-timeout 900 adb shell am instrument -w -r $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/tests.txt" | grep -vE 'INSTRUMENTATION_STATUS: (id|stream|numtests|current)=|STATUS_CODE'
+timeout 1200 adb shell am instrument -w -r $app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/tests.txt" | grep -vE 'INSTRUMENTATION_STATUS: (id|stream|numtests|current)=|STATUS_CODE'
 adb pull "/sdcard/Android/data/$app/files/." "$out/" || true
+
+ANDROID_SERIAL=emulator-5554 tools/try-closed-app.sh "$out" | tee "$out/closed.txt" || has_failed=1
 
 picture() { adb exec-out screencap -p > "$out/$1.png"; }
 adb shell am force-stop $app
@@ -63,3 +67,4 @@ picture release
 adb shell pidof $app > /dev/null || { echo "The app has crashed"; adb logcat -d -b crash; exit 1; }
 
 grep -q '^OK (' "$out/tests.txt" || { echo "The tests on the emulator have failed"; exit 1; }
+[ -z "${has_failed:-}" ] || { echo "The system could not start the closed app"; exit 1; }

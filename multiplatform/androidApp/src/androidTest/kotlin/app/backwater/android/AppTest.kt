@@ -1,16 +1,12 @@
 package app.backwater.android
 
 import android.content.ComponentName
-import android.content.Intent
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
-import app.backwater.FakeServer
 import app.backwater.app.DemoLibrary
 import app.backwater.app.KeystoreFile
 import app.backwater.core.LibraryKind
@@ -26,39 +22,14 @@ import org.junit.runner.RunWith
 
 /** The app as it is, on a phone, with a small server inside the test. */
 @RunWith(AndroidJUnit4::class)
-class AppTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = instrumentation.targetContext
-    private val app = context.applicationContext as BackwaterApplication
-    private val device = UiDevice.getInstance(instrumentation)
-
-    private fun <Value> onMain(action: () -> Value): Value {
-        var value: Value? = null
-        instrumentation.runOnMainSync { value = action() }
-        @Suppress("UNCHECKED_CAST")
-        return value as Value
-    }
-
-    private fun until(what: String, seconds: Int = 30, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + seconds * 1000
-        while (!onMain(condition)) {
-            check(System.currentTimeMillis() < end) { "Did not happen: $what" }
-            Thread.sleep(50)
-        }
-    }
-
-    private fun picture(name: String) {
-        device.waitForIdle()
-        device.takeScreenshot(File(context.getExternalFilesDir(null), "$name.png"))
-    }
-
+class AppTest : PhoneTest() {
     @Test
     fun signsInPlaysAndAnswersTheSystem() {
-        val files = instrumentation.context.assets
-        FakeServer { name -> files.open(name).use { it.readBytes() } }.use { server ->
+        newServer().use { server ->
             // Slow enough to show if anything waits for the network on the main thread, which Android punishes with a crash.
             server.bodyDelay = 100
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            openTheApp()
+            signOut()
             assertTrue(device.wait(Until.hasObject(By.text("Backwater")), 20_000))
             picture("sign-in")
             var failure: Throwable? = null

@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -54,12 +53,6 @@ class AndroidAudioEngine(context: Context, userAgent: String) : AudioEngine, Pla
     private fun item(track: Track): MediaItem = MediaItem.Builder()
         .setMediaId(track.itemId)
         .setUri(track.file?.let { Uri.fromFile(File(it)) } ?: Uri.parse(track.url.orEmpty()))
-        .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(track.song.title).setArtist(track.song.artist).setAlbumTitle(track.song.album)
-                // Not the address on the server: other apps can read this, and that one opens the account.
-                .setArtworkUri(track.song.coverArt?.let { Uri.Builder().scheme(COVER).authority("song").appendPath(it).build() })
-                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).setIsPlayable(true).setIsBrowsable(false).build(),
-        )
         .build()
 
     override fun play(track: Track, next: Track?, position: Double, isPlaying: Boolean) {
@@ -152,9 +145,8 @@ class AndroidAudioEngine(context: Context, userAgent: String) : AudioEngine, Pla
         }
     }
 
-    companion object {
-        const val COVER = "backwater-cover"
-        private val CONNECTION = setOf(
+    private companion object {
+        val CONNECTION = setOf(
             PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
             PlaybackException.ERROR_CODE_IO_UNSPECIFIED, PlaybackException.ERROR_CODE_TIMEOUT,
         )
