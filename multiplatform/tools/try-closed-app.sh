@@ -23,7 +23,8 @@ is_playing() {
   local sessions
   sessions=$(adb shell dumpsys media_session)
   sessions=${sessions#*package=$app}
-  [[ "${sessions:0:1500}" == *state=PLAYING* ]]
+  # Older versions of Android write a number.
+  [[ "${sessions:0:1500}" == *state=PLAYING* || "${sessions:0:1500}" == *'{state=3,'* ]]
 }
 expect_music() {
   for _ in $(seq 40); do

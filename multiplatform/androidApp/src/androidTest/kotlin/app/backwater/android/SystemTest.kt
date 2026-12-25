@@ -246,24 +246,31 @@ class SystemTest : PhoneTest() {
         assertNull(onMain { app.model.downloads.file(app.model.library.starred.first()) })
     }
 
-    @Test
-    fun downloadsGoOnBeforeAndroid14() {
+    private fun beforeAndroid14(test: () -> Unit) {
         DownloadKeeper.actsLikeAndroid13 = true
         try {
-            signedIn { server ->
-                allowNotifications()
-                server.songTime = 8_000
-                val album = onMain { app.model.visibleAlbums.first() }
-                onMain { app.model.download(album) }
-                until("the service") { DownloadService.isRunning && progress > 5 }
-                device.pressHome()
-                until("the album") { app.model.downloads.isDownloaded(album) }
-                until("the end") { !DownloadService.isRunning && note == null }
-            }
+            test()
         } finally {
             DownloadKeeper.actsLikeAndroid13 = false
         }
     }
+
+    @Test
+    fun downloadsGoOnBeforeAndroid14() = beforeAndroid14 {
+        signedIn { server ->
+            allowNotifications()
+            server.songTime = 8_000
+            val album = onMain { app.model.visibleAlbums.first() }
+            onMain { app.model.download(album) }
+            until("the service") { DownloadService.isRunning && progress > 5 }
+            device.pressHome()
+            until("the album") { app.model.downloads.isDownloaded(album) }
+            until("the end") { !DownloadService.isRunning && note == null }
+        }
+    }
+
+    @Test
+    fun downloadsUseMobileDataOnlyWhenTheyMayBeforeAndroid14() = beforeAndroid14(::downloadsUseMobileDataOnlyWhenTheyMay)
 
     @Test
     fun downloadsWaitForTheNetwork() = signedIn { server ->
@@ -340,7 +347,8 @@ class SystemTest : PhoneTest() {
 
             fun keep(name: String, width: Int, height: Int) {
                 show(width, height)
-                Thread.sleep(600)
+                // Before Android 12 the app draws the widget again for another size.
+                Thread.sleep(if (Build.VERSION.SDK_INT >= 31) 600 else 2_000)
                 File(context.getExternalFilesDir(null), "$name.png").outputStream().use { show(width, height).compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
 
@@ -357,7 +365,7 @@ class SystemTest : PhoneTest() {
             untilPlaying("s1")
             until("the song") { texts() == listOf("First half", "Marea Bassa") && button("Pause") != null }
             keep("widget-small", 160, 160)
-            assertNull("There is only room for one button", onMain { button("Next") })
+            until("room for one button") { button("Next") == null }
             keep("widget-low", 280, 110)
             keep("widget-medium", 330, 160)
             until("two buttons") { button("Next") != null }

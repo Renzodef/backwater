@@ -127,7 +127,8 @@ class DownloadKeeper(private val app: BackwaterApplication) {
                 // The user wants no connection now. When that ends, the keeper starts this again.
                 if (app.model.preferences.isOffline) return false
                 if (downloads.isMoving) silence = 0 else silence++
-                if (silence >= 180) return true
+                // With a network that may not be used, the job for later knows which one to wait for.
+                if (silence >= if (app.model.isWaitingForWifi) 5 else 180) return true
                 if (silence % 20 == 19) {
                     app.model.findServer()
                     downloads.startNext()
