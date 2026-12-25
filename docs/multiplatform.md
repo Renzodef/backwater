@@ -51,16 +51,16 @@ key, made anew each time, so it does not install over a release.
   and dark, English and Italian.
 - On Android: music in the background, the notification and the lock screen,
   buttons on headsets and watches.
+- On Windows: media keys, and the song with its cover in the panel next to the
+  volume control.
 - On Linux: media keys and the player of the desktop, over MPRIS.
 
 ## What is missing
 
 - Stars for popular songs, voice assistants, widgets, watches and cars.
   Android Auto is not supported.
-- Media keys on Windows. The keys of the keyboard work while the window is in
-  front: space plays and pauses, Ctrl with the arrows changes the song, Ctrl+F
-  searches, Ctrl+comma opens the settings and Esc goes back.
-- Packages for ARM computers.
+- Packages made for ARM computers. Windows 11 on ARM runs the x64 package and
+  translates it, which the build server tries for each change.
 - On Android, a headset cannot start the music again after the system has closed
   the app, and downloads stop when the app is closed.
 - On Android, two songs with different sample rates can have a tiny gap between
@@ -69,8 +69,20 @@ key, made anew each time, so it does not install over a release.
   milliseconds of silence. Files from iTunes and most stores do say it.
 - On Linux, the media keys need a session bus with a file, which desktops with
   systemd have.
-- On computers, a certificate that you made yourself has to be known to Java.
-  On Android, one that is installed on the phone is enough.
+
+## Keys
+
+While the window is in front, space plays and pauses, Ctrl with the arrows
+changes the song, Ctrl+F searches, Ctrl+comma opens the settings and Esc goes
+back. The media keys work from everywhere.
+
+## A certificate of your own
+
+If you made the certificate of your server yourself, install it where your system
+keeps the ones it trusts. On Windows that is "Trusted Root Certification
+Authorities", on Debian and Ubuntu `/usr/local/share/ca-certificates` followed by
+`sudo update-ca-certificates`, on Android the security settings. Backwater trusts
+what your system trusts.
 
 ## Your account
 
@@ -103,7 +115,8 @@ cd multiplatform
 | `shared/src/desktopMain` | Sound with FFmpeg and Java Sound, files, the network. |
 | `shared/src/testServer` | A small music server for the tests of all systems. |
 | `androidApp` | The activity, the service that plays in the background, the icon. |
-| `desktopApp` | The window, MPRIS and the packages. |
+| `desktopApp` | The window, MPRIS, the media keys of Windows and the packages. |
+| `desktopApp/windows` | A small C++ library, because Java cannot reach the media keys. Built along with the app on a computer with the C++ tools of Visual Studio. |
 | `ffmpeg` | Picks the four FFmpeg libraries that are needed for the system of the build. |
 | `tools` | Scripts for the build server, and the one that makes the recordings for the tests. |
 

@@ -137,7 +137,7 @@ class WindowsControlsTest {
             val answer = look.inputStream.bufferedReader(Charsets.UTF_8).readText()
             assertEquals(0, look.waitFor(), answer)
             println(answer)
-            assertContains(answer, Regex("Città di sale \\| Marea Bassa \\| Il sale sulle mani \\| Playing \\| cover \\d+ bytes \\| 200 s"))
+            assertContains(answer, Regex("Città di sale \\| Marea Bassa \\| Il sale sulle mani \\| Playing \\| cover [1-9]\\d* bytes \\| 200 s"))
             NativeControls.close(player)
         } finally {
             SwingUtilities.invokeAndWait { window?.dispose() }
