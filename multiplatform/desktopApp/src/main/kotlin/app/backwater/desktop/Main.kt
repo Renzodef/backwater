@@ -71,7 +71,7 @@ fun main(arguments: Array<String>) {
     var controls: AutoCloseable? = null
 
     application(exitProcessOnExit = false) {
-        val state = rememberWindowState(size = remember { size.read() }, position = WindowPosition.PlatformDefault)
+        val state = remember { size.read() }.let { rememberWindowState(size = it, position = remember { size.place(it) }) }
         var isLeaving by remember { mutableStateOf(false) }
         Window(
             onCloseRequest = {
@@ -105,8 +105,10 @@ fun main(arguments: Array<String>) {
                     override fun windowGainedFocus(event: WindowEvent) = model.setInUse(true)
                     override fun windowLostFocus(event: WindowEvent) = model.setInUse(false)
                 })
-                if (DesktopSystem.current == DesktopSystem.Linux) {
-                    controls = withContext(Dispatchers.IO) { Mpris.connect(model, scope, show) { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) } }
+                controls = when (DesktopSystem.current) {
+                    DesktopSystem.Linux -> withContext(Dispatchers.IO) { Mpris.connect(model, scope, show) { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) } }
+                    DesktopSystem.Windows -> WindowsControls.connect(model, scope, window.windowHandle)
+                    DesktopSystem.Mac -> null
                 }
                 check?.run(window, model, router, controls != null, ::exitApplication)
             }
@@ -122,11 +124,23 @@ fun main(arguments: Array<String>) {
 
 /** How large the window was the last time. */
 private class WindowSize(private val file: File) {
+    /** Without the bar of the system. */
+    private val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+
     fun read(): DpSize {
         val (width, height) = runCatching { file.readText().trim().split(' ').map(String::toInt) }.getOrNull()?.takeIf { it.size == 2 } ?: listOf(1120, 780)
-        // The bar of the system is not part of it.
-        val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
         return DpSize(width.coerceAtMost(screen.width).coerceAtLeast(380).dp, height.coerceAtMost(screen.height).coerceAtLeast(560).dp)
+    }
+
+    /**
+     * Systems move each new window a little to the right and down. One that nearly fills the screen would end behind the
+     * bar of the system, so it goes to the middle.
+     */
+    fun place(size: DpSize): WindowPosition {
+        val right = screen.width - size.width.value
+        val below = screen.height - size.height.value
+        if (right >= ROOM && below >= ROOM) return WindowPosition.PlatformDefault
+        return WindowPosition((screen.x + right.coerceAtLeast(0f) / 2).dp, (screen.y + below.coerceAtLeast(0f) / 2).dp)
     }
 
     fun write(size: DpSize) {
@@ -136,5 +150,9 @@ private class WindowSize(private val file: File) {
         } catch (_: IOException) {
             // Then it opens as large as at first.
         }
+    }
+
+    private companion object {
+        const val ROOM = 200
     }
 }

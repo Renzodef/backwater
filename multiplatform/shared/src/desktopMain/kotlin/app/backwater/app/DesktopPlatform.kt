@@ -76,7 +76,7 @@ class DesktopPlatform(
     cache: File = defaultCache,
     private val openOutput: (Int) -> PcmOutput = LineOutput::open,
 ) : Platform {
-    private val client = httpClient(version)
+    private val client = httpClient(version).trustingTheSystem()
     private val streams = File(cache, "streams")
 
     override val dataFolder: Path = data.toOkioPath()

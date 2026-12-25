@@ -121,7 +121,11 @@ jobs:
           $songs = "$PWD\shared\src\desktopTest\resources\audio"
           $run = Start-Process $app.FullName -ArgumentList "--check `"$PWD\check`" `"$songs\a.flac`" `"$songs\a.mp3`" `"$songs\a.m4a`"" -Wait -PassThru
           Get-Content check/report.txt
+          Add-Content $env:GITHUB_ENV "BACKWATER=$($app.FullName)"
           exit $run.ExitCode
+      - name: Press the media keys
+        shell: powershell
+        run: tools/try-media-keys.ps1 -App $env:BACKWATER -Picture "$PWD\check\panel.png"
       - uses: actions/upload-artifact@v7
         with: { name: backwater-windows, path: multiplatform/packages/*, compression-level: 0 }
       - uses: actions/upload-artifact@v7
@@ -134,6 +138,39 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: reports-windows, path: "multiplatform/*/build/reports" }
+
+  windows-arm:
+    name: Package on Windows for ARM
+    needs: windows
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: backwater-windows, path: multiplatform/packages }
+      # There is no FFmpeg for Java on these computers yet. Windows translates the app while it runs.
+      - name: Install and start
+        shell: pwsh
+        run: |
+          $package = (Get-Item packages/*.msi).FullName
+          $install = Start-Process msiexec -ArgumentList "/i `"$package`" /qn /l*v install.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 60; exit 1 }
+          $app = Get-ChildItem "$env:LOCALAPPDATA","$env:ProgramFiles" -Filter Backwater.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          $songs = "$PWD\shared\src\desktopTest\resources\audio"
+          $run = Start-Process $app.FullName -ArgumentList "--check `"$PWD\check`" `"$songs\a.flac`" `"$songs\a.mp3`" `"$songs\a.m4a`"" -Wait -PassThru
+          Get-Content check/report.txt
+          Add-Content $env:GITHUB_ENV "BACKWATER=$($app.FullName)"
+          exit $run.ExitCode
+      - name: Press the media keys
+        shell: powershell
+        run: tools/try-media-keys.ps1 -App $env:BACKWATER -Picture "$PWD\check\panel.png"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-windows-arm
+          path: |
+            multiplatform/check/*.png
+            multiplatform/check/report.txt
 
   android:
     name: Android

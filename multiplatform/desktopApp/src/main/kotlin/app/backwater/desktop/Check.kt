@@ -5,6 +5,7 @@ import app.backwater.audio.Decoder
 import app.backwater.audio.FileInput
 import app.backwater.ui.PlayerPanel
 import app.backwater.ui.Router
+import java.awt.GraphicsEnvironment
 import java.awt.Robot
 import java.awt.Window
 import java.io.File
@@ -33,6 +34,11 @@ class Check(val folder: File, private val songs: List<File>) {
     suspend fun run(window: Window, model: AppModel, router: Router, hasControls: Boolean, leave: () -> Unit) {
         folder.mkdirs()
         delay(4.seconds)
+        step("window") {
+            val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+            check(window.bounds in screen) { "${window.bounds} is not inside $screen" }
+            "${window.width} × ${window.height} at ${window.x}, ${window.y}"
+        }
         step("library") { picture(window, "library") }
         router.openPlayer()
         router.panel = PlayerPanel.Lyrics

@@ -6,7 +6,6 @@ import app.backwater.app.CoverDetail
 import app.backwater.core.PlayQueue
 import app.backwater.core.RepeatMode
 import java.io.File
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,15 +68,9 @@ class Mpris private constructor(
                     withContext(Dispatchers.IO) { send(Properties.PropertiesChanged(PATH, PLAYER, values, emptyList<String>())) }
                 }
             }
-            // The desktop counts by itself. It only needs to know about jumps.
-            var last = model.player.position
-            var lastTime = System.nanoTime()
-            snapshotFlow { model.player.position }.collect { position ->
-                val now = System.nanoTime()
-                val expected = last + if (model.player.isPlaying) (now - lastTime) / 1e9 else 0.0
-                last = position
-                lastTime = now
-                if (abs(position - expected) > 1.5) withContext(Dispatchers.IO) { send(MediaPlayer2Player.Seeked(PATH, micros(position))) }
+            model.player.onJumps {
+                val position = micros(model.player.position)
+                withContext(Dispatchers.IO) { send(MediaPlayer2Player.Seeked(PATH, position)) }
             }
         }
     }
