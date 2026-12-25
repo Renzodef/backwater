@@ -33,6 +33,8 @@ data class Preferences(
     val isOffline: Boolean = false,
     val reportsPlays: Boolean = true,
     val hasEvenVolume: Boolean = false,
+    /** Stars on the songs of an album that people play most. Off, because another service is asked for them. */
+    val showsPopularSongs: Boolean = false,
     val equalizer: Equalizer = Equalizer(),
     val theme: ThemeChoice = ThemeChoice.System,
     val lyricsSize: LyricsSize = LyricsSize.Standard,

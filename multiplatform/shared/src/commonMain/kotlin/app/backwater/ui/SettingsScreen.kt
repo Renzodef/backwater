@@ -275,10 +275,11 @@ private fun MainSettings() {
         ),
     )
     Group(
-        stringResource(Res.string.appearance),
+        stringResource(Res.string.appearance), stringResource(Res.string.popular_songs_text),
         rows = listOf(
             { ChoiceSetting(stringResource(Res.string.theme), ThemeChoice.entries, preferences.theme, { stringResource(it.title) }) { value -> model.change { it.copy(theme = value) } } },
             { ChoiceSetting(stringResource(Res.string.size_of_the_lyrics), LyricsSize.entries, preferences.lyricsSize, { stringResource(it.title) }) { value -> model.change { it.copy(lyricsSize = value) } } },
+            { SwitchSetting(stringResource(Res.string.popular_songs), preferences.showsPopularSongs) { value -> model.change { it.copy(showsPopularSongs = value) } } },
         ),
     )
     Group(
@@ -294,7 +295,7 @@ private fun MainSettings() {
     Column(Modifier.fillMaxWidth().padding(bottom = Space.large), horizontalAlignment = Alignment.CenterHorizontally) {
         val style = Theme.letters.footnote
         Line("Backwater ${model.platform.version}", style, Theme.colors.inkSoft)
-        TextButton(stringResource(Res.string.open_source), style = style) { model.platform.openLink("https://github.com/Renzodef/backwater") }
+        TextButton(stringResource(Res.string.open_source), style = style) { model.platform.openLink(AppModel.HOME_PAGE) }
         TextButton(stringResource(Res.string.licenses), style = style) { router.settings += SettingsPage.Licenses }
         Line(stringResource(Res.string.not_affiliated), style, Theme.colors.inkSoft)
     }

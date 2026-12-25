@@ -1,10 +1,12 @@
 package app.backwater.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -49,6 +52,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.backwater.app.AlbumStars
+import app.backwater.app.AppModel
 import app.backwater.app.CoverDetail
 import app.backwater.app.CoverSize
 import app.backwater.app.DownloadState
@@ -60,6 +65,7 @@ import app.backwater.core.AlbumSortKey
 import app.backwater.core.Artist
 import app.backwater.core.Formatting
 import app.backwater.core.LibrarySort
+import app.backwater.core.PopularSongs
 import app.backwater.core.Song
 import app.backwater.core.SongSortKey
 import app.backwater.core.SortChoice
@@ -76,11 +82,15 @@ import app.backwater.design.PlayingBars
 import app.backwater.design.ProgressRing
 import app.backwater.design.Radius
 import app.backwater.design.Space
+import app.backwater.design.Spinner
 import app.backwater.design.TextButton
 import app.backwater.design.Theme
 import app.backwater.design.pressable
 import app.backwater.design.softShadow
 import app.backwater.resources.*
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** A page above the library: the way back, a name that appears when the title has scrolled away, and the colors of its cover. */
@@ -130,7 +140,7 @@ private fun Tint(cover: String, scroll: () -> Float?) {
 /** One song. With a [number] it stands on its album, without one it shows its cover. */
 @Composable
 fun SongRow(
-    song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, number: Int? = null, showsArtist: Boolean = true, onAlbumPage: Boolean = false,
+    song: Song, onClick: () -> Unit, modifier: Modifier = Modifier, number: Int? = null, showsArtist: Boolean = true, onAlbumPage: Boolean = false, isPopular: Boolean = false,
     extra: (@Composable MenuScope.() -> Unit)? = null, end: (@Composable () -> Unit)? = null,
 ) {
     val model = LocalModel.current
@@ -153,6 +163,10 @@ fun SongRow(
             ) {
                 if (number != null) {
                     Box(Modifier.width(30.dp), Alignment.CenterStart) {
+                        // In the margin, so that the numbers stay in line.
+                        androidx.compose.animation.AnimatedVisibility(isPopular, Modifier.offset(x = (-13).dp), enter = fadeIn(), exit = fadeOut()) {
+                            Icon(Icons.StarFilled, stringResource(Res.string.popular), Modifier.size(12.dp), colors.accent)
+                        }
                         if (isCurrent) PlayingBars(player.isPlaying, colors.accent, Modifier.size(15.dp)) else Line(number.toString(), Theme.letters.number, colors.inkFaint)
                     }
                 } else {
@@ -241,8 +255,12 @@ fun AlbumPage(page: Page.OfAlbum, bottom: Dp) {
     val detail = page.detail
     val album = detail?.album ?: page.album
     val songs = detail?.songs.orEmpty()
+    // What to compare the songs by. Null while the stars are turned off.
+    val showsStars = model.preferences.showsPopularSongs
+    val comparison = remember(showsStars, album, songs) { if (showsStars) PopularSongs.comparison(songs, album) else null }
+    LaunchedEffect(page, songs.map { it.id }, comparison, showsStars, model.isOffline, page.recalculations) { findStars(model, page, album, songs) }
     PageFrame(page, album.name, bottom, album.coverArt) { width ->
-        item("header") { AlbumHeader(album, songs) }
+        item("header") { AlbumHeader(page, album, songs, comparison != null) }
         if (detail == null) {
             item("wait") {
                 if (page.hasFailed) Placeholder(Icons.NoConnection, stringResource(Res.string.album_unavailable), stringResource(Res.string.connect_for_album)) else LoadingRow()
@@ -254,7 +272,7 @@ fun AlbumPage(page: Page.OfAlbum, bottom: Dp) {
                     Eyebrow(stringResource(Res.string.disc, disc.first().discNumber ?: 1), Modifier.padding(start = Space.screen, top = Space.large, bottom = Space.small))
                 }
                 itemsIndexed(disc, { index, song -> "$index.${song.id}" }) { index, song ->
-                    SongRow(song, { model.play(songs, song) }, number = song.track ?: (index + 1), showsArtist = song.artist != album.artist, onAlbumPage = true)
+                    SongRow(song, { model.play(songs, song) }, number = song.track ?: (index + 1), showsArtist = song.artist != album.artist, onAlbumPage = true, isPopular = song.id in page.popular)
                 }
             }
         }
@@ -266,10 +284,51 @@ fun AlbumPage(page: Page.OfAlbum, bottom: Dp) {
     }
 }
 
+private suspend fun findStars(model: AppModel, page: Page.OfAlbum, album: Album, songs: List<Song>) {
+    if (songs.isEmpty()) return
+    val isAsked = page.recalculations != page.answeredRecalculations
+    page.answeredRecalculations = page.recalculations
+    page.starSearch = if (isAsked) StarSearch.Running else StarSearch.Finished
+    coroutineScope {
+        // Answers that are kept here come at once, and need no announcement.
+        val announcement = launch {
+            delay(400)
+            page.starSearch = StarSearch.Running
+        }
+        val found = model.popularSongs(songs, album, isAsked)
+        announcement.cancel()
+        page.starSearch = when (found) {
+            is AlbumStars.Songs -> StarSearch.Finished.also { page.popular = found.ids }
+            // The stars from before stay when there is no answer to compare them with.
+            is AlbumStars.Missing -> StarSearch.Stopped(found.reason).also { if (found.reason != AlbumStars.Reason.Unanswered) page.popular = emptySet() }
+            null -> StarSearch.Finished.also { page.popular = emptySet() }
+        }
+    }
+}
+
+/** That the stars are on their way, or why there are none. */
+@Composable
+private fun StarLine(page: Page.OfAlbum, align: Alignment) = AnimatedContent(page.starSearch, contentAlignment = align, transitionSpec = { fadeIn() togetherWith fadeOut() }) { search ->
+    val text = when (search) {
+        StarSearch.Finished -> return@AnimatedContent
+        StarSearch.Running -> Res.string.finding_stars
+        is StarSearch.Stopped -> if (page.popular.isNotEmpty()) Res.string.stars_not_updated else when (search.reason) {
+            AlbumStars.Reason.Unrecognized -> Res.string.stars_unrecognized
+            AlbumStars.Reason.TooFewPlays -> Res.string.stars_few_plays
+            AlbumStars.Reason.Offline -> Res.string.stars_offline
+            AlbumStars.Reason.Unanswered -> Res.string.stars_unanswered
+        }
+    }
+    Row(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(Space.small), Alignment.CenterVertically) {
+        if (search == StarSearch.Running) Spinner(size = 14.dp) else Icon(Icons.StarOff, null, Modifier.size(17.dp), Theme.colors.inkSoft)
+        Line(stringResource(text), Theme.letters.footnote, Theme.colors.inkSoft, maxLines = 2)
+    }
+}
+
 private fun newestFirst(albums: List<Album>) = LibrarySort.albums(albums, SortChoice(AlbumSortKey.Year, false))
 
 @Composable
-private fun AlbumHeader(album: Album, songs: List<Song>) {
+private fun AlbumHeader(page: Page.OfAlbum, album: Album, songs: List<Song>, hasComparison: Boolean) {
     val model = LocalModel.current
     val isCompact = LocalCompact.current
     val align = if (isCompact) Alignment.CenterHorizontally else Alignment.Start
@@ -287,6 +346,7 @@ private fun AlbumHeader(album: Album, songs: List<Song>) {
                 Line(album.artist.orEmpty(), Theme.letters.body.copy(fontSize = Theme.letters.subheading.fontSize), Theme.colors.accent)
             }
             Line(metaLine(album.year, if (songs.isEmpty()) album.songCount ?: 0 else songs.size, if (songs.isEmpty()) album.duration ?: 0 else songs.sumOf { it.duration ?: 0 }), Theme.letters.footnote, Theme.colors.inkSoft)
+            if (model.preferences.showsPopularSongs) StarLine(page, if (isCompact) Alignment.TopCenter else Alignment.TopStart)
         }
     }
     val actions = @Composable { modifier: Modifier ->
@@ -295,7 +355,13 @@ private fun AlbumHeader(album: Album, songs: List<Song>) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.large)) {
                 DownloadButton(songs, model.downloads.isComplete(songs), { model.downloads.remove(album); model.downloads.remove(songs.map { it.id }) }) { model.download(album) }
                 val menu = rememberMenu()
-                WithMenu(menu, { AlbumItems(album, onAlbumPage = true) }) { IconButton(Icons.More, stringResource(Res.string.more)) { menu.open() } }
+                WithMenu(menu, {
+                    AlbumItems(album, onAlbumPage = true)
+                    if (model.preferences.showsPopularSongs) {
+                        MenuSeparator()
+                        MenuItem(stringResource(Res.string.recalculate_stars), Icons.Star, isEnabled = hasComparison && !model.isOffline && page.starSearch != StarSearch.Running) { page.recalculations++ }
+                    }
+                }) { IconButton(Icons.More, stringResource(Res.string.more)) { menu.open() } }
             }
         }
     }

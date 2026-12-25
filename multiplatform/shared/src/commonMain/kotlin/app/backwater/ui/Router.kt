@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.backwater.app.AlbumStars
 import app.backwater.app.AppModel
 import app.backwater.core.Album
 import app.backwater.core.AlbumDetail
@@ -27,6 +28,13 @@ enum class PlayerPanel { Cover, Lyrics, Queue }
 
 enum class SettingsPage { Main, Server, Account, Quality, Equalizer, Downloads, Storage, Licenses }
 
+/** What the album page says about its stars. */
+sealed interface StarSearch {
+    data object Finished : StarSearch
+    data object Running : StarSearch
+    data class Stopped(val reason: AlbumStars.Reason) : StarSearch
+}
+
 /** A page above the library. It keeps what it has loaded, so that it is all there when someone comes back to it. */
 sealed class Page {
     val list = LazyListState()
@@ -36,6 +44,12 @@ sealed class Page {
         var detail by mutableStateOf<AlbumDetail?>(null)
         var hasFailed by mutableStateOf(false)
         var related by mutableStateOf(emptyList<Album>())
+        /** The songs with a star. */
+        var popular by mutableStateOf(emptySet<String>())
+        var starSearch by mutableStateOf<StarSearch>(StarSearch.Finished)
+        /** Goes up when the stars are asked for from the menu. */
+        var recalculations by mutableIntStateOf(0)
+        var answeredRecalculations = 0
     }
 
     class OfArtist(val artist: Artist) : Page() {

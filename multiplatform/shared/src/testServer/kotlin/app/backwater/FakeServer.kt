@@ -21,6 +21,8 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
     @Volatile var password = "secret"
     @Volatile var starred = listOf("s1")
     @Volatile var converts = true
+    /** Whether the files say which recording they are. */
+    @Volatile var isTagged = true
     /** The words of every song. A line without a time makes all of them plain text. */
     @Volatile var lyrics: List<Pair<Int?, String>> = listOf(0 to "The harbour keeps its breath")
     /** How long the server thinks about the words, in milliseconds. */
@@ -63,9 +65,10 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
 
     private fun song(id: String): String {
         val (title, name) = if (id == "s1") "First half" to "a.flac" else "Second half" to "b.flac"
+        val tag = if (isTagged) ""","musicBrainzId":"00000000-0000-4000-8000-00000000000${id.last()}"""" else ""
         val heart = if (id in starred) ""","starred":"2026-01-0${id.last()}T10:00:00Z"""" else ""
         return """{"id":"$id","title":"$title","album":"Two Halves","albumId":"al1","artist":"Marea Bassa","artistId":"ar1","track":${id.last()},"coverArt":"c1",
-            "duration":2,"suffix":"flac","bitRate":900,"size":${file("audio/$name").size},"replayGain":{"trackGain":-6.0,"trackPeak":0.9}$heart}"""
+            "duration":2,"suffix":"flac","bitRate":900,"size":${file("audio/$name").size},"replayGain":{"trackGain":-6.0,"trackPeak":0.9}$tag$heart}"""
     }
 
     private val album = """"id":"al1","name":"Two Halves","artist":"Marea Bassa","artistId":"ar1","songCount":2,"duration":4,"created":"2026-01-01T10:00:00Z","coverArt":"c1""""

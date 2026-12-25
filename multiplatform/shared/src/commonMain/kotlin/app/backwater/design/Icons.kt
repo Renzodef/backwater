@@ -59,6 +59,10 @@ object Icons {
     val Heart by icon("Heart") { line(HEART) }
     val HeartFilled by icon("HeartFilled") { solid(HEART, 1.2f) }
     val HeartOff by icon("HeartOff") { line(HEART); line("M4.4,3.8 L19.6,20.2") }
+    private const val STAR = "M12,4.4 L14.3,9.2 L19.6,9.9 L15.7,13.5 L16.7,18.7 L12,16.2 L7.3,18.7 L8.3,13.5 L4.4,9.9 L9.7,9.2z"
+    val Star by icon("Star") { line(STAR) }
+    val StarFilled by icon("StarFilled") { solid(STAR, 1.2f) }
+    val StarOff by icon("StarOff") { line(STAR); line("M4.4,3.8 L19.6,20.2") }
     val Note by icon("Note") {
         line("M9.4,17.2V6.2L18.6,4.4V15.2")
         dot(7.2f, 17.2f, 2.5f)

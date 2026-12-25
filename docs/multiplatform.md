@@ -46,6 +46,8 @@ key, made anew each time, so it does not install over a release.
 - Lyrics that follow the server: the copy on the device shows at once, and better
   words take its place when the song starts. New times also end the correction
   that was made for the old ones.
+- Stars beside the most played songs of an album, off at first. They work like
+  [on Apple devices](using-backwater.md#popular-songs).
 - Downloads, offline mode, and up to ten songs fetched ahead.
 - A server address and a home address, quality for Wi-Fi and mobile data, light
   and dark, English and Italian.
@@ -57,7 +59,7 @@ key, made anew each time, so it does not install over a release.
 
 ## What is missing
 
-- Stars for popular songs, voice assistants, widgets, watches and cars.
+- Voice assistants, widgets, watches and cars.
   Android Auto is not supported.
 - Packages made for ARM computers. Windows 11 on ARM runs the x64 package and
   translates it, which the build server tries for each change.

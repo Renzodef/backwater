@@ -91,6 +91,8 @@ data class Song(
     val replayGain: ReplayGain? = null,
     /** When the song got its heart. */
     @Serializable(InstantSerializer::class) val starred: Instant? = null,
+    /** The recording in the tags of the file. */
+    val musicBrainzId: String? = null,
 )
 
 @Serializable

@@ -12,11 +12,14 @@ import app.backwater.core.Artist
 import app.backwater.core.ArtistDetail
 import app.backwater.core.ArtistInfo
 import app.backwater.core.LibrarySort
+import app.backwater.core.ListenBrainz
+import app.backwater.core.ListenCounts
 import app.backwater.core.Lyrics
 import app.backwater.core.PendingAction
 import app.backwater.core.PendingActions
 import app.backwater.core.Playlist
 import app.backwater.core.PlaylistDetail
+import app.backwater.core.PopularSongs
 import app.backwater.core.SearchResults
 import app.backwater.core.Song
 import app.backwater.core.SortChoice
@@ -45,8 +48,16 @@ data class Message(val kind: Kind, val detail: String = "") {
 
 private val SubsonicError.isConnection: Boolean get() = this is SubsonicError.Unreachable || this is SubsonicError.Http || this is SubsonicError.NotSubsonic
 
+/** The songs of an album to mark with a star, or why there are none. */
+sealed interface AlbumStars {
+    data class Songs(val ids: Set<String>) : AlbumStars
+    data class Missing(val reason: Reason) : AlbumStars
+
+    enum class Reason { Unrecognized, TooFewPlays, Offline, Unanswered }
+}
+
 /** What the server has. A stored copy is shown first, then the answer of the server. */
-class Library(private val platform: Platform, private val scope: CoroutineScope) {
+class Library(private val platform: Platform, private val scope: CoroutineScope, private val listenBrainz: ListenBrainz? = null) {
     private val cache = Store(platform.files, platform.cacheFolder / "library", platform.io)
     /** What stays on the device with the downloads. */
     private val kept = Store(platform.files, platform.dataFolder / "kept", platform.io)
@@ -281,6 +292,54 @@ class Library(private val platform: Platform, private val scope: CoroutineScope)
             if (generation != keptGeneration) return
             if (words != null) kept.write("lyrics.${song.id}", Lyrics.serializer(), words)
         }
+    }
+
+    // Popular songs
+
+    /**
+     * The songs of an album that people play most, from the counts kept here or from ListenBrainz.
+     * Counts that give no star are asked for again every time, and all of them when it is [recalculating].
+     */
+    suspend fun popularSongs(songs: List<Song>, album: Album, recalculating: Boolean = false): AlbumStars {
+        val comparison = PopularSongs.comparison(songs, album) ?: return AlbumStars.Missing(AlbumStars.Reason.Unrecognized)
+        fun stars(counts: ListenCounts) = PopularSongs.pick(songs, comparison, counts.listens)
+        val counts = listens(comparison, album.id) { recalculating || stars(it).isEmpty() }
+            ?: return AlbumStars.Missing(if (isOffline()) AlbumStars.Reason.Offline else AlbumStars.Reason.Unanswered)
+        val found = stars(counts)
+        if (found.isNotEmpty()) return AlbumStars.Songs(found)
+        return AlbumStars.Missing(if (counts.isRecognized) AlbumStars.Reason.TooFewPlays else AlbumStars.Reason.Unrecognized)
+    }
+
+    /**
+     * Keeps the counts of a downloaded album with it. An album that cannot be compared is noted too, so it is not
+     * looked up again. False when ListenBrainz did not answer.
+     */
+    suspend fun keepListens(songs: List<Song>, album: Album): Boolean {
+        val generation = keptGeneration
+        val comparison = PopularSongs.comparison(songs, album)
+        val counts = if (comparison == null) ListenCounts.nothing() else listens(comparison, album.id) ?: return false
+        if (generation == keptGeneration) kept.write("listens.${album.id}", ListenCounts.serializer(), counts)
+        return true
+    }
+
+    suspend fun hasKeptListens(albumId: String): Boolean = kept.read("listens.$albumId", ListenCounts.serializer())?.listens?.isNotEmpty() ?: false
+
+    /** The counts kept here while they are fresh. Those that are [rejected] are no answer, so without a new one there is none. */
+    private suspend fun listens(comparison: PopularSongs.Comparison, albumId: String, rejected: (ListenCounts) -> Boolean = { false }): ListenCounts? {
+        val key = "listens.$albumId"
+        val keys = comparison.keys
+        val stored = (seeded[key] as ListenCounts? ?: cache.read(key, ListenCounts.serializer()))?.takeIf { it.covers(keys) }
+            ?: kept.read(key, ListenCounts.serializer())?.takeIf { it.covers(keys) }
+        if (isOffline()) return stored
+        val isRejected = stored != null && rejected(stored)
+        if (stored != null && stored.isFresh() && !isRejected) return stored
+        val generation = keptGeneration
+        val service = listenBrainz ?: return stored
+        val listens = service.listens(comparison) ?: return stored.takeIf { !isRejected }
+        val fresh = ListenCounts.now(listens)
+        cache.write(key, ListenCounts.serializer(), fresh)
+        if (generation == keptGeneration && kept.read(key, ListenCounts.serializer()) != null) kept.write(key, ListenCounts.serializer(), fresh)
+        return fresh
     }
 
     suspend fun songs(artist: Artist): List<Song> {

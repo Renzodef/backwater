@@ -1,6 +1,7 @@
 package app.backwater.app
 
 import app.backwater.core.HttpAnswer
+import app.backwater.core.HttpQuestion
 import app.backwater.core.HttpTransport
 import app.backwater.core.SubsonicError
 import java.io.IOException
@@ -15,8 +16,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.FileSystem
 import okio.Path
@@ -27,7 +30,10 @@ import okio.use
 fun httpClient(version: String): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(12, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
-    .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "Backwater/$version").build()) }
+    .addInterceptor { chain ->
+        val request = chain.request()
+        chain.proceed(if (request.header("User-Agent") != null) request else request.newBuilder().header("User-Agent", "Backwater/$version").build())
+    }
     .build()
 
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
@@ -58,6 +64,22 @@ class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
             throw SubsonicError.Unreachable(error.message.orEmpty())
         } catch (error: IllegalArgumentException) {
             throw SubsonicError.InvalidServerUrl()
+        }
+    }
+
+    /** No cookies are kept, so one question cannot be tied to the next. */
+    override suspend fun ask(question: HttpQuestion): HttpAnswer = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(question.url)
+        question.headers.forEach(request::header)
+        // As bytes, because text would get a character set added to its type.
+        question.json?.let { request.post(it.encodeToByteArray().toRequestBody("application/json".toMediaType())) }
+        val patient = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+        try {
+            patient.newCall(request.build()).await().use { answer ->
+                HttpAnswer(answer.code, answer.body.bytes(), answer.body.contentType()?.toString(), answer.headers.associate { (name, value) -> name.lowercase() to value })
+            }
+        } catch (error: IOException) {
+            throw SubsonicError.Unreachable(error.message.orEmpty())
         }
     }
 }

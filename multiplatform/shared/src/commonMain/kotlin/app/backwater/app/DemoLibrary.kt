@@ -8,10 +8,12 @@ import app.backwater.core.ArtistDetail
 import app.backwater.core.ArtistInfo
 import app.backwater.core.ArtistSortKey
 import app.backwater.core.LibrarySort
+import app.backwater.core.ListenCounts
 import app.backwater.core.LyricLine
 import app.backwater.core.Lyrics
 import app.backwater.core.Playlist
 import app.backwater.core.PlaylistDetail
+import app.backwater.core.PopularSongs
 import app.backwater.core.ServerInfo
 import app.backwater.core.ServerProfile
 import app.backwater.core.Song
@@ -82,6 +84,7 @@ object DemoLibrary {
             Song(
                 "${album.id}-$index", title, album = album.name, albumId = album.id, artist = album.artist, artistId = album.artistId, track = index + 1, discNumber = 1,
                 year = album.year, coverArt = album.coverArt, duration = duration(band * 3 + record, index), bitRate = 1411, suffix = "flac",
+                musicBrainzId = "00000000-0000-4000-8000-" + (band * 1000 + record * 100 + index).toString().padStart(12, '0'),
             )
         }
     }
@@ -144,6 +147,8 @@ object DemoLibrary {
         for (album in albums) {
             library.seed("album.${album.id}", AlbumDetail(album, songs(album)))
             for (song in songs(album)) library.seed("lyrics.${song.id}", lyrics)
+            // The song that names the album is the one people know.
+            library.seed("listens.${album.id}", ListenCounts.now(songs(album).associate { PopularSongs.recording(it)!! to if (it.title == album.name) 9000 else 2000 }))
         }
         // The archive has no songs of its own, so it borrows them.
         for ((index, album) in archive.withIndex()) {

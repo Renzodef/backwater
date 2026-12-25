@@ -13,10 +13,12 @@ import app.backwater.core.EvenVolume
 import app.backwater.core.LibraryFacts
 import app.backwater.core.LibraryFilter
 import app.backwater.core.LibrarySort
+import app.backwater.core.ListenBrainz
 import app.backwater.core.FavoriteDownloads
 import app.backwater.core.Playlist
 import app.backwater.core.PlaylistDetail
 import app.backwater.core.PlayQueue
+import app.backwater.core.PopularSongs
 import app.backwater.core.QueueItem
 import app.backwater.core.SearchHit
 import app.backwater.core.SearchIndex
@@ -67,7 +69,11 @@ data class QueueElsewhere(val songs: List<Song>, val index: Int, val position: D
 }
 
 /** Everything the screens show and do. One for the whole app. Use it from the main thread. */
-class AppModel(val platform: Platform, private val scope: CoroutineScope, private val isDemo: Boolean = false) : PlayerHost {
+class AppModel(
+    val platform: Platform, private val scope: CoroutineScope, private val isDemo: Boolean = false,
+    // The invented library has invented names, so nobody is asked about them.
+    listenBrainz: ListenBrainz? = if (isDemo) null else ListenBrainz("Backwater/${platform.version} ( $HOME_PAGE )", platform.transport),
+) : PlayerHost {
     private val store = Store(platform.files, platform.dataFolder / "state", platform.io)
 
     var phase by mutableStateOf(Phase.Launching)
@@ -94,7 +100,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
     var isOnMobile by mutableStateOf(platform.network.value.isMobile)
         private set
 
-    val library = Library(platform, scope)
+    val library = Library(platform, scope, listenBrainz)
     val covers = Covers(platform.files, platform.cacheFolder / "covers", platform.dataFolder / "covers", platform.fetcher, scope, platform.io)
     val downloads = DownloadManager(store, platform.dataFolder / "downloads", platform.files, platform.fetcher, scope, platform.io)
     private val engine = platform.makeEngine()
@@ -170,6 +176,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
         if (preferences.wifiQuality != before.wifiQuality || preferences.mobileQuality != before.mobileQuality) player.handOverNext()
         if (preferences.downloadsOnMobile != before.downloadsOnMobile) if (isWaitingForWifi) downloads.hold() else downloads.startNext()
         if (preferences.isOffline != before.isOffline) offlineModeChanged()
+        if (preferences.showsPopularSongs && !before.showsPopularSongs) scope.launch { keepPopularSongs() }
         if (isDemo) return
         // A band of the equalizer changes many times while it is dragged.
         saveJob?.cancel()
@@ -464,6 +471,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
             change { it.copy(lastSync = Clock.System.now().toEpochMilliseconds()) }
             updateFavoriteDownloads(removing = library.hasServerStars)
             scope.launch { checkConversion(isForced = false) }
+            scope.launch { keepPopularSongs() }
         }
         return succeeded
     }
@@ -689,6 +697,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
         }
         saveFavorites(favoriteDownloads.releasing(detail.songs))
         downloads.download(detail)
+        if (preferences.showsPopularSongs) scope.launch { library.keepListens(detail.songs, detail.album) }
         library.keepLyrics(detail.songs)
     }
 
@@ -749,6 +758,41 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
         scope.launch { library.removeKept() }
     }
 
+    // Popular songs
+
+    /** Null while the stars are turned off. Then nothing is asked. */
+    suspend fun popularSongs(songs: List<Song>, album: Album, recalculating: Boolean = false): AlbumStars? =
+        if (preferences.showsPopularSongs) library.popularSongs(songs, album, recalculating) else null
+
+    internal var isKeepingPopularSongs = false
+        private set
+
+    /**
+     * Keeps the listen counts of downloaded albums on the device, so their stars are there without a connection.
+     * Also finds the albums downloaded before the stars were turned on, or while ListenBrainz did not answer.
+     */
+    suspend fun keepPopularSongs() {
+        if (isKeepingPopularSongs || isDemo) return
+        isKeepingPopularSongs = true
+        try {
+            // Names are looked up at other addresses than recordings. The one that does not answer waits for the next sync.
+            val silent = mutableSetOf<Boolean>()
+            for (id in downloads.index.pinnedAlbums.keys.sorted()) {
+                if (silent.size == 2 || !preferences.showsPopularSongs || phase != Phase.Ready || isOffline) return
+                if (library.hasKeptListens(id)) continue
+                val detail = try {
+                    library.album(id)
+                } catch (_: SubsonicError) {
+                    continue
+                }
+                val isByName = PopularSongs.comparison(detail.songs, detail.album) is PopularSongs.Comparison.Names
+                if (isByName !in silent && !library.keepListens(detail.songs, detail.album)) silent += isByName
+            }
+        } finally {
+            isKeepingPopularSongs = false
+        }
+    }
+
     suspend fun clearLibraryData() {
         library.clearCache()
         sync()
@@ -805,12 +849,13 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
         phase = Phase.SignedOut
     }
 
-    private companion object {
-        const val PREFERENCES = "preferences"
-        const val QUEUE = "queue"
-        const val FAVORITES = "downloads.favorites"
-        val SYNC_INTERVAL = 15.minutes
-        val SYNC_AFTER_RETURN = 5.minutes
-        val SYNC_RETRY = 1.minutes
+    companion object {
+        const val HOME_PAGE = "https://github.com/Renzodef/backwater"
+        private const val PREFERENCES = "preferences"
+        private const val QUEUE = "queue"
+        private const val FAVORITES = "downloads.favorites"
+        private val SYNC_INTERVAL = 15.minutes
+        private val SYNC_AFTER_RETURN = 5.minutes
+        private val SYNC_RETRY = 1.minutes
     }
 }

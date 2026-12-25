@@ -14,6 +14,7 @@ import app.backwater.audio.AudioEngine
 import app.backwater.audio.Equalizer
 import app.backwater.audio.SilentEngine
 import app.backwater.core.LibraryKind
+import app.backwater.core.ListenCounts
 import app.backwater.ui.BackwaterApp
 import app.backwater.ui.PlayerPanel
 import app.backwater.ui.Question
@@ -105,6 +106,20 @@ class ScreensTest {
         draw("favorites-desktop", desktop) { it.open(favorites) }
         draw("search-phone", phone) { it.search("ti") }
         draw("search-desktop", desktop, ThemeChoice.Dark) { it.search("ha") }
+    }
+
+    @Test
+    fun stars() {
+        fun AppModel.show(router: Router, seed: ListenCounts? = null) {
+            change { it.copy(showsPopularSongs = true) }
+            val album = library.albums.first()
+            seed?.let { library.seed("listens.${album.id}", it) }
+            router.open(album)
+        }
+        draw("stars-phone", phone, language = "it") { show(it) }
+        draw("stars-desktop", desktop, ThemeChoice.Dark) { show(it) }
+        draw("stars-few-phone", phone, language = "it") { show(it, ListenCounts.now(DemoLibrary.songs(library.albums.first()).associate { song -> song.musicBrainzId!! to 3 })) }
+        draw("stars-none-desktop", desktop) { show(it, ListenCounts.now(DemoLibrary.songs(library.albums.first()).associate { song -> song.musicBrainzId!! to 0 } + ListenCounts.nothing().listens)) }
     }
 
     @Test

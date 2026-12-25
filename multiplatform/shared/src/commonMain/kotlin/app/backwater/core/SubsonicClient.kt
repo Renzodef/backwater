@@ -13,11 +13,17 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okio.ByteString.Companion.encodeUtf8
 
-class HttpAnswer(val status: Int, val body: ByteArray, val contentType: String? = null)
+/** The names of the [headers] are in small letters. */
+class HttpAnswer(val status: Int, val body: ByteArray, val contentType: String? = null, val headers: Map<String, String> = emptyMap())
+
+/** For a service that is not the music server. With [json] it is a POST. */
+class HttpQuestion(val url: String, val json: String? = null, val headers: Map<String, String> = emptyMap())
 
 /** Asks a server for something small. Throws [SubsonicError.Unreachable] when there is no answer. */
 fun interface HttpTransport {
     suspend fun get(url: String, timeoutSeconds: Int): HttpAnswer
+
+    suspend fun ask(question: HttpQuestion): HttpAnswer = throw SubsonicError.Unreachable("")
 }
 
 sealed class SubsonicError(message: String) : Exception(message) {
