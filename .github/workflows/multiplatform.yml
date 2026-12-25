@@ -1,0 +1,152 @@
+name: Android, Windows and Linux
+
+on:
+  push:
+    branches: [main]
+    paths: ["multiplatform/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multiplatform
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: multiplatform
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux
+    # The oldest one there is, so that the package also installs on systems that are a few years old.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Test
+        run: ./gradlew --stacktrace :shared:desktopTest :desktopApp:test
+      - name: Package
+        run: |
+          ./gradlew --stacktrace :desktopApp:packageDeb :desktopApp:createDistributable
+          mkdir -p packages
+          cp desktopApp/build/compose/binaries/main/deb/*.deb packages/
+          version=$(sed -n 's/^backwater.version=//p' gradle.properties)
+          tar -czf "packages/backwater-$version-linux-x64.tar.gz" -C desktopApp/build/compose/binaries/main/app .
+          ls -l packages
+      - name: Install and start
+        run: |
+          sudo apt-get install -y ./packages/*.deb xvfb dbus
+          dpkg -L backwater | grep -E 'desktop$|bin/'
+          songs=$PWD/shared/src/desktopTest/resources/audio
+          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- /opt/backwater/bin/Backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          cat check/report.txt
+          grep -q "media controls: connected" check/report.txt
+      - uses: actions/upload-artifact@v7
+        with: { name: backwater-linux, path: multiplatform/packages/*, compression-level: 0 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-linux
+          path: |
+            multiplatform/check/*.png
+            multiplatform/check/report.txt
+            multiplatform/shared/build/screens/*.png
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: reports-linux, path: "multiplatform/*/build/reports" }
+
+  linux-newest:
+    name: Package on a newer Linux
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: backwater-linux, path: multiplatform/packages }
+      - name: Install and start
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y ./packages/*.deb xvfb dbus
+          songs=$PWD/shared/src/desktopTest/resources/audio
+          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- /opt/backwater/bin/Backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          cat check/report.txt
+          mkdir portable
+          tar -xzf packages/*.tar.gz -C portable
+          xvfb-run -a -s "-screen 0 1400x1000x24" ./portable/backwater/bin/Backwater --check "$PWD/check-portable" "$songs/b.flac"
+          cat check-portable/report.txt
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Test
+        run: ./gradlew --stacktrace :shared:desktopTest :desktopApp:test
+      - name: Package
+        run: |
+          ./gradlew --stacktrace :desktopApp:packageMsi :desktopApp:createDistributable
+          mkdir -p packages
+          cp desktopApp/build/compose/binaries/main/msi/*.msi packages/
+          version=$(sed -n 's/^backwater.version=//p' gradle.properties)
+          cd desktopApp/build/compose/binaries/main/app
+          7z a -bso0 "$GITHUB_WORKSPACE/multiplatform/packages/Backwater-$version-windows-x64.zip" Backwater
+          ls -l "$GITHUB_WORKSPACE/multiplatform/packages"
+      - name: Install and start
+        shell: pwsh
+        run: |
+          $package = (Get-Item packages/*.msi).FullName
+          $install = Start-Process msiexec -ArgumentList "/i `"$package`" /qn /l*v install.log" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { Get-Content install.log -Tail 60; exit 1 }
+          $app = Get-ChildItem "$env:LOCALAPPDATA","$env:ProgramFiles" -Filter Backwater.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          Write-Output "Installed as $($app.FullName)"
+          $songs = "$PWD\shared\src\desktopTest\resources\audio"
+          $run = Start-Process $app.FullName -ArgumentList "--check `"$PWD\check`" `"$songs\a.flac`" `"$songs\a.mp3`" `"$songs\a.m4a`"" -Wait -PassThru
+          Get-Content check/report.txt
+          exit $run.ExitCode
+      - uses: actions/upload-artifact@v7
+        with: { name: backwater-windows, path: multiplatform/packages/*, compression-level: 0 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-windows
+          path: |
+            multiplatform/check/*.png
+            multiplatform/check/report.txt
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: reports-windows, path: "multiplatform/*/build/reports" }
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Test and package
+        run: |
+          ./gradlew --stacktrace :shared:testAndroidHostTest :androidApp:assembleRelease :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest
+          mkdir -p packages
+          version=$(sed -n 's/^backwater.version=//p' gradle.properties)
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "packages/backwater-$version.apk"
+          ls -l packages androidApp/build/outputs/apk/*
+      - uses: actions/upload-artifact@v7
+        with: { name: backwater-android, path: multiplatform/packages/*, compression-level: 0 }
+      - name: Try it on a phone
+        run: tools/try-on-emulator.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: pictures-android, path: multiplatform/check, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: reports-android, path: "multiplatform/*/build/reports" }
