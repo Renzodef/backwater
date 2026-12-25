@@ -255,7 +255,8 @@ enum Snapshots {
             let songs = await model.library.songs(forAlbum: album)
             print("songs in \(album.name): \(songs.count)")
             if let song = songs.first {
-                let lyrics = await model.library.lyrics(for: song)
+                var lyrics: Lyrics?
+                for await words in model.library.lyrics(for: song) { lyrics = words }
                 print("lyrics for \(song.title): \(lyrics?.lines.count ?? 0) lines, synced: \(lyrics?.isSynced ?? false)")
                 model.player.isMuted = true
                 model.player.play(songs)

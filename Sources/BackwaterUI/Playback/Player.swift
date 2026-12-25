@@ -36,7 +36,8 @@ public enum SleepTimer: Equatable, Sendable {
 public final class Player {
     public struct Hooks {
         public var url: (Song) -> URL? = { _ in nil }
-        public var lyrics: (Song) async -> Lyrics? = { _ in nil }
+        /// The words, and then better ones if there are any.
+        public var lyrics: (Song) -> AsyncStream<Lyrics?> = { _ in .just(nil) }
         public var artwork: (Song) async -> LoadedArtwork? = { _ in nil }
         public var report: (Song, Bool) -> Void = { _, _ in }
         public var persist: (PlayerSnapshot) -> Void = { _ in }
@@ -679,17 +680,18 @@ public final class Player {
         lyricsState = .loading
         let hooks = hooks
         trackTask = Task { [weak self] in
-            async let lyricsResult = hooks.lyrics(item.song)
+            let versions = hooks.lyrics(item.song)
             async let artworkResult = hooks.artwork(item.song)
             let artwork = await artworkResult
             guard let self, !Task.isCancelled, self.queue.current?.id == item.id else { return }
             self.artwork = artwork
             self.nowPlaying.refresh()
-            let lyrics = await lyricsResult
-            guard !Task.isCancelled, self.queue.current?.id == item.id else { return }
-            self.lyricsState = lyrics.map { .loaded($0) } ?? .missing
-            self.updateLyricIndex()
-            self.onLyricLineChange?()
+            for await lyrics in versions {
+                guard !Task.isCancelled, self.queue.current?.id == item.id else { return }
+                self.lyricsState = lyrics.map { .loaded($0) } ?? .missing
+                self.updateLyricIndex()
+                self.onLyricLineChange?()
+            }
         }
     }
 
@@ -698,5 +700,14 @@ public final class Player {
         lastPersist = Date()
         if force { hooks.queueChanged() }
         hooks.persist(PlayerSnapshot(queue: queue, position: clock.time))
+    }
+}
+
+extension AsyncStream {
+    static func just(_ value: Element) -> AsyncStream {
+        AsyncStream { continuation in
+            continuation.yield(value)
+            continuation.finish()
+        }
     }
 }

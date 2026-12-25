@@ -128,6 +128,8 @@ to see it whole and large. Two buttons at the bottom switch the panel:
   moves them by a tenth of a second, up to ten seconds. This applies to that song
   only, also on CarPlay, and stays on the device. Tap the number to go back to the
   original timing.
+  When you improve the words on your server, the app picks them up the next time the
+  song plays, also for downloads. If their times changed, your correction is dropped.
 - **Queue** shows what plays next. Swipe a song to remove it, or tap **Edit** to
   tick several and remove them, or move them to the top or to the end. While
   editing you can also drag rows. **Clear** empties the list.

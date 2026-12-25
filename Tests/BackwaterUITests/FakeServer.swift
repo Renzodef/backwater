@@ -31,6 +31,8 @@ final class FakeServer: @unchecked Sendable {
         var played: [String: String] = [:]
         /// The picture of the artist. Navidrome leaves it out when it knows there is none.
         var artistCover: String?
+        /// The words of every song. A line without a time makes all of them plain text.
+        var lyrics: [(start: Int?, text: String)] = [(0, "First"), (1000, "Second")]
         /// Seconds to wait before answering, by endpoint.
         var delays: [String: Double] = [:]
         /// Like a server without ffmpeg: a converted song is answered with an error.
@@ -199,9 +201,9 @@ final class FakeServer: @unchecked Sendable {
                 if let id = query["id"] { $0.starredSongs.remove(id) }
             }
         case "getLyricsBySongId":
-            return json(["lyricsList": ["structuredLyrics": [["lang": "en", "synced": true, "line": [
-                ["start": 0, "value": "First"], ["start": 1000, "value": "Second"],
-            ]]]]])
+            guard !state.lyrics.isEmpty else { return json(["lyricsList": [String: Any]()]) }
+            let lines = state.lyrics.map { line in line.start.map { ["start": $0, "value": line.text] } ?? ["value": line.text] as [String: Any] }
+            return json(["lyricsList": ["structuredLyrics": [["lang": "en", "synced": state.lyrics.allSatisfy { $0.start != nil }, "line": lines]]]])
         default: break
         }
         return json([:])

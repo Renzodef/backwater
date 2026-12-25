@@ -163,6 +163,43 @@ import Testing
         model.player.stop()
     }
 
+    @Test func theWordsFollowTheServer() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8; $0.lyrics = [(nil, "First"), (nil, "Second")] }
+        let model = try await signedIn(server)
+        let song = try await downloadedSongs(model)[0]
+        await model.library.cacheLyrics(for: [song])
+        #expect(await model.library.storedLyrics(for: song)?.isSynced == false)
+        // The file on the server gets its times. The old words are there at once, the new ones take their place.
+        server.update { $0.lyrics = [(0, "First"), (1000, "Second")]; $0.delays["getLyricsBySongId"] = 0.4 }
+        model.player.play([song])
+        #expect(await eventually { model.player.lyrics?.isSynced == false })
+        #expect(await eventually { model.player.lyrics?.isSynced == true })
+        // The copy of the download has followed, also when only that one is left.
+        await model.clearLibraryData()
+        #expect(await model.library.storedLyrics(for: song)?.isSynced == true)
+        // Other times end the correction that was made for the old ones. The same times keep it.
+        model.setLyricsOffset(1, for: song)
+        model.player.play([song])
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(model.preferences.lyricsOffset(for: song) == 1)
+        server.update { $0.lyrics = [(500, "First"), (1500, "Second")] }
+        model.player.play([song])
+        #expect(await eventually { model.player.lyrics?.lines.first?.start == 0.5 })
+        #expect(model.preferences.lyricsOffset(for: song) == 0)
+        // Without an answer the copy stays.
+        server.update { $0.broken = ["getLyricsBySongId"] }
+        model.player.play([song])
+        #expect(await eventually { model.player.lyrics?.lines.first?.start == 0.5 })
+        try await Task.sleep(for: .seconds(0.8))
+        #expect(model.player.lyrics != nil)
+        server.update { $0.broken = []; $0.lyrics = [] }
+        model.player.play([song])
+        #expect(await eventually { if case .missing = model.player.lyricsState { true } else { false } })
+        #expect(await model.library.storedLyrics(for: song) == nil)
+        model.player.stop()
+    }
+
     @Test func aLineComesAtItsOwnMoment() async throws {
         let server = try await FakeServer()
         server.update { $0.songSeconds = 8 }

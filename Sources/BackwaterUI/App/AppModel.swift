@@ -137,7 +137,8 @@ public final class AppModel {
                                   isConverted: client.converts(song, quality: quality))
         }
         songsAhead.onReady = { [weak self] in self?.player.fileReady(for: $0) }
-        player.hooks.lyrics = { [weak self] in await self?.library.lyrics(for: $0) }
+        player.hooks.lyrics = { [weak self] in self?.library.lyrics(for: $0) ?? .just(nil) }
+        library.onNewTimings = { [weak self] in self?.setLyricsOffset(0, for: $0) }
         player.hooks.artwork = { [weak self] song in
             guard let self, let id = song.coverArt else { return nil }
             return await artwork.artwork(id: id, size: .large)
@@ -519,7 +520,7 @@ public final class AppModel {
             let songs = DemoLibrary.songs(for: album)
             var queue = PlayQueue()
             queue.replace(with: songs, startAt: 1)
-            model.player.hooks.lyrics = { _ in DemoLibrary.lyrics }
+            model.player.hooks.lyrics = { _ in .just(DemoLibrary.lyrics) }
             model.player.restore(PlayerSnapshot(queue: queue, position: 47))
         }
         return model

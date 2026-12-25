@@ -34,6 +34,8 @@ public final class LibraryStore {
     @ObservationIgnored var offlinePlaylist: (String) -> PlaylistDetail? = { _ in nil }
     /// What stays on the device with the downloads: lyrics and listen counts.
     @ObservationIgnored private let kept: DiskCache
+    /// The words of a song came back with other times, so a correction made for the old ones no longer fits.
+    @ObservationIgnored var onNewTimings: ((Song) -> Void)?
     @ObservationIgnored private var pending = PendingActions()
     @ObservationIgnored private let pendingStore: JSONFileStore<PendingActions>
     @ObservationIgnored private var detailCache: [String: AlbumDetail] = [:]
@@ -329,19 +331,54 @@ public final class LibraryStore {
         }
     }
 
-    public func lyrics(for song: Song) async -> Lyrics? {
+    /// The words that are kept here at once, and then those of the server when they are different.
+    public func lyrics(for song: Song) -> AsyncStream<Lyrics?> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Lyrics?.self)
+        let task = Task { @MainActor in
+            let stored = await storedLyrics(for: song)
+            if let stored { continuation.yield(stored) }
+            do {
+                let current = try await currentLyrics(for: song)
+                if stored == nil || current != stored { continuation.yield(current) }
+            } catch {
+                if stored == nil { continuation.yield(nil) }
+            }
+            continuation.finish()
+        }
+        continuation.onTermination = { _ in task.cancel() }
+        return stream
+    }
+
+    func storedLyrics(for song: Song) async -> Lyrics? {
         let key = "lyrics.\(song.id)"
         if let cached = await cache.value(Lyrics.self, for: key) { return cached }
-        if let stored = await kept.value(Lyrics.self, for: key) { return stored }
-        guard let client, !isOffline(), let lyrics = try? await client.lyrics(songID: song.id) else { return nil }
-        await cache.store(lyrics, for: key)
-        return lyrics
+        return await kept.value(Lyrics.self, for: key)
+    }
+
+    /// Asks the server, because the files there can get better words later. The copies here follow. Throws when there is no answer.
+    private func currentLyrics(for song: Song) async throws -> Lyrics? {
+        guard let client, !isOffline() else { throw SubsonicError.unreachable("") }
+        let key = "lyrics.\(song.id)", generation = keptGeneration
+        let stored = await storedLyrics(for: song)
+        let current = try await client.lyrics(songID: song.id)
+        try Task.checkCancellation()
+        if let stored, stored.isSynced, stored.lines.map(\.start) != current?.lines.map(\.start) { onNewTimings?(song) }
+        if let current {
+            if stored != current { await cache.store(current, for: key) }
+            if generation == keptGeneration, let copy = await kept.value(Lyrics.self, for: key), copy != current { await kept.store(current, for: key) }
+        } else if stored != nil {
+            await cache.remove(key)
+            await kept.remove(key)
+        }
+        return current
     }
 
     public func cacheLyrics(for songs: [Song]) async {
         let generation = keptGeneration
         for song in songs {
-            guard let lyrics = await lyrics(for: song) else { continue }
+            let lyrics: Lyrics?
+            do { lyrics = try await currentLyrics(for: song) } catch { lyrics = await storedLyrics(for: song) }
+            guard let lyrics else { continue }
             guard generation == keptGeneration else { return }
             await kept.store(lyrics, for: "lyrics.\(song.id)")
         }
