@@ -155,6 +155,7 @@ class AppTest {
             val layout = list().layoutInfo
             val last = layout.visibleItemsInfo.last()
             assertEquals(place, layout.totalItemsCount - 1, last.index)
+            assertTrue("$place is too short for this", list().canScrollBackward)
             val end = last.offset + last.size + layout.beforeContentPadding
             assertTrue("$place ends at $end, under the dock at $dock", end <= dock)
         }

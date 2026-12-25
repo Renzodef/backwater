@@ -75,6 +75,14 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
         requests += endpoint + query.filter { it.first !in setOf("u", "t", "s", "v", "c", "f") }.joinToString("") { " ${it.first}=${it.second}" }
         val token = MessageDigest.getInstance("MD5").digest((password + value("s")).toByteArray()).joinToString("") { "%02x".format(it) }
         if (value("t") != token) return json(exchange, """"error":{"code":40,"message":"Wrong username or password"}""", "failed")
+        val known = when (endpoint) {
+            "getAlbum" -> "al1"
+            "getArtist" -> "ar1"
+            "getPlaylist" -> "p1"
+            else -> null
+        }
+        // No answer at all, so that the app shows what it has itself.
+        if (known != null && value("id") != known) return
         when (endpoint) {
             "getArtists" -> json(exchange, """"artists":{"index":[{"name":"M","artist":[{"id":"ar1","name":"Marea Bassa","albumCount":1}]}]}""")
             "getAlbumList2" -> json(exchange, """"albumList2":{"album":[${if (value("offset").ifEmpty { "0" } == "0") "{$album}" else ""}]}""")
