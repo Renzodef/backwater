@@ -69,7 +69,12 @@ class ScreensTest {
                 val colors = (0 until pixels.width * pixels.height step 37).map { pixels[it % pixels.width, it / pixels.width] }.toSet()
                 assertTrue(colors.size > 8, "$name is empty")
             } finally {
-                scene.close()
+                try {
+                    scene.close()
+                } catch (error: IllegalArgumentException) {
+                    // Compose 1.12 can lose count of its own nodes when a scene closes during an animation. The picture is done by then.
+                    if ("RectList" !in error.message.orEmpty()) throw error
+                }
             }
         } finally {
             job.cancel()

@@ -70,7 +70,7 @@ class AppTest {
                 }
             }
             until("albums") { failure?.let { throw it }; app.model.visibleAlbums.isNotEmpty() && !app.model.isSyncing }
-            assertTrue(device.wait(Until.hasObject(By.textContains("Two Halves")), 10_000))
+            assertTrue(device.wait(Until.hasObject(By.descContains("Two Halves")), 10_000))
             picture("library")
 
             val account = File(context.noBackupFilesDir, "account")
