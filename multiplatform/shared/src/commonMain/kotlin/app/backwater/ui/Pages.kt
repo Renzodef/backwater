@@ -94,12 +94,13 @@ fun PageFrame(page: Page, title: String, bottom: Dp, cover: String? = null, hasB
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = top + if (hasBack) 52.dp else Space.small, bottom = bottom + Space.large)) {
         content(width)
     }
+    val isDeep by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    val background = Theme.colors.background
+    // Keeps the title, or at least the clock of a phone, readable over the rows that pass under it.
+    AnimatedVisibility(isDeep && (hasBack || top > 0.dp), enter = fadeIn(), exit = fadeOut()) {
+        Box(Modifier.fillMaxWidth().height(top + if (hasBack) 72.dp else Space.standard).background(Brush.verticalGradient(0f to background, 0.72f to background.copy(alpha = 0.96f), 1f to background.copy(alpha = 0f))))
+    }
     if (hasBack) {
-        val isDeep by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
-        val background = Theme.colors.background
-        AnimatedVisibility(isDeep, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxWidth().height(top + 72.dp).background(Brush.verticalGradient(0f to background, 0.72f to background.copy(alpha = 0.96f), 1f to background.copy(alpha = 0f))))
-        }
         Row(Modifier.fillMaxWidth().padding(top = top + Space.tight, start = Space.small, end = Space.screen).height(44.dp), Arrangement.spacedBy(Space.tight), Alignment.CenterVertically) {
             IconButton(Icons.ChevronLeft, stringResource(Res.string.back), color = Theme.colors.ink) { router.back() }
             AnimatedVisibility(isDeep, enter = fadeIn(), exit = fadeOut()) { Line(title, Theme.letters.subheading, Theme.colors.ink) }
