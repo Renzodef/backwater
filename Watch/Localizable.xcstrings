@@ -37,13 +37,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld brano"
+                  "value": "%lld canzone"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld brani"
+                  "value": "%lld canzoni"
                 }
               }
             }

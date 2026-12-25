@@ -26,7 +26,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brano successivo"
+            "value": "Canzone successiva"
           }
         }
       }
@@ -76,7 +76,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Passa al brano successivo della coda di Backwater."
+            "value": "Passa alla canzone successiva della coda di Backwater."
           }
         }
       }
