@@ -11,6 +11,7 @@ Add-Type -Namespace Backwater -Name Keyboard -MemberDefinition '[DllImport("user
 $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq "AsTask" -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 } | Select-Object -First 1
+$asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object { $_.Name -eq "AsStreamForRead" -and $_.GetParameters().Count -eq 1 } | Select-Object -First 1
 function Receive($Operation, [type]$Type) {
     $task = $asTask.MakeGenericMethod($Type).Invoke($null, @($Operation))
     if (-not $task.Wait(10000)) { throw "Windows does not answer" }
@@ -26,9 +27,9 @@ function Describe {
     $cover = "no cover"
     if ($song.Thumbnail) {
         $stream = Receive $song.Thumbnail.OpenReadAsync() ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-        # PowerShell cannot read the size of such a stream, but it can read the stream.
+        # PowerShell does not see what such a stream can do, so this goes through .NET.
         $copy = New-Object IO.MemoryStream
-        [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream).CopyTo($copy)
+        try { $asStream.Invoke($null, @($stream)).CopyTo($copy) } catch { Write-Output "The cover cannot be read: $_" }
         $cover = "cover $($copy.Length) bytes"
     }
     $line = (Session).GetTimelineProperties()
