@@ -33,17 +33,17 @@ jobs:
       - name: Package
         run: |
           ./gradlew --stacktrace :desktopApp:packageDeb :desktopApp:createDistributable
-          mkdir -p packages
-          cp desktopApp/build/compose/binaries/main/deb/*.deb packages/
+          tools/finish-deb.sh desktopApp/build/compose/binaries/main/deb/*.deb packages
           version=$(sed -n 's/^backwater.version=//p' gradle.properties)
           tar -czf "packages/backwater-$version-linux-x64.tar.gz" -C desktopApp/build/compose/binaries/main/app .
           ls -l packages
       - name: Install and start
         run: |
           sudo apt-get install -y ./packages/*.deb xvfb dbus
-          dpkg -L backwater | grep -E 'desktop$|bin/'
+          dpkg -I packages/*.deb
+          dpkg -L backwater | grep -E '^/usr/|bin/'
           songs=$PWD/shared/src/desktopTest/resources/audio
-          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- /opt/backwater/bin/Backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
           cat check/report.txt
           grep -q "media controls: connected" check/report.txt
       - uses: actions/upload-artifact@v7
@@ -74,11 +74,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y ./packages/*.deb xvfb dbus
           songs=$PWD/shared/src/desktopTest/resources/audio
-          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- /opt/backwater/bin/Backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
+          xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session -- backwater --check "$PWD/check" "$songs/a.flac" "$songs/a.mp3" "$songs/a.m4a"
           cat check/report.txt
           mkdir portable
           tar -xzf packages/*.tar.gz -C portable
-          xvfb-run -a -s "-screen 0 1400x1000x24" ./portable/backwater/bin/Backwater --check "$PWD/check-portable" "$songs/b.flac"
+          xvfb-run -a -s "-screen 0 1400x1000x24" portable/*/bin/Backwater --check "$PWD/check-portable" "$songs/b.flac"
           cat check-portable/report.txt
 
   windows:
@@ -100,6 +100,9 @@ jobs:
           cd desktopApp/build/compose/binaries/main/app
           7z a -bso0 "$GITHUB_WORKSPACE/multiplatform/packages/Backwater-$version-windows-x64.zip" Backwater
           ls -l "$GITHUB_WORKSPACE/multiplatform/packages"
+          cd "$GITHUB_WORKSPACE/multiplatform"
+          # Otherwise its files are in use when they go into the cache.
+          ./gradlew --stop
       - name: Install and start
         shell: pwsh
         run: |
