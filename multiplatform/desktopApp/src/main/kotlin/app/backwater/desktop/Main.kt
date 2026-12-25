@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val version: String = Properties().apply { resource("app.properties").use(::load) }.getProperty("version")
 
@@ -105,7 +106,7 @@ fun main(arguments: Array<String>) {
                     override fun windowLostFocus(event: WindowEvent) = model.setInUse(false)
                 })
                 if (DesktopSystem.current == DesktopSystem.Linux) {
-                    controls = Mpris.connect(model, scope, show) { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) }
+                    controls = withContext(Dispatchers.IO) { Mpris.connect(model, scope, show) { window.dispatchEvent(WindowEvent(window, WindowEvent.WINDOW_CLOSING)) } }
                 }
                 check?.run(window, model, router, controls != null, ::exitApplication)
             }

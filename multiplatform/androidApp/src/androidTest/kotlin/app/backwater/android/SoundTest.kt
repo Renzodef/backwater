@@ -75,21 +75,29 @@ class SoundTest {
     }
 
     @Test
-    fun mp3HalvesMeet() = halvesMeet("mp3")
+    fun mp3HalvesMeet() = halvesMeet("a.mp3", "b.mp3")
 
     @Test
-    fun aacHalvesMeet() = halvesMeet("m4a")
+    fun aacHalvesMeet() = halvesMeet("tagged.m4a", "b.m4a")
 
-    private fun halvesMeet(kind: String) {
+    /** Without the tag of iTunes the phone does not know where in the last block the song ends. */
+    @Test
+    fun untaggedAacAddsLessThanABlock() {
+        val (halves, events) = play(track("a.m4a"), track("b.m4a"))
+        assertEquals(listOf("advanced b.m4a", "ended"), events)
+        assertTrue("There are ${halves.size / 2 - 2 * CUT} frames too many", halves.size / 2 - 2 * CUT in 0..2 * 1023)
+    }
+
+    private fun halvesMeet(first: String, second: String) {
         val (whole) = play(track("whole.flac"))
-        val (halves, events) = play(track("a.$kind"), track("b.$kind"))
-        assertEquals(listOf("advanced b.$kind", "ended"), events)
+        val (halves, events) = play(track(first), track(second))
+        assertEquals(listOf("advanced $second", "ended"), events)
         // The end of the last song may be a little longer, what matters is that nothing is added in the middle.
-        assertTrue("$kind has ${halves.size / 2} frames instead of ${2 * CUT}", abs(halves.size / 2 - 2 * CUT) <= 1200)
+        assertTrue("$first has ${halves.size / 2} frames instead of ${2 * CUT}", abs(halves.size / 2 - 2 * CUT) <= 1200)
         val elsewhere = distance(halves, whole, CUT + 20_000, 8192)
         val before = distance(halves, whole, CUT - 2048, 2048)
         val after = distance(halves, whole, CUT, 2048)
-        assertTrue("$kind differs by $before before and $after after the join, and by $elsewhere elsewhere", before < elsewhere * 4 + 40 && after < elsewhere * 4 + 40)
+        assertTrue("$first differs by $before before and $after after the join, and by $elsewhere elsewhere", before < elsewhere * 4 + 40 && after < elsewhere * 4 + 40)
     }
 
     @Test

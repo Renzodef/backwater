@@ -16,7 +16,6 @@ for half in a b; do
   $make -i $half.flac -c:a aac -b:a 192k $half.m4a
 done
 # As iTunes writes it: no edit list, only a tag with the silence before and after the song.
-padding=$(( (1024 - (cut + 1024) % 1024) % 1024 ))
-$make -i a.flac -c:a aac -b:a 192k -use_editlist 0 -movflags +use_metadata_tags \
-  -metadata iTunSMPB="$(printf ' 00000000 %08X %08X %016X 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000' 1024 $padding $cut)" tagged.m4a
+$make -i a.flac -c:a aac -b:a 192k -use_editlist 0 tagged.m4a
+../../../../../tools/tag-like-itunes.py tagged.m4a 1024 $(( (1024 - (cut + 1024) % 1024) % 1024 )) $cut
 ls -l

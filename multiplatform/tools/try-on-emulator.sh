@@ -31,6 +31,10 @@ for _ in $(seq 240); do
   sleep 2
 done
 is_ready || { echo "The emulator did not start"; tail -40 "$out/emulator.txt"; exit 1; }
+# A new phone has a lot to do at first, and says so with windows that would lie over the app.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
+sleep 30
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 

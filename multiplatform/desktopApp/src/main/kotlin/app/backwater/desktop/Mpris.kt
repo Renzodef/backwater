@@ -189,10 +189,15 @@ class Mpris private constructor(
                 connection.requestBusName(NAME)
                 it.watch()
             }
-        } catch (_: DBusException) {
-            null
-        } catch (_: RuntimeException) {
-            null
+        } catch (error: DBusException) {
+            missing(error)
+        } catch (error: RuntimeException) {
+            missing(error)
+        }
+
+        private fun missing(error: Exception): Mpris? {
+            System.err.println("The media keys are not available: $error, ${error.cause}")
+            return null
         }
     }
 }
