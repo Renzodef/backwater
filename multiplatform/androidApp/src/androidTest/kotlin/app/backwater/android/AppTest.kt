@@ -56,6 +56,8 @@ class AppTest {
     fun signsInPlaysAndAnswersTheSystem() {
         val files = instrumentation.context.assets
         FakeServer { name -> files.open(name).use { it.readBytes() } }.use { server ->
+            // Slow enough to show if anything waits for the network on the main thread, which Android punishes with a crash.
+            server.bodyDelay = 100
             context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             assertTrue(device.wait(Until.hasObject(By.text("Backwater")), 20_000))
             picture("sign-in")

@@ -27,9 +27,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.Path.Companion.toOkioPath
 
 /** The whole app without its screens, against a small server and with an output that keeps the sound. */
 class AppTest {
@@ -150,6 +152,30 @@ class AppTest {
         until("no words") { model.player.lyrics == LyricsState.Missing }
         assertNull(model.library.storedLyrics(song))
         model.player.stop()
+    }
+
+    /** Android ends an app that waits for the network on its main thread. */
+    @Test
+    fun theAppGoesOnWhileTheServerThinks() = run {
+        val model = signedIn()
+        val client = assertNotNull(model.library.client)
+        val song = client.album("al1").songs.first()
+        server.bodyDelay = 600
+        var last = System.nanoTime()
+        var longest = 0L
+        val clock = scope.launch {
+            while (true) {
+                val now = System.nanoTime()
+                longest = maxOf(longest, (now - last) / 1_000_000)
+                last = now
+                delay(10)
+            }
+        }
+        assertEquals(true, model.platform.fetcher.hasSound(client.streamUrl(song, StreamQuality.Low)))
+        client.album("al1")
+        model.platform.fetcher.fetch(client.streamUrl(song, StreamQuality.Low), File(folder, "song").toOkioPath()) {}
+        clock.cancel()
+        assertTrue(longest < 400, "The app stood still for $longest ms")
     }
 
     @Test

@@ -26,6 +26,8 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
     /** How long the server thinks about the words, in milliseconds. */
     @Volatile var lyricsDelay = 0L
     @Volatile var hasLyricsFailure = false
+    /** The pause between the head of an answer and its content, in milliseconds. A server that converts a song makes one. */
+    @Volatile var bodyDelay = 0L
     val port: Int = socket.localPort
     val address: String get() = "http://127.0.0.1:$port"
 
@@ -137,6 +139,10 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
             append("\r\n")
         }
         exchange.output.write(head.toByteArray(Charsets.ISO_8859_1))
+        if (bodyDelay > 0) {
+            exchange.output.flush()
+            Thread.sleep(bodyDelay)
+        }
         exchange.output.write(body, from ?: 0, body.size - (from ?: 0))
     }
 

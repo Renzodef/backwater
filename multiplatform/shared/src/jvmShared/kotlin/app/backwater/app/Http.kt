@@ -7,10 +7,12 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
@@ -37,16 +39,19 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { conti
     })
 }
 
+// An answer is there with its head. Its content can take much longer, so it is never read on the thread that asked:
+// that may be the one of the screen, and Android ends an app that waits there.
+
 /** Errors arrive as text, often with a successful status. */
 private val Response.isText: Boolean
     get() = body.contentType()?.let { it.type == "text" || it.subtype.contains("json") || it.subtype.contains("xml") || it.subtype.contains("html") } ?: false
 
 class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
-    override suspend fun get(url: String, timeoutSeconds: Int): HttpAnswer {
+    override suspend fun get(url: String, timeoutSeconds: Int): HttpAnswer = withContext(Dispatchers.IO) {
         val seconds = timeoutSeconds.toLong()
         val patient = client.newBuilder().connectTimeout(seconds, TimeUnit.SECONDS).readTimeout(seconds, TimeUnit.SECONDS).build()
         try {
-            return patient.newCall(Request.Builder().url(url).build()).await().use { answer ->
+            patient.newCall(Request.Builder().url(url).build()).await().use { answer ->
                 HttpAnswer(answer.code, answer.body.bytes(), answer.body.contentType()?.toString())
             }
         } catch (error: IOException) {
@@ -58,7 +63,7 @@ class OkHttpTransport(private val client: OkHttpClient) : HttpTransport {
 }
 
 class OkHttpFetcher(private val client: OkHttpClient, private val files: FileSystem = FileSystem.SYSTEM) : FileFetcher {
-    override suspend fun fetch(url: String, target: Path, onProgress: (Float) -> Unit): Long {
+    override suspend fun fetch(url: String, target: Path, onProgress: (Float) -> Unit): Long = withContext(Dispatchers.IO) {
         val call = client.newCall(Request.Builder().url(url).build())
         val context = currentCoroutineContext()
         val ending = context.job.invokeOnCompletion { call.cancel() }
@@ -80,25 +85,27 @@ class OkHttpFetcher(private val client: OkHttpClient, private val files: FileSys
                     }
                 }
                 if (written == 0L) throw RefusedFileException("Empty file")
-                return written
+                written
             }
         } finally {
             ending.dispose()
         }
     }
 
-    override suspend fun hasSound(url: String): Boolean? = try {
-        val patient = client.newBuilder().readTimeout(8, TimeUnit.SECONDS).build()
-        patient.newCall(Request.Builder().url(url).build()).await().use { answer ->
-            when {
-                // Signed out, not allowed, or busy: that says nothing about the music.
-                answer.code in setOf(401, 403, 404, 429, 503) -> null
-                !answer.isSuccessful || answer.isText -> false
-                else -> !answer.body.source().exhausted()
+    override suspend fun hasSound(url: String): Boolean? = withContext(Dispatchers.IO) {
+        try {
+            val patient = client.newBuilder().readTimeout(8, TimeUnit.SECONDS).build()
+            patient.newCall(Request.Builder().url(url).build()).await().use { answer ->
+                when {
+                    // Signed out, not allowed, or busy: that says nothing about the music.
+                    answer.code in setOf(401, 403, 404, 429, 503) -> null
+                    !answer.isSuccessful || answer.isText -> false
+                    else -> !answer.body.source().exhausted()
+                }
             }
+        } catch (_: IOException) {
+            null
         }
-    } catch (_: IOException) {
-        null
     }
 
     private companion object {
