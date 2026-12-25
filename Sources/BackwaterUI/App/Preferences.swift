@@ -47,6 +47,7 @@ public final class Preferences {
     /// The part of the library that was open last. The app starts there.
     public var libraryKind: LibraryKind { didSet { defaults.set(libraryKind.rawValue, forKey: "libraryKind") } }
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
+    var equalizer: Equalizer { didSet { store(equalizer, "equalizer") } }
     public var evenVolume: Bool { didSet { defaults.set(evenVolume, forKey: "evenVolume") } }
     /// Off until someone asks for it, because it is the only thing that talks to a service other than the server.
     public var popularSongs: Bool { didSet { defaults.set(popularSongs, forKey: "popularSongs") } }
@@ -83,6 +84,7 @@ public final class Preferences {
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
         // Before build 7 there was a choice between songs and albums.
         evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
+        equalizer = Self.load(defaults, "equalizer") ?? Equalizer()
         popularSongs = defaults.bool(forKey: "popularSongs")
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffsets = defaults.dictionary(forKey: "lyricsOffsets") as? [String: Double] ?? [:]

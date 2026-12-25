@@ -617,6 +617,16 @@
         }
       }
     },
+    "Bright": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brillante"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "it": {
@@ -673,6 +683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancella dati libreria"
+          }
+        }
+      }
+    },
+    "Clear voices": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voci in primo piano"
           }
         }
       }
@@ -773,6 +793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crea"
+          }
+        }
+      }
+    },
+    "Custom": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizzato"
           }
         }
       }
@@ -977,6 +1007,16 @@
         }
       }
     },
+    "Drag a band up or down to make your own. Everything gets a little quieter when a band is raised, so that nothing distorts.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trascina una banda in su o in giù per crearne uno tuo. Quando una banda sale, tutto il resto si abbassa un po’, così il suono non distorce."
+          }
+        }
+      }
+    },
     "Earlier": {
       "localizations": {
         "it": {
@@ -1003,6 +1043,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fine della canzone"
+          }
+        }
+      }
+    },
+    "Equalizer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equalizzatore"
           }
         }
       }
@@ -1233,6 +1283,16 @@
         }
       }
     },
+    "Less bass": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meno bassi"
+          }
+        }
+      }
+    },
     "Library": {
       "localizations": {
         "it": {
@@ -1349,6 +1409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Altro"
+          }
+        }
+      }
+    },
+    "More bass": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più bassi"
           }
         }
       }
@@ -2127,6 +2197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coda"
+          }
+        }
+      }
+    },
+    "Quiet listening": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ascolto a basso volume"
           }
         }
       }
@@ -3149,6 +3229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Muro di copertine"
+          }
+        }
+      }
+    },
+    "Warm": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caldo"
           }
         }
       }

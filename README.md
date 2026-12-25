@@ -37,9 +37,11 @@ with no account, no analytics and no service in the middle.
 - **Filters that combine.** Downloaded, never played, not heard lately, a decade, a
   genre. They work together, with search and with every order.
 - **Playback that keeps going.** Background audio, lock screen and Control
-  Center controls, AirPlay, a queue you can edit, shuffle, repeat, even
-  volume and a sleep timer. The next songs are fetched ahead, so a tunnel does not
-  stop the music.
+  Center controls, AirPlay, a queue you can edit, shuffle, repeat and a sleep
+  timer. The next songs are fetched ahead, so a tunnel does not stop the music.
+- **No gaps, and your sound.** One song runs into the next at the exact sample, so a
+  live album stays in one piece. A ten-band equalizer and even volume are there if
+  you want them.
 - **Start here, go on there.** Pause on the iPhone and the Mac offers to continue
   from the same second. The queue travels through your own server.
 - **Siri, a widget and Apple Watch.** Ask Siri for an artist, start the music from

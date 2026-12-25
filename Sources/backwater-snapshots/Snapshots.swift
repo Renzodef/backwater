@@ -96,6 +96,17 @@ enum Snapshots {
         for (index, page) in [SettingsPage.server, .quality, .downloads, .storage].enumerated() {
             await shot("16-settings-\(index + 1)", CGSize(width: 460, height: 760), dark: index % 2 == 0, content: .settings([page])) { _ in }
         }
+        for (name, preset, dark) in [("45-equalizer", Equalizer.Preset.warm, false), ("45-equalizer-custom", .custom, true), ("45-equalizer-off", .off, false)] {
+            await shot(name, CGSize(width: 460, height: 874), dark: dark, content: .settings([.equalizer]), prepare: {
+                var equalizer = Equalizer()
+                if preset == .custom {
+                    for (band, gain) in [6, 4.5, 2, 0, -3, -12, 0, 3, 12, 5].enumerated() { equalizer.setGain(gain, at: band) }
+                } else {
+                    equalizer.preset = preset
+                }
+                $0.setEqualizer(equalizer)
+            }) { _ in }
+        }
         await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }
         await shot("16-settings-history", CGSize(width: 460, height: 760), dark: false, hasHistory: true, content: .settings([.server])) { _ in }
         await shot("19-account", phone, dark: true, content: .account) { _ in }

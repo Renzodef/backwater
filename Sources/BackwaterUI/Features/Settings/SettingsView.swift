@@ -50,6 +50,7 @@ public enum SettingsPage: Hashable, Sendable {
     case server
     case account
     case quality
+    case equalizer
     case downloads
     case storage
 }
@@ -71,6 +72,9 @@ public struct SettingsView: View {
                 ServerSection()
                 Section {
                     QualityRow()
+                    NavigationLink(value: SettingsPage.equalizer) {
+                        LabeledContent("Equalizer") { Text(preferences.equalizer.preset.title) }
+                    }
                     Toggle("Even volume", isOn: $preferences.evenVolume)
                 } header: {
                     Text("Listening")
@@ -121,6 +125,7 @@ public struct SettingsView: View {
                 case .server: ServerSettings(close: { dismiss() })
                 case .account: AccountEditor()
                 case .quality: QualitySettings()
+                case .equalizer: EqualizerSettings()
                 case .downloads: DownloadSettings()
                 case .storage: StorageSettings(storage: storage, measure: measure)
                 }

@@ -97,6 +97,12 @@ enum AlbumStars: Equatable {
 }
 
 extension AppModel {
+    /// Heard at once, also in the car.
+    public func setEqualizer(_ equalizer: Equalizer) {
+        preferences.equalizer = equalizer
+        player.applyEqualizer(equalizer)
+    }
+
     /// Shows the words of one song earlier or later, also in the car.
     public func setLyricsOffset(_ seconds: Double, for song: Song) {
         preferences.setLyricsOffset(seconds, for: song)

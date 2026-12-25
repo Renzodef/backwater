@@ -93,6 +93,20 @@ private func date(_ year: Int, _ month: Int) -> Date {
         #expect(defaults.object(forKey: "homeLayout") == nil)
     }
 
+    @Test func keepsTheEqualizer() {
+        let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
+        let first = Preferences(defaults: defaults)
+        #expect(first.equalizer.preset == .off)
+        first.equalizer.setGain(4, at: 2)
+        first.equalizer.preset = .warm
+        var kept = Preferences(defaults: defaults).equalizer
+        #expect(kept.preset == .warm)
+        kept.preset = .custom
+        #expect(kept.gains[2] == 4)
+        defaults.set(Data("nonsense".utf8), forKey: "equalizer")
+        #expect(Preferences(defaults: defaults).equalizer.preset == .off)
+    }
+
     @Test func movesTheWordsOfSingleSongs() {
         let defaults = UserDefaults(suiteName: "backwater.test.\(UUID().uuidString)")!
         defaults.set(1.5, forKey: "lyricsOffset")

@@ -10,7 +10,7 @@
 | Path | Contents |
 | --- | --- |
 | `Sources/BackwaterKit` | The core: Subsonic client and models, lyrics parsing, the play queue, sorting, the download index. No UI. Swift 6 language mode. |
-| `Sources/BackwaterUI` | SwiftUI screens, the design system, the playback engine, downloads, CarPlay templates. |
+| `Sources/BackwaterUI` | SwiftUI screens, the design system, the playback engine, downloads, CarPlay templates. The engine in `Playback/Engine` decodes songs into one stream of samples, which is how they join without gaps and pass through the equalizer. |
 | `Sources/BackwaterGlance` | What the app shows outside of itself: the widget's views, and the messages between iPhone and watch. |
 | `Sources/BackwaterWatch` | The watch app: screens, downloads and player. It also builds on a Mac, for tests and pictures. |
 | `Sources/CarPlayGuard` | A small Objective-C target that catches the exception CarPlay raises when it refuses a screen. |

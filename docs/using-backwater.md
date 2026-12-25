@@ -261,6 +261,7 @@ this device. What is rarely changed is one tap further.
 | Sync now | Reads the library again, and says when that last happened. |
 | Offline mode | Shows and plays only what is on the device. |
 | Audio quality | Quality on Wi-Fi and on mobile data. Fixed on **Original** when your server does not [convert music](#quality). |
+| Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
 | Even volume | On or off. See [below](#even-volume). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Theme | Follow the system, or always light or dark. |
@@ -293,6 +294,25 @@ An artist without a picture on the server shows the cover of one of their albums
 **Clear cover cache** only frees space. Covers come back as you browse, and the
 ones stored with downloads are not touched. When the cache reaches its limit,
 the covers you have not seen for the longest time are removed.
+
+### Equalizer
+
+Choose a ready-made sound, or drag any of the ten bands up or down to make your own. The
+bands go from 32 Hz to 16 kHz, each by up to 12 dB. You hear the change while the song
+plays, and it also works in the car, over AirPlay and for downloads. Your own sound is kept
+when you try another one.
+
+Raising a band makes everything a little quieter by the same amount, so that loud
+passages do not distort. **Off** plays the file as it is.
+
+The equalizer belongs to the device, because headphones and speakers differ. The watch
+has none.
+
+### Songs without gaps
+
+Songs follow each other without a pause, and an album that was recorded in one go, like a
+concert, sounds like one recording. There is nothing to turn on. It works with every
+format, also between songs of different formats.
 
 ### Even volume
 
