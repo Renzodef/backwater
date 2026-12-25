@@ -29,8 +29,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.skiko.MainUIDispatcher
 
-/** Draws every screen with an invented library, without a window. The pictures are in build/screens. */
+/**
+ * Draws every screen with an invented library, without a window. The pictures are in build/screens.
+ * It draws on the thread of the user interface like the app, because timers of Compose run there and change the same lists.
+ */
 class ScreensTest {
     private class TestPlatform(base: DesktopPlatform, private val scope: CoroutineScope, override val isPhone: Boolean) : Platform by base {
         override fun makeEngine(): AudioEngine = SilentEngine(scope)
@@ -41,7 +45,7 @@ class ScreensTest {
     private val phone = Shape("phone", 390, 844, 2f, true)
     private val desktop = Shape("desktop", 1240, 800, 1.5f, false)
 
-    private fun draw(name: String, shape: Shape, theme: ThemeChoice = ThemeChoice.Light, language: String = "en", frames: Int = 50, isSignedIn: Boolean = true, set: AppModel.(Router) -> Unit = {}) = runBlocking {
+    private fun draw(name: String, shape: Shape, theme: ThemeChoice = ThemeChoice.Light, language: String = "en", frames: Int = 50, isSignedIn: Boolean = true, set: AppModel.(Router) -> Unit = {}) = runBlocking(MainUIDispatcher) {
         val before = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag(language))
         val folder = Files.createTempDirectory("screens").toFile()
@@ -69,12 +73,7 @@ class ScreensTest {
                 val colors = (0 until pixels.width * pixels.height step 37).map { pixels[it % pixels.width, it / pixels.width] }.toSet()
                 assertTrue(colors.size > 8, "$name is empty")
             } finally {
-                try {
-                    scene.close()
-                } catch (error: IllegalArgumentException) {
-                    // Compose 1.12 can lose count of its own nodes when a scene closes during an animation. The picture is done by then.
-                    if ("RectList" !in error.message.orEmpty()) throw error
-                }
+                scene.close()
             }
         } finally {
             job.cancel()
