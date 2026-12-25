@@ -33,6 +33,59 @@ import Testing
     }
 }
 
+@MainActor
+@Suite(.serialized) struct DockTests {
+    private struct Screen {
+        let host: NSHostingView<AnyView>
+        let window: NSWindow
+        let router: Router
+
+        /// The tallest page that scrolls up and down, which is the one in front.
+        @MainActor var page: NSScrollView? {
+            func all(in view: NSView) -> [NSScrollView] { (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(all) }
+            return all(in: host).last { $0.frame.height > 400 }
+        }
+    }
+
+    private func screen(_ configure: (Router) -> Void) -> Screen {
+        let model = AppModel.preview(playing: true), router = Router()
+        configure(router)
+        let size = CGSize(width: 393, height: 852)
+        let host = NSHostingView(rootView: AnyView(BackwaterRootView(model: model, layout: .compact, router: router).frame(width: size.width, height: size.height)))
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        return Screen(host: host, window: window, router: router)
+    }
+
+    private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<100 where !condition() { try? await Task.sleep(for: .milliseconds(50)) }
+        return condition()
+    }
+
+    @Test(arguments: LibraryKind.allCases) func aPageEndsAboveTheDock(kind: LibraryKind) async throws {
+        let route: Route = switch kind {
+        case .albums: .album(BackwaterPreview.albums[2])
+        case .artists: .artist(BackwaterPreview.artists[1])
+        case .playlists: .playlist(BackwaterPreview.playlists[0])
+        }
+        // The way that hid the last songs: a search, then one of its results.
+        let screen = screen { $0.requestSearch(); $0.browser.query = "a" }
+        defer { screen.window.close() }
+        #expect(await eventually { screen.router.dockHeight > 0 })
+        let typing = screen.router.dockHeight
+        screen.router.open(route)
+        // The small player is back, so the dock is taller than while typing.
+        #expect(await eventually { screen.router.dockHeight > 100 && screen.router.dockHeight != typing })
+        #expect(await eventually {
+            screen.host.layoutSubtreeIfNeeded()
+            return screen.page.map { page in abs(page.contentInsets.bottom - screen.router.dockHeight) < 1 } ?? false
+        })
+    }
+}
+
 private extension Route {
     var name: String {
         switch self {

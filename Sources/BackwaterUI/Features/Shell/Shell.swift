@@ -10,23 +10,39 @@ struct Shell: View {
 
     var body: some View {
         @Bindable var router = router
-        NavigationStack(path: $router.path) {
-            LibraryView()
-                .routeDestinations()
-                .toolbar {
-                    // On a phone it is on the page itself, where it takes no extra room.
-                    if layoutMode == .regular {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("Settings", systemImage: "gearshape") { router.isSettingsPresented = true }
+        ZStack(alignment: .bottom) {
+            NavigationStack(path: $router.path) {
+                LibraryView()
+                    .endsAboveDock()
+                    .routeDestinations()
+                    .toolbar {
+                        // On a phone it is on the page itself, where it takes no extra room.
+                        if layoutMode == .regular {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button("Settings", systemImage: "gearshape") { router.isSettingsPresented = true }
+                            }
                         }
                     }
-                }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            }
             Dock(namespace: namespace)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { router.dockHeight = $0 }
         }
         // Only the search field rises with the keyboard. Naming a playlist leaves the page where it is.
         .ignoresSafeArea(.keyboard, edges: router.isSearchFocused ? [] : .bottom)
+    }
+}
+
+extension View {
+    /// Leaves room at the end of a page for what the dock covers.
+    /// Every page does this itself, because an inset around a navigation stack does not always reach the pages opened in it.
+    func endsAboveDock() -> some View { modifier(EndsAboveDock()) }
+}
+
+private struct EndsAboveDock: ViewModifier {
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        content.safeAreaPadding(.bottom, router.dockHeight)
     }
 }
 

@@ -107,6 +107,12 @@ enum Snapshots {
                 $0.setEqualizer(equalizer)
             }) { _ in }
         }
+        // The last songs and albums must come out from under the dock.
+        await shot("46-end-library", phone, dark: false, showsEnd: true) { _ in }
+        await shot("46-end-album", phone, dark: false, showsEnd: true) { $0.path = [.album(album)] }
+        await shot("46-end-artist", phone, dark: false, showsEnd: true) { $0.path = [.artist(artist)] }
+        await shot("46-end-playlist", phone, dark: false, showsEnd: true) { $0.path = [.playlist(playlist)] }
+        await shot("46-end-results", phone, dark: false, showsEnd: true) { $0.requestSearch(); $0.browser.query = "a" }
         await shot("16-settings-original", CGSize(width: 460, height: 760), dark: false, content: .settings([]), prepare: { $0.preferences.serverConverts = false }) { _ in }
         await shot("16-settings-history", CGSize(width: 460, height: 760), dark: false, hasHistory: true, content: .settings([.server])) { _ in }
         await shot("19-account", phone, dark: true, content: .account) { _ in }
@@ -136,11 +142,11 @@ enum Snapshots {
     }
 
     static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false, stars: PreviewStars = .ready,
-                     content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
+                     content: Content = .root, showsEnd: Bool = false, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
         guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
         let view = screen(size, dark: dark, layout: layout, signedOut: signedOut, hasHistory: hasHistory, stars: stars, top: layout == .compact ? 50 : 0,
                           content: content, prepare: prepare, configure: configure)
-        await render(view, size: size, dark: dark, name: name)
+        await render(view, size: size, dark: dark, name: name, showsEnd: showsEnd)
     }
 
     static func screen(_ size: CGSize, dark: Bool, layout: LayoutMode, signedOut: Bool = false, hasHistory: Bool = false, stars: PreviewStars = .ready, top: CGFloat,
@@ -170,15 +176,15 @@ enum Snapshots {
             .scrollIndicators(.never)
     }
 
-    static func render(_ view: some View, size: CGSize, dark: Bool, name: String, settle: Duration = .milliseconds(1600)) async {
-        guard let bitmap = await draw(view, size: size, dark: dark, scale: 2, settle: settle) else { return }
+    static func render(_ view: some View, size: CGSize, dark: Bool, name: String, showsEnd: Bool = false, settle: Duration = .milliseconds(1600)) async {
+        guard let bitmap = await draw(view, size: size, dark: dark, scale: 2, showsEnd: showsEnd, settle: settle) else { return }
         if let data = bitmap.representation(using: .png, properties: [:]) {
             try? data.write(to: output.appending(path: name + ".png"))
             print("wrote \(name).png")
         }
     }
 
-    static func draw(_ view: some View, size: CGSize, dark: Bool, scale: CGFloat, settle: Duration = .milliseconds(1600)) async -> NSBitmapImageRep? {
+    static func draw(_ view: some View, size: CGSize, dark: Bool, scale: CGFloat, showsEnd: Bool = false, settle: Duration = .milliseconds(1600)) async -> NSBitmapImageRep? {
         let host = NSHostingView(rootView: AnyView(view))
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -188,6 +194,18 @@ enum Snapshots {
         host.layoutSubtreeIfNeeded()
         try? await Task.sleep(for: settle)
         host.layoutSubtreeIfNeeded()
+        if showsEnd {
+            // A list learns how tall its rows are on the way, so its end moves the first time.
+            for _ in 0..<3 {
+                for scroll in scrollViews(in: host) {
+                    guard let page = scroll.documentView else { continue }
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: page.frame.maxY + scroll.contentInsets.bottom - scroll.contentView.bounds.height))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            host.layoutSubtreeIfNeeded()
+        }
         defer {
             window.contentView = nil
             window.close()
@@ -198,6 +216,10 @@ enum Snapshots {
         bitmap.size = size
         host.cacheDisplay(in: host.bounds, to: bitmap)
         return bitmap
+    }
+
+    static func scrollViews(in view: NSView) -> [NSScrollView] {
+        (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
     }
 
     static func live() async {

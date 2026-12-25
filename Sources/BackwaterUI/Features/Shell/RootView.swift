@@ -162,12 +162,15 @@ struct NoticeBanner: View {
 extension View {
     func routeDestinations() -> some View {
         navigationDestination(for: Route.self) { route in
-            switch route {
-            case .album(let album): AlbumDetailView(album: album)
-            case .artist(let artist): ArtistDetailView(artist: artist)
-            case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
-            case .shelf(let row): ShelfView(row: row)
+            Group {
+                switch route {
+                case .album(let album): AlbumDetailView(album: album)
+                case .artist(let artist): ArtistDetailView(artist: artist)
+                case .playlist(let playlist): PlaylistDetailView(playlist: playlist)
+                case .shelf(let row): ShelfView(row: row)
+                }
             }
+            .endsAboveDock()
         }
     }
 }

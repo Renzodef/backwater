@@ -85,6 +85,8 @@ public final class Router {
     public var path: [Route] = []
     /// Where the main screen starts, for pictures of a page that is already scrolled.
     public var startOffset: CGFloat = 0
+    /// How much of the end of a page the player and the search field cover.
+    var dockHeight: CGFloat = 0
     public var isNowPlayingPresented = false
     public var panel: NowPlayingPanel = .artwork
     /// The ticked songs while the queue is being edited.
