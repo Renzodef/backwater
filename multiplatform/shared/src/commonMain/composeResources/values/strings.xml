@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about">About</string>
+    <string name="account_text">Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.</string>
+    <string name="add_home_address">Add a home network address</string>
+    <string name="add_to_favorites">Add to favorites</string>
+    <string name="add_to_playlist">Add to playlist</string>
+    <string name="added_at_the_end">Added at the end of the queue</string>
+    <string name="added_to">Added to %1$s</string>
+    <string name="address">Address</string>
+    <string name="address_and_password">Address and password</string>
+    <string name="album">Album</string>
+    <string name="album_unavailable">Album unavailable</string>
+    <string name="albums">Albums</string>
+    <string name="align_lyrics">Align lyrics</string>
+    <string name="appearance">Appearance</string>
+    <string name="artist">Artist</string>
+    <string name="artists">Artists</string>
+    <string name="ascending">Ascending</string>
+    <string name="at_the_end_of_the_song">At the end of the song</string>
+    <string name="audio_quality">Audio quality</string>
+    <string name="back">Back</string>
+    <string name="bright">Bright</string>
+    <string name="by_artist">by artist</string>
+    <string name="by_name">by name</string>
+    <string name="by_title">by title</string>
+    <string name="cancel">Cancel</string>
+    <string name="cancel_download">Cancel download</string>
+    <string name="clear">Clear</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="clear_library_data">Clear library data</string>
+    <string name="clear_voices">Voice</string>
+    <string name="close">Close</string>
+    <string name="close_search">Close search</string>
+    <string name="connect">Connect</string>
+    <string name="connect_for_album">Connect to your server to load this album.</string>
+    <string name="connect_for_playlist">Connect to your server to load this playlist.</string>
+    <string name="connection">Connection</string>
+    <string name="continue_from">Continue from %1$s</string>
+    <string name="cover_limit_text">The oldest covers are removed when the limit is reached.</string>
+    <string name="cover_size">Cover size</string>
+    <string name="covers">Covers</string>
+    <string name="covers_and_data">Covers and library data</string>
+    <string name="create">Create</string>
+    <string name="custom">Custom</string>
+    <string name="dark">Dark</string>
+    <string name="date_added">Date added</string>
+    <string name="day_line">%1$s %2$d %3$s</string>
+    <string name="decade">%1$ss</string>
+    <string name="decade_old">The %1$ss</string>
+    <string name="delete">Delete</string>
+    <string name="delete_playlist_question">Delete this playlist?</string>
+    <string name="delete_playlist_text">It is removed from your server and from every device.</string>
+    <string name="descending">Descending</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="disc">Disc %1$d</string>
+    <string name="done">Done</string>
+    <string name="download">Download</string>
+    <string name="download_failed">Download failed</string>
+    <string name="download_favorites">Download favorites</string>
+    <string name="download_favorites_note">With “Download favorites”, a heart on a song also downloads it. Without the heart it is removed at the next sync, unless you downloaded it yourself.</string>
+    <string name="download_favorites_question">Download your favorites?</string>
+    <string name="download_favorites_text">Favorite songs: %1$d. Make sure there is enough space.</string>
+    <string name="download_on_mobile_data">Download on mobile data</string>
+    <string name="downloaded">Downloaded</string>
+    <string name="downloads">Downloads</string>
+    <string name="earlier">Earlier</string>
+    <string name="edit">Edit</string>
+    <string name="end_of_the_song">End of the song</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="equalizer_text">Drag a band up or down to make your own. Everything gets a little quieter when a band is raised, so that nothing distorts.</string>
+    <string name="error_address">The server address is not valid.</string>
+    <string name="error_http">The server answered with HTTP %1$d.</string>
+    <string name="error_not_allowed">This account is not allowed to do that.</string>
+    <string name="error_not_found">The item no longer exists on the server.</string>
+    <string name="error_not_navidrome">This address does not answer like a Navidrome server.</string>
+    <string name="error_password">Wrong username or password.</string>
+    <string name="error_unreachable">The server cannot be reached. %1$s</string>
+    <string name="even_volume">Even volume</string>
+    <string name="even_volume_text">Loud music is turned down, so you do not reach for the volume between one song and the next.</string>
+    <string name="extra_large">Extra large</string>
+    <string name="favorites">Favorites</string>
+    <string name="fewest_albums">fewest albums</string>
+    <string name="filter_downloaded">Downloaded</string>
+    <string name="first_arrivals">first arrivals</string>
+    <string name="go_to_album">Go to album</string>
+    <string name="go_to_artist">Go to artist</string>
+    <string name="hit_album">Album, %1$s</string>
+    <string name="hit_song">Song, %1$s</string>
+    <string name="home_network">Home network</string>
+    <string name="home_network_address">Home network address</string>
+    <string name="jump_to">Jump to</string>
+    <string name="just_now">just now</string>
+    <string name="large">Large</string>
+    <string name="large_covers">Large covers</string>
+    <string name="last_played">Last played</string>
+    <string name="last_played_order">last played</string>
+    <string name="later">Later</string>
+    <string name="latest_added_first">Latest added first</string>
+    <string name="latest_arrivals">latest arrivals</string>
+    <string name="least_played_order">least played</string>
+    <string name="length_hours">%1$d h</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="less_bass">Less bass</string>
+    <string name="library_empty">Your library is empty</string>
+    <string name="library_empty_text">Add music to your Navidrome server and it will appear here.</string>
+    <string name="licenses">Licenses</string>
+    <string name="light">Light</string>
+    <string name="limit">Limit</string>
+    <string name="list">List</string>
+    <string name="listening">Listening</string>
+    <string name="longest_unheard">longest unheard</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="medium_covers">Medium covers</string>
+    <string name="minutes">%1$d minutes</string>
+    <string name="more">More</string>
+    <string name="more_bass">More bass</string>
+    <string name="more_by">More by %1$s</string>
+    <string name="most_albums">most albums</string>
+    <string name="most_played">Most played</string>
+    <string name="most_played_order">most played</string>
+    <string name="move_songs">Move songs</string>
+    <string name="music_stays">The music stays on your server.</string>
+    <string name="name">Name</string>
+    <string name="never_played">Never played</string>
+    <string name="new_password">New password</string>
+    <string name="new_playlist">New playlist</string>
+    <string name="newest_first">newest first</string>
+    <string name="next">Next</string>
+    <string name="no_albums">No albums</string>
+    <string name="no_connection">No connection. The music goes on by itself when it is back.</string>
+    <string name="no_favorites">No favorites yet</string>
+    <string name="no_favorites_text">Tap the heart on a song and it appears here.</string>
+    <string name="no_limit">No limit</string>
+    <string name="no_lyrics">No lyrics</string>
+    <string name="no_lyrics_text">Your server has no lyrics for this song.</string>
+    <string name="no_output">No device to play the sound. Connect headphones or speakers.</string>
+    <string name="no_results">No results for “%1$s”</string>
+    <string name="no_songs">No songs yet</string>
+    <string name="no_songs_text">Use “Add to playlist” on any song or album.</string>
+    <string name="not_affiliated">Not affiliated with Navidrome.</string>
+    <string name="not_available">Not available</string>
+    <string name="not_heard_lately">Not heard lately</string>
+    <string name="not_now">Not now</string>
+    <string name="nothing_downloaded">Nothing downloaded</string>
+    <string name="nothing_downloaded_offline">Download albums while you are online to listen here.</string>
+    <string name="nothing_downloaded_text">Download an album or a playlist to listen without a connection.</string>
+    <string name="nothing_downloaded_yet">Nothing downloaded yet.</string>
+    <string name="nothing_matches">Nothing matches these filters</string>
+    <string name="nothing_queued">Nothing queued. Use “Play next” or “Play last” on any song.</string>
+    <string name="nothing_to_play">Nothing to play here</string>
+    <string name="now_playing">Now playing</string>
+    <string name="number_of_albums">Number of albums</string>
+    <string name="off">Off</string>
+    <string name="offline_mode">Offline mode</string>
+    <string name="offline_on">Offline mode is on. Showing downloads only.</string>
+    <string name="offline_unreachable">Server unreachable. Showing downloads only.</string>
+    <string name="oldest_added_first">Oldest added first</string>
+    <string name="oldest_first">oldest first</string>
+    <string name="on_mobile_data">On mobile data</string>
+    <string name="on_this_device">On this device</string>
+    <string name="on_wifi">On Wi-Fi</string>
+    <string name="open_source">Open source, MIT license</string>
+    <string name="opens_player">Opens the player</string>
+    <string name="order_and_size">Order, filters and cover size</string>
+    <string name="original">Original</string>
+    <string name="original_timing">Original timing</string>
+    <string name="password">Password</string>
+    <string name="password_not_accepted">The server no longer accepts the saved password. Enter the new one in “Address and password”.</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="play_count">Play count</string>
+    <string name="play_history">Play history</string>
+    <string name="play_history_missing">Your server has it turned off, or nothing was played yet. Once there is some, the main screen shows Recently played, Most played and Rediscover.</string>
+    <string name="play_history_text">Your server counts what you play here, and the main screen shows Recently played, Most played and Rediscover.</string>
+    <string name="play_last">Play last</string>
+    <string name="play_name">Play %1$s</string>
+    <string name="play_next">Play next</string>
+    <string name="playback_failed">Playback failed for this song.</string>
+    <string name="playing_from">Playing from</string>
+    <string name="playlist">Playlist</string>
+    <string name="playlist_order">Playlist order</string>
+    <string name="playlist_order_reversed">Playlist order, reversed</string>
+    <string name="playlist_unavailable">Playlist unavailable</string>
+    <string name="playlists">Playlists</string>
+    <string name="playlists_need_server">Playlists can be changed when the server is reachable.</string>
+    <string name="plays_after_this_song">Plays after this song</string>
+    <string name="position">Position</string>
+    <string name="previous">Previous</string>
+    <string name="quality_high">High (320 kbps)</string>
+    <string name="quality_low">Low (128 kbps)</string>
+    <string name="quality_medium">Medium (192 kbps)</string>
+    <string name="quality_text">Original plays the file as it is on your server. Formats the device cannot play are converted automatically.</string>
+    <string name="queue">Queue</string>
+    <string name="queue_last">Last</string>
+    <string name="queue_next">Next</string>
+    <string name="quiet_listening">Quiet listening</string>
+    <string name="read_more">Read more</string>
+    <string name="recently_played">Recently played</string>
+    <string name="rediscover">Rediscover</string>
+    <string name="refresh_covers">Refresh covers</string>
+    <string name="remote">Remote</string>
+    <string name="remove">Remove</string>
+    <string name="remove_all">Remove all</string>
+    <string name="remove_all_downloads">Remove all downloads</string>
+    <string name="remove_download">Remove download</string>
+    <string name="remove_downloads_question">Remove every download?</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="remove_from_playlist">Remove from playlist</string>
+    <string name="rename">Rename</string>
+    <string name="rename_playlist">Rename playlist</string>
+    <string name="repeat_all">Repeat the whole queue</string>
+    <string name="repeat_off">Repeat is off</string>
+    <string name="repeat_one">Repeat this song</string>
+    <string name="retry">Retry</string>
+    <string name="save">Save</string>
+    <string name="saved_library_data">Saved library data</string>
+    <string name="search_your_music">Search your music</string>
+    <string name="select_all">Select all</string>
+    <string name="server">Server</string>
+    <string name="server_address">Server address</string>
+    <string name="server_does_not_convert">Your server does not convert music.</string>
+    <string name="server_has_no_albums">Your server has no albums yet.</string>
+    <string name="server_version">Server version</string>
+    <string name="settings">Settings</string>
+    <string name="show_less">Show less</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="sign_in">Sign-in</string>
+    <string name="sign_in_refused">Sign-in refused</string>
+    <string name="sign_in_text">The home address is tried first, so playback stays on your network when you are there. Your password is never stored: only a salted token is kept on this device.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_question">Sign out of this server?</string>
+    <string name="sign_out_text">Downloads on this device are removed. Nothing changes on your server.</string>
+    <string name="similar_artists">Similar artists</string>
+    <string name="size_of_the_lyrics">Size of the lyrics</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="small">Small</string>
+    <string name="small_covers">Small covers</string>
+    <string name="song_not_offline">This song is not available offline.</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sorted_by_album">Sorted by album</string>
+    <string name="sorted_by_artist">Sorted by artist</string>
+    <string name="sorted_by_title">Sorted by title</string>
+    <string name="sorted_by_year">Sorted by year</string>
+    <string name="standard">Standard</string>
+    <string name="sync_failed">The last sync did not finish.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_text">Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.</string>
+    <string name="system">System</string>
+    <string name="tagline">Your Navidrome library, on every screen you own.</string>
+    <string name="theme">Theme</string>
+    <string name="title">Title</string>
+    <string name="try_demo">Try the public demo server</string>
+    <string name="turn_off">Turn off</string>
+    <string name="unknown_date">Unknown date</string>
+    <string name="unreachable">Unreachable</string>
+    <string name="up_next">Up next</string>
+    <string name="user">User</string>
+    <string name="username">Username</string>
+    <string name="waiting_for_wifi">Waiting for Wi-Fi. You can allow mobile data in Settings.</string>
+    <string name="wall_of_covers">Wall of covers</string>
+    <string name="warm">Warm</string>
+    <string name="year">Year</string>
+    <plurals name="albums">
+        <item quantity="one">%1$s album</item>
+        <item quantity="other">%1$s albums</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="downloads_failed">
+        <item quantity="one">%1$s download failed</item>
+        <item quantity="other">%1$s downloads failed</item>
+    </plurals>
+    <plurals name="downloads_running">
+        <item quantity="one">%1$s download in progress</item>
+        <item quantity="other">%1$s downloads in progress</item>
+    </plurals>
+    <plurals name="hit_artist">
+        <item quantity="one">Artist, %1$s album</item>
+        <item quantity="other">Artist, %1$s albums</item>
+    </plurals>
+    <plurals name="hit_playlist">
+        <item quantity="one">Playlist, %1$s song</item>
+        <item quantity="other">Playlist, %1$s songs</item>
+    </plurals>
+    <plurals name="hours_ago">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="selected">
+        <item quantity="one">%1$s selected</item>
+        <item quantity="other">%1$s selected</item>
+    </plurals>
+    <plurals name="songs">
+        <item quantity="one">%1$s song</item>
+        <item quantity="other">%1$s songs</item>
+    </plurals>
+    <plurals name="songs_will_be_added">
+        <item quantity="one">%1$s song will be added.</item>
+        <item quantity="other">%1$s songs will be added.</item>
+    </plurals>
+    <string-array name="weekdays">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string-array name="months">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+</resources>
