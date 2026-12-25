@@ -26,7 +26,10 @@ function Describe {
     $cover = "no cover"
     if ($song.Thumbnail) {
         $stream = Receive $song.Thumbnail.OpenReadAsync() ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-        $cover = "cover $($stream.Size) bytes"
+        # PowerShell cannot read the size of such a stream, but it can read the stream.
+        $copy = New-Object IO.MemoryStream
+        [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream).CopyTo($copy)
+        $cover = "cover $($copy.Length) bytes"
     }
     $line = (Session).GetTimelineProperties()
     "$($song.Title) | $($song.Artist) | $($song.AlbumTitle) | $(Status) | $cover | $([int]$line.EndTime.TotalSeconds) s"
