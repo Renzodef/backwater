@@ -499,10 +499,10 @@ public final class AppModel {
 
     // MARK: Previews
 
-    public static func preview(playing: Bool = true, signedOut: Bool = false, hasStars: Bool = true) -> AppModel {
+    public static func preview(playing: Bool = true, signedOut: Bool = false, stars: PreviewStars = .ready) -> AppModel {
         let model = AppModel(paths: .temporary(), secrets: MemorySecretStore(),
                              defaults: UserDefaults(suiteName: "backwater.preview.\(UUID().uuidString)") ?? .standard,
-                             backgroundDownloads: false, listenBrainz: ListenBrainz(userAgent: "preview", transport: NoConnection()))
+                             backgroundDownloads: false, listenBrainz: ListenBrainz(userAgent: "preview", transport: NoConnection(isSlow: stars == .looking)))
         model.isPreview = true
         model.started = true
         if signedOut {
@@ -511,7 +511,7 @@ public final class AppModel {
         }
         model.profile = ServerProfile(remoteURL: URL(string: "https://music.example.org"), localURL: nil, username: "listener")
         model.serverInfo = ServerInfo(version: "1.16.1", type: "navidrome", serverVersion: "0.65.0", openSubsonic: true)
-        DemoLibrary.install(in: model.library, hasStars: hasStars)
+        DemoLibrary.install(in: model.library, hasStars: stars == .ready)
         model.phase = .ready
         if playing {
             let album = DemoLibrary.albums[0]

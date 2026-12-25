@@ -148,5 +148,17 @@ enum DemoLibrary {
 
 /// Previews never ask anyone anything.
 struct NoConnection: HTTPTransport {
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) { throw URLError(.notConnectedToInternet) }
+    var isSlow = false
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        if isSlow { try await Task.sleep(for: .seconds(60)) }
+        throw URLError(.notConnectedToInternet)
+    }
+}
+
+/// How far the stars of an album are in a preview.
+public enum PreviewStars: Sendable {
+    case ready
+    case looking
+    case unavailable
 }

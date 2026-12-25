@@ -1233,6 +1233,16 @@
         }
       }
     },
+    "Finding the stars…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcolo le stelle…"
+          }
+        }
+      }
+    },
     "Loud music is turned down, so you do not reach for the volume between one song and the next.": {
       "localizations": {
         "it": {

@@ -67,8 +67,9 @@ enum Snapshots {
         await shot("07-album-dark", phone, dark: true) { $0.path = [.album(album)] }
         await shot("27-popular", phone, dark: false, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("28-popular-dark", phone, dark: true, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
-        await shot("37-no-stars", phone, dark: false, hasStars: false, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
-        await shot("38-no-stars-dark", phone, dark: true, hasStars: false, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
+        await shot("37-no-stars", phone, dark: false, stars: .unavailable, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
+        await shot("38-no-stars-dark", phone, dark: true, stars: .unavailable, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
+        await shot("39-looking-for-stars", phone, dark: false, stars: .looking, prepare: { $0.preferences.popularSongs = true }) { $0.path = [.album(album)] }
         await shot("08-artist", phone, dark: false) { $0.path = [.artist(artist)] }
         await shot("08-artist-picture", CGSize(width: 720, height: 560), dark: false, content: .picture(id: artist.coverArt ?? "", name: artist.name)) { _ in }
         await shot("09-playlists", phone, dark: false) { $0.show(.playlists) }
@@ -119,17 +120,17 @@ enum Snapshots {
         case picture(id: String, name: String)
     }
 
-    static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false, hasStars: Bool = true,
+    static func shot(_ name: String, _ size: CGSize, dark: Bool, layout: LayoutMode = .compact, signedOut: Bool = false, hasHistory: Bool = false, stars: PreviewStars = .ready,
                      content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) async {
         guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
-        let view = screen(size, dark: dark, layout: layout, signedOut: signedOut, hasHistory: hasHistory, hasStars: hasStars, top: layout == .compact ? 50 : 0,
+        let view = screen(size, dark: dark, layout: layout, signedOut: signedOut, hasHistory: hasHistory, stars: stars, top: layout == .compact ? 50 : 0,
                           content: content, prepare: prepare, configure: configure)
         await render(view, size: size, dark: dark, name: name)
     }
 
-    static func screen(_ size: CGSize, dark: Bool, layout: LayoutMode, signedOut: Bool = false, hasHistory: Bool = false, hasStars: Bool = true, top: CGFloat,
+    static func screen(_ size: CGSize, dark: Bool, layout: LayoutMode, signedOut: Bool = false, hasHistory: Bool = false, stars: PreviewStars = .ready, top: CGFloat,
                        content: Content = .root, prepare: (AppModel) -> Void = { _ in }, configure: (Router) -> Void) -> some View {
-        let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true, hasStars: hasStars)
+        let model = signedOut ? BackwaterPreview.signedOutModel() : AppModel.preview(playing: true, stars: stars)
         if !signedOut { BackwaterPreview.furnish(model, hasHistory: hasHistory) }
         prepare(model)
         let router = Router()

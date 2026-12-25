@@ -81,6 +81,19 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await model.popularSongs(of: songs, on: album("a")) == ["s2"])
     }
 
+    @Test func doesNotTakeAnEarlierFailureForAnAnswer() async throws {
+        let model = model()
+        model.preferences.popularSongs = true
+        let untagged = songs.map { Song(id: $0.id, title: $0.title, musicBrainzId: "") }
+        let listens = untagged.map { "\"\($0.title)\":0" }.joined(separator: ",")
+        let old = Data("{\"checked\":\(Date().timeIntervalSinceReferenceDate),\"listens\":{\(listens)},\"lookup\":2}".utf8)
+        await model.library.cache.store(try JSONDecoder().decode(ListenCounts.self, from: old), for: "listens.a")
+        transport.isDown = true
+        #expect(await model.popularSongs(of: untagged, on: album("a")) == nil)
+        transport.isDown = false
+        #expect(await model.popularSongs(of: untagged, on: album("a")) == ["s2"])
+    }
+
     @Test func asksAgainWhenTheTagsChangeOrAMonthHasPassed() async {
         let model = model()
         model.preferences.popularSongs = true

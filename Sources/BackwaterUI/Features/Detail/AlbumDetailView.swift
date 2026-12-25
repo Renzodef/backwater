@@ -53,6 +53,7 @@ struct AlbumDetailView: View {
     @State private var related: [Album] = []
     /// Nil when ListenBrainz does not answer.
     @State private var popular: Set<String>? = []
+    @State private var isFindingStars = false
 
     init(album: Album) {
         self.album = album
@@ -73,10 +74,22 @@ struct AlbumDetailView: View {
         }
         .screenTitle(verbatim: current.name)
         .task(id: album.id) { await load() }
-        .task(id: comparable) {
-            let found = await model.popularSongs(of: songs, on: current)
-            guard !Task.isCancelled, found != popular else { return }
-            withAnimation(Theme.Motion.settle) { popular = found }
+        .task(id: comparable) { await findStars() }
+    }
+
+    private func findStars() async {
+        isFindingStars = false
+        // Answers that are kept here come at once, and need no announcement.
+        let announcement = Task {
+            try await Task.sleep(for: .milliseconds(400))
+            withAnimation(Theme.Motion.settle) { isFindingStars = true }
+        }
+        let found = await model.popularSongs(of: songs, on: current)
+        announcement.cancel()
+        guard !Task.isCancelled else { return }
+        withAnimation(Theme.Motion.settle) {
+            isFindingStars = false
+            popular = found
         }
     }
 
@@ -149,12 +162,20 @@ struct AlbumDetailView: View {
                                      seconds: songs.isEmpty ? current.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
-            if popular == nil {
-                Label("Stars not available: the service does not answer", systemImage: "star.slash")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.inkSoft)
-                    .transition(.opacity)
+            Group {
+                if isFindingStars {
+                    HStack(spacing: Theme.Space.small) {
+                        ProgressView().controlSize(.small)
+                        Text("Finding the stars…")
+                    }
+                    .accessibilityElement(children: .combine)
+                } else if popular == nil {
+                    Label("Stars not available: the service does not answer", systemImage: "star.slash")
+                }
             }
+            .font(.footnote)
+            .foregroundStyle(Theme.inkSoft)
+            .transition(.opacity)
         }
     }
 

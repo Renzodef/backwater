@@ -120,34 +120,51 @@ struct KindPivot: View {
     @State private var scroll = ScrollPosition(idType: LibraryKind.self)
 
     var body: some View {
-        let selected = router.browser.kind
+        // All three belong on the screen. Only with very large text is there no way but to scroll.
+        ViewThatFits(in: .horizontal) {
+            titles(Theme.Typeface.display, spacing: Theme.Space.screen)
+            titles(Theme.Typeface.display, spacing: Theme.Space.standard)
+            titles(Theme.Typeface.title, spacing: Theme.Space.screen)
+            titles(Theme.Typeface.title, spacing: Theme.Space.standard)
+            titles(Theme.Typeface.heading, spacing: Theme.Space.standard)
+            scrolling
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Theme.Motion.quick, value: router.browser.kind)
+    }
+
+    private var scrolling: some View {
         ScrollView(.horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.screen) {
-                ForEach(LibraryKind.allCases, id: \.self) { kind in
-                    Button {
-                        router.show(kind)
-                    } label: {
-                        Text(kind.title)
-                            .font(Theme.Typeface.display)
-                            .foregroundStyle(kind == selected ? Theme.ink : contrast == .increased ? Theme.inkSoft : Theme.inkFaint)
-                            .fixedSize()
-                            .frame(minHeight: 48)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(PressableStyle(scale: 0.98))
-                    .accessibilityAddTraits(kind == selected ? [.isSelected] : [])
-                }
-            }
-            .scrollTargetLayout()
-            .padding(.horizontal, Theme.Space.screen)
+            titles(Theme.Typeface.heading, spacing: Theme.Space.standard)
         }
         .scrollPosition($scroll, anchor: .center)
         .scrollIndicators(.hidden)
-        .animation(Theme.Motion.quick, value: selected)
-        .onAppear { scroll.scrollTo(id: selected, anchor: .center) }
-        .onChange(of: selected) { _, kind in
+        .onAppear { scroll.scrollTo(id: router.browser.kind, anchor: .center) }
+        .onChange(of: router.browser.kind) { _, kind in
             withAnimation(Theme.Motion.settle) { scroll.scrollTo(id: kind, anchor: .center) }
         }
+    }
+
+    private func titles(_ font: Font, spacing: CGFloat) -> some View {
+        let selected = router.browser.kind
+        return HStack(alignment: .firstTextBaseline, spacing: spacing) {
+            ForEach(LibraryKind.allCases, id: \.self) { kind in
+                Button {
+                    router.show(kind)
+                } label: {
+                    Text(kind.title)
+                        .font(font)
+                        .foregroundStyle(kind == selected ? Theme.ink : contrast == .increased ? Theme.inkSoft : Theme.inkFaint)
+                        .fixedSize()
+                        .frame(minHeight: 48)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(PressableStyle(scale: 0.98))
+                .accessibilityAddTraits(kind == selected ? [.isSelected] : [])
+            }
+        }
+        .scrollTargetLayout()
+        .padding(.horizontal, Theme.Space.screen)
     }
 }
 

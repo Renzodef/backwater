@@ -295,6 +295,8 @@ public final class LibraryStore {
             await cache.store(fresh, for: key)
             if await kept.value(ListenCounts.self, for: key) != nil { await kept.store(fresh, for: key) }
         }
+        // What an earlier version did not find is not an answer.
+        if let counts = stored, counts.isOutdated, counts.isEmpty { return nil }
         return stored
     }
 

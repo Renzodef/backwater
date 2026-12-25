@@ -27,8 +27,11 @@ public struct ListenCounts: Codable, Hashable, Sendable {
     public var isOutdated: Bool {
         guard lookup != Self.currentLookup, listens.keys.contains(where: { UUID(uuidString: $0) == nil }) else { return false }
         // After the second version only albums it did not recognize at all can be found better.
-        return lookup != 2 || listens.values.allSatisfy { $0 == 0 }
+        return lookup != 2 || isEmpty
     }
+
+    /// No song of the album was recognized, or nobody has played any of them.
+    public var isEmpty: Bool { listens.values.allSatisfy { $0 == 0 } }
 }
 
 /// Picks the songs that stand out on their own album. Where everything is played alike, picks the first one and those close to it.

@@ -112,10 +112,15 @@ public final class Router {
     }
 
     public func open(_ route: Route) {
-        isNowPlayingPresented = false
         isSearchFocused = false
-        // The player may lead to the page that is already open behind it.
-        if path.last?.isSamePage(as: route) != true { path.append(route) }
+        // The page is already there when the player goes away. Two movements at once would get in each other's way.
+        var transaction = Transaction()
+        transaction.disablesAnimations = isNowPlayingPresented
+        withTransaction(transaction) {
+            // The player may lead to the page that is already open behind it.
+            if path.last?.isSamePage(as: route) != true { path.append(route) }
+        }
+        isNowPlayingPresented = false
     }
 
     /// Another part of the library with the same filters.

@@ -310,8 +310,9 @@ Without a connection you see the stars of the albums you have downloaded, and of
 those you have opened before. When you turn the switch on, albums that are already
 downloaded get their stars too.
 
-When there is no answer, the page of the album says **Stars not
-available**. Open the album again later and Backwater asks again.
+While Backwater waits for the numbers, the page of the album says **Finding the
+stars…**. When there is no answer it says **Stars not available**. Open the album
+again later and Backwater asks again.
 
 Songs are recognized by the MusicBrainz recording in their tags, which programs
 like MusicBrainz Picard write. If more than one song in five has none, Backwater
