@@ -202,10 +202,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** The names in the library are private, so only the system, cars and assistants see them. Any program can press pause. */
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val hasLibrary = controller.packageName == packageName || controller.isTrusted || controller.packageName in CARS || controller.packageName in ASSISTANTS
+            val isKnown = controller.packageName == packageName || controller.packageName in CARS || controller.packageName in ASSISTANTS
+            // Anyone can claim a name, so it only counts when Android has checked it.
+            val hasLibrary = controller.isTrusted || isKnown && controller.isPackageNameVerified
             if (hasLibrary && controller.packageName != packageName) CoverProvider.open(this@PlaybackService, controller.packageName)
             val commands = SystemPlayer.Commands.Builder().addAllCommands().remove(SystemPlayer.COMMAND_CHANGE_MEDIA_ITEMS)
-            if (!hasLibrary) commands.remove(SystemPlayer.COMMAND_SET_MEDIA_ITEM)
+            if (!hasLibrary && !isKnown) commands.remove(SystemPlayer.COMMAND_SET_MEDIA_ITEM)
             return MediaSession.ConnectionResult.AcceptedResultBuilder()
                 .setAvailableSessionCommands(if (hasLibrary) MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS else MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
                 .setAvailablePlayerCommands(commands.build())
