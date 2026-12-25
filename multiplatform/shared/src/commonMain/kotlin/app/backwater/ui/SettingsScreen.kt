@@ -1,6 +1,7 @@
 package app.backwater.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,14 +13,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -77,6 +77,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import app.backwater.app.AppModel
 import app.backwater.app.CoverLimit
+import app.backwater.app.CoverSize
 import app.backwater.app.LyricsSize
 import app.backwater.app.ThemeChoice
 import app.backwater.audio.Equalizer
@@ -112,12 +113,12 @@ fun Settings() {
     // While it closes there is still something to show.
     var last by remember { mutableStateOf(router.settings.toList()) }
     if (router.settings.isNotEmpty()) last = router.settings.toList()
-    val silent = remember { MutableInteractionSource() }
-    Box(Modifier.fillMaxSize().background(if (isCompact) colors.background else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).clickable(silent, null) { if (!isCompact) router.settings.clear() }, Alignment.Center) {
+    // Not clickable, because that would make one single element of the page for a screen reader.
+    Box(Modifier.fillMaxSize().background(if (isCompact) colors.background else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)).pointerInput(isCompact) { detectTapGestures { if (!isCompact) router.settings.clear() } }, Alignment.Center) {
         val shape = RoundedCornerShape(if (isCompact) 0.dp else Radius.dock)
         Box(
             (if (isCompact) Modifier.fillMaxSize() else Modifier.padding(Space.large).widthIn(max = 560.dp).heightIn(max = 760.dp).fillMaxSize().softShadow(shape).border(1.dp, colors.hairline, shape))
-                .clip(shape).background(colors.background).clickable(silent, null) {},
+                .clip(shape).background(colors.background).pointerInput(Unit) { detectTapGestures {} },
         ) {
             AnimatedContent(last, transitionSpec = {
                 val isDeeper = targetState.size > initialState.size
@@ -134,11 +135,6 @@ private fun PageOfSettings(page: SettingsPage, hasBack: Boolean) {
     val title = when (page) {
         SettingsPage.Main -> Res.string.settings
         SettingsPage.Server -> Res.string.server
-        SettingsPage.Account -> Res.string.address_and_password
-        SettingsPage.Quality -> Res.string.audio_quality
-        SettingsPage.Equalizer -> Res.string.equalizer
-        SettingsPage.Downloads -> Res.string.downloads
-        SettingsPage.Storage -> Res.string.covers_and_data
         SettingsPage.Licenses -> Res.string.licenses
     }
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -152,11 +148,6 @@ private fun PageOfSettings(page: SettingsPage, hasBack: Boolean) {
             when (page) {
                 SettingsPage.Main -> MainSettings()
                 SettingsPage.Server -> ServerSettings()
-                SettingsPage.Account -> AccountSettings()
-                SettingsPage.Quality -> QualitySettings()
-                SettingsPage.Equalizer -> EqualizerSettings()
-                SettingsPage.Downloads -> DownloadSettings()
-                SettingsPage.Storage -> StorageSettings()
                 SettingsPage.Licenses -> LicenseText()
             }
         }
@@ -239,8 +230,20 @@ private val AppModel.connection: StringResource
         else -> Res.string.remote
     }
 
+/** Everything on one page. */
 @Composable
 private fun MainSettings() {
+    ServerGroup()
+    ListeningGroup()
+    AppearanceGroup()
+    DownloadsGroup()
+    CacheGroup()
+    About()
+}
+
+/** The server, whether to use it, and when it was last asked. */
+@Composable
+private fun ServerGroup() {
     val model = LocalModel.current
     val router = LocalRouter.current
     val preferences = model.preferences
@@ -260,65 +263,120 @@ private fun MainSettings() {
                 }) { model.with { model.syncNow() } }
             },
             { SwitchSetting(stringResource(Res.string.offline_mode), preferences.isOffline) { value -> model.change { it.copy(isOffline = value) } } },
-        ),
-    )
-    Group(
-        stringResource(Res.string.listening), stringResource(Res.string.even_volume_text),
-        rows = listOf(
             {
-                val original = stringResource(Res.string.original)
-                if (preferences.serverConverts) LinkSetting(stringResource(Res.string.audio_quality), stringResource(preferences.wifiQuality.title)) { router.settings += SettingsPage.Quality }
-                else Setting(stringResource(Res.string.audio_quality), stringResource(Res.string.server_does_not_convert)) { Value(original) }
-            },
-            { LinkSetting(stringResource(Res.string.equalizer), stringResource(preferences.equalizer.preset.title)) { router.settings += SettingsPage.Equalizer } },
-            { SwitchSetting(stringResource(Res.string.even_volume), preferences.hasEvenVolume) { value -> model.change { it.copy(hasEvenVolume = value) } } },
-        ),
-    )
-    Group(
-        stringResource(Res.string.appearance), stringResource(Res.string.popular_songs_text),
-        rows = listOf(
-            { ChoiceSetting(stringResource(Res.string.theme), ThemeChoice.entries, preferences.theme, { stringResource(it.title) }) { value -> model.change { it.copy(theme = value) } } },
-            { ChoiceSetting(stringResource(Res.string.size_of_the_lyrics), LyricsSize.entries, preferences.lyricsSize, { stringResource(it.title) }) { value -> model.change { it.copy(lyricsSize = value) } } },
-            { SwitchSetting(stringResource(Res.string.popular_songs), preferences.showsPopularSongs) { value -> model.change { it.copy(showsPopularSongs = value) } } },
-        ),
-    )
-    Group(
-        stringResource(Res.string.on_this_device),
-        rows = listOf(
-            { LinkSetting(stringResource(Res.string.downloads), bytes(model.downloads.index.totalBytes)) { router.settings += SettingsPage.Downloads } },
-            {
-                val size by produceState<Long?>(null) { value = model.covers.size() + model.library.size() }
-                LinkSetting(stringResource(Res.string.covers_and_data), size?.let { bytes(it) }) { router.settings += SettingsPage.Storage }
+                val title = stringResource(Res.string.play_history)
+                if (model.library.hasPlayHistory) SwitchSetting(title, preferences.reportsPlays, stringResource(Res.string.play_history_text)) { value -> model.change { it.copy(reportsPlays = value) } }
+                else Setting(title, stringResource(Res.string.play_history_missing)) { Value(stringResource(Res.string.not_available)) }
             },
         ),
     )
-    Column(Modifier.fillMaxWidth().padding(bottom = Space.large), horizontalAlignment = Alignment.CenterHorizontally) {
-        val style = Theme.letters.footnote
-        Line("Backwater ${model.platform.version}", style, Theme.colors.inkSoft)
-        TextButton(stringResource(Res.string.open_source), style = style) { model.platform.openLink(AppModel.HOME_PAGE) }
-        TextButton(stringResource(Res.string.licenses), style = style) { router.settings += SettingsPage.Licenses }
-        Line(stringResource(Res.string.not_affiliated), style, Theme.colors.inkSoft)
-    }
 }
 
 @Composable
-private fun ServerSettings() {
+private fun ListeningGroup() {
+    val model = LocalModel.current
+    val preferences = model.preferences
+    val equalizer = preferences.equalizer
+    val isPhone = model.platform.isPhone
+    val name = @Composable { quality: StreamQuality -> stringResource(quality.title) }
+    Group(stringResource(Res.string.listening), rows = listOfNotNull(
+        {
+            // Without a server that converts there is nothing to choose.
+            if (!preferences.serverConverts) Setting(stringResource(Res.string.audio_quality), stringResource(Res.string.server_does_not_convert)) { Value(stringResource(Res.string.original)) }
+            else ChoiceSetting(stringResource(if (isPhone) Res.string.quality_on_wifi else Res.string.audio_quality), StreamQuality.entries, preferences.wifiQuality, name) { value -> model.change { it.copy(wifiQuality = value) } }
+        },
+        if (!isPhone || !preferences.serverConverts) null else ({
+            ChoiceSetting(stringResource(Res.string.quality_on_mobile_data), StreamQuality.entries, preferences.mobileQuality, name) { value -> model.change { it.copy(mobileQuality = value) } }
+        }),
+        {
+            Column {
+                ChoiceSetting(stringResource(Res.string.equalizer), Equalizer.Preset.entries, equalizer.preset, { stringResource(it.title) }) { model.setEqualizer(equalizer.choosing(it)) }
+                // Only for those who want their own sound.
+                AnimatedVisibility(equalizer.preset == Equalizer.Preset.Custom) {
+                    EqualizerBands(equalizer.gains, Modifier.fillMaxWidth().height(230.dp).padding(bottom = Space.small)) { band, gain -> model.setEqualizer(model.preferences.equalizer.withGain(band, gain)) }
+                }
+            }
+        },
+        { SwitchSetting(stringResource(Res.string.even_volume), preferences.hasEvenVolume, stringResource(Res.string.even_volume_text)) { value -> model.change { it.copy(hasEvenVolume = value) } } },
+    ))
+}
+
+@Composable
+private fun AppearanceGroup() {
+    val model = LocalModel.current
+    val preferences = model.preferences
+    Group(
+        stringResource(Res.string.appearance), stringResource(Res.string.popular_songs_note),
+        rows = listOf(
+            { ChoiceSetting(stringResource(Res.string.theme), ThemeChoice.entries, preferences.theme, { stringResource(it.title) }) { value -> model.change { it.copy(theme = value) } } },
+            { ChoiceSetting(stringResource(Res.string.albums), CoverSize.entries, preferences.coverSize, { stringResource(it.title) }) { value -> model.change { it.copy(coverSize = value) } } },
+            { ChoiceSetting(stringResource(Res.string.size_of_the_lyrics), LyricsSize.entries, preferences.lyricsSize, { stringResource(it.title) }) { value -> model.change { it.copy(lyricsSize = value) } } },
+            { SwitchSetting(stringResource(Res.string.popular_songs), preferences.showsPopularSongs, stringResource(Res.string.popular_songs_text)) { value -> model.change { it.copy(showsPopularSongs = value) } } },
+        ),
+    )
+}
+
+@Composable
+private fun DownloadsGroup() {
     val model = LocalModel.current
     val router = LocalRouter.current
-    val info = model.serverInfo
-    Group(rows = listOfNotNull(
-        { Setting(stringResource(Res.string.address)) { Value(model.host) } },
-        { Setting(stringResource(Res.string.user)) { Value(model.profile?.username.orEmpty()) } },
-        { Setting(stringResource(Res.string.connection)) { Value(stringResource(model.connection)) } },
-        if (info == null) null else ({ Setting(stringResource(Res.string.server_version)) { Value(listOfNotNull(info.type?.replaceFirstChar { it.uppercase() }, info.serverVersion).joinToString(" ")) } }),
-        { LinkSetting(stringResource(Res.string.address_and_password)) { router.settings += SettingsPage.Account } },
+    val preferences = model.preferences
+    val downloads = model.downloads
+    Group(stringResource(Res.string.downloads), rows = listOfNotNull(
+        if (!preferences.serverConverts) null else ({
+            ChoiceSetting(stringResource(Res.string.audio_quality), StreamQuality.entries, preferences.downloadQuality, { stringResource(it.title) }) { value -> model.change { it.copy(downloadQuality = value) } }
+        }),
+        {
+            SwitchSetting(stringResource(Res.string.download_favorites), preferences.downloadsFavorites, stringResource(Res.string.download_favorites_note)) {
+                if (it) router.question = Question.DownloadFavorites else model.setDownloadsFavorites(false)
+            }
+        },
+        if (!model.platform.isPhone) null else ({ SwitchSetting(stringResource(Res.string.download_on_mobile_data), preferences.downloadsOnMobile) { value -> model.change { it.copy(downloadsOnMobile = value) } } }),
+        {
+            val hasAny = downloads.lists.songs.isNotEmpty() || downloads.progress.isNotEmpty() || downloads.failed.isNotEmpty()
+            ActionSetting(stringResource(Res.string.remove_all_downloads), isEnabled = hasAny, isDangerous = true, end = { Value(bytes(downloads.index.totalBytes)) }) { router.question = Question.RemoveDownloads }
+        },
     ))
-    val hasHistory = model.library.hasPlayHistory
-    Group(note = stringResource(if (hasHistory) Res.string.play_history_text else Res.string.play_history_missing), rows = listOf {
-        if (hasHistory) SwitchSetting(stringResource(Res.string.play_history), model.preferences.reportsPlays) { value -> model.change { it.copy(reportsPlays = value) } }
-        else Setting(stringResource(Res.string.play_history)) { Value(stringResource(Res.string.not_available)) }
-    })
-    Group(rows = listOf { ActionSetting(stringResource(Res.string.sign_out), isDangerous = true) { router.question = Question.SignOut } })
+}
+
+/** What is kept from the server to be quick. All of it comes back by itself. */
+@Composable
+private fun CacheGroup() {
+    val model = LocalModel.current
+    val scope = rememberCoroutineScope()
+    var size by remember { mutableStateOf<Long?>(null) }
+    var isBusy by remember { mutableStateOf(false) }
+    suspend fun measure() {
+        size = model.covers.size() + model.library.size()
+    }
+    LaunchedEffect(Unit) { measure() }
+    fun run(action: suspend () -> Unit) {
+        isBusy = true
+        scope.launch {
+            action()
+            measure()
+            isBusy = false
+        }
+    }
+    Group(stringResource(Res.string.covers_and_data), stringResource(Res.string.cache_note), rows = listOf(
+        { ActionSetting(stringResource(Res.string.refresh_covers), isEnabled = !isBusy && !model.isOffline) { run { model.covers.clear() } } },
+        {
+            val none = stringResource(Res.string.no_limit)
+            ChoiceSetting(stringResource(Res.string.space_for_covers), CoverLimit.entries, model.preferences.coverLimit, { limit -> limit.bytes?.let { bytes(it) } ?: none }) { value -> model.change { it.copy(coverLimit = value) } }
+        },
+        { ActionSetting(stringResource(Res.string.clear_cache), isBusy, end = { size?.let { Value(bytes(it)) } }) { run { model.clearCache() } } },
+    ))
+}
+
+@Composable
+private fun About() = Column(Modifier.fillMaxWidth().padding(bottom = Space.large), horizontalAlignment = Alignment.CenterHorizontally) {
+    val model = LocalModel.current
+    val router = LocalRouter.current
+    val style = Theme.letters.footnote
+    Line("Backwater ${model.platform.version}", style, Theme.colors.inkSoft)
+    TextButton(stringResource(Res.string.open_source), style = style) { model.platform.openLink(AppModel.HOME_PAGE) }
+    TextButton(stringResource(Res.string.licenses), style = style) { router.settings += SettingsPage.Licenses }
+    Line(stringResource(Res.string.not_affiliated), style, Theme.colors.inkSoft)
 }
 
 @Composable
@@ -327,8 +385,9 @@ private fun FieldSetting(title: String, value: String, prompt: String = "", isSe
     TextBox(value, onChange, Modifier.fillMaxWidth().padding(vertical = Space.tight), prompt, title, isSecret = isSecret, keyboard = keyboard, promptColor = Theme.colors.inkFaint)
 }
 
+/** The address and the password, which can change without signing out, and the way out. */
 @Composable
-private fun AccountSettings() {
+private fun ServerSettings() {
     val model = LocalModel.current
     val router = LocalRouter.current
     val scope = rememberCoroutineScope()
@@ -362,73 +421,10 @@ private fun AccountSettings() {
             }
         }
     })
-}
-
-@Composable
-private fun QualitySettings() {
-    val model = LocalModel.current
-    val preferences = model.preferences
-    val name = @Composable { quality: StreamQuality -> stringResource(quality.title) }
-    Group(note = stringResource(Res.string.quality_text), rows = listOfNotNull(
-        { ChoiceSetting(stringResource(if (model.platform.isPhone) Res.string.on_wifi else Res.string.audio_quality), StreamQuality.entries, preferences.wifiQuality, name) { value -> model.change { it.copy(wifiQuality = value) } } },
-        if (!model.platform.isPhone) null else ({ ChoiceSetting(stringResource(Res.string.on_mobile_data), StreamQuality.entries, preferences.mobileQuality, name) { value -> model.change { it.copy(mobileQuality = value) } } }),
-    ))
-}
-
-@Composable
-private fun DownloadSettings() {
-    val model = LocalModel.current
-    val router = LocalRouter.current
-    val preferences = model.preferences
-    val downloads = model.downloads
-    if (preferences.serverConverts) Group(rows = listOf {
-        ChoiceSetting(stringResource(Res.string.audio_quality), StreamQuality.entries, preferences.downloadQuality, { stringResource(it.title) }) { value -> model.change { it.copy(downloadQuality = value) } }
-    })
-    Group(note = stringResource(Res.string.download_favorites_note), rows = listOfNotNull(
-        { SwitchSetting(stringResource(Res.string.download_favorites), preferences.downloadsFavorites) { if (it) router.question = Question.DownloadFavorites else model.setDownloadsFavorites(false) } },
-        if (!model.platform.isPhone) null else ({ SwitchSetting(stringResource(Res.string.download_on_mobile_data), preferences.downloadsOnMobile) { value -> model.change { it.copy(downloadsOnMobile = value) } } }),
-    ))
-    Group(rows = listOf(
-        { Setting(stringResource(Res.string.on_this_device)) { Value(bytes(downloads.index.totalBytes)) } },
-        {
-            val hasAny = downloads.lists.songs.isNotEmpty() || downloads.progress.isNotEmpty() || downloads.failed.isNotEmpty()
-            ActionSetting(stringResource(Res.string.remove_all_downloads), isEnabled = hasAny, isDangerous = true) { router.question = Question.RemoveDownloads }
-        },
-    ))
-}
-
-/** What is kept from the server to be quick. All of it comes back by itself. */
-@Composable
-private fun StorageSettings() {
-    val model = LocalModel.current
-    val scope = rememberCoroutineScope()
-    var covers by remember { mutableStateOf<Long?>(null) }
-    var library by remember { mutableStateOf<Long?>(null) }
-    var isBusy by remember { mutableStateOf(false) }
-    suspend fun measure() {
-        covers = model.covers.size()
-        library = model.library.size()
-    }
-    LaunchedEffect(Unit) { measure() }
-    fun run(action: suspend () -> Unit) {
-        isBusy = true
-        scope.launch {
-            action()
-            measure()
-            isBusy = false
-        }
-    }
-    Group(note = stringResource(Res.string.cover_limit_text), rows = listOf(
-        { Setting(stringResource(Res.string.covers)) { Value(covers?.let { bytes(it) }.orEmpty()) } },
-        {
-            val none = stringResource(Res.string.no_limit)
-            ChoiceSetting(stringResource(Res.string.limit), CoverLimit.entries, model.preferences.coverLimit, { limit -> limit.bytes?.let { bytes(it) } ?: none }) { value -> model.change { it.copy(coverLimit = value) } }
-        },
-        { ActionSetting(stringResource(Res.string.refresh_covers), isEnabled = !isBusy && !model.isOffline) { run { model.covers.clear() } } },
-    ))
-    Group(note = stringResource(Res.string.sync_text), rows = listOf(
-        { Setting(stringResource(Res.string.saved_library_data)) { Value(library?.let { bytes(it) }.orEmpty()) } },
-        { ActionSetting(stringResource(Res.string.clear_library_data), isEnabled = !isBusy) { run { model.clearLibraryData() } } },
+    val info = model.serverInfo
+    Group(rows = listOfNotNull(
+        if (info == null) null else ({ Setting(stringResource(Res.string.server_version)) { Value(listOfNotNull(info.type?.replaceFirstChar { it.uppercase() }, info.serverVersion).joinToString(" ")) } }),
+        { ActionSetting(stringResource(Res.string.sign_out), isDangerous = true) { router.question = Question.SignOut } },
     ))
 }
 
@@ -439,21 +435,6 @@ private fun LicenseText() {
 }
 
 // Equalizer
-
-@Composable
-private fun ColumnScope.EqualizerSettings() {
-    val model = LocalModel.current
-    val equalizer = model.preferences.equalizer
-    EqualizerBands(equalizer.gains, Modifier.fillMaxWidth().height(260.dp)) { band, gain -> model.setEqualizer(model.preferences.equalizer.withGain(band, gain)) }
-    val presets = Equalizer.Preset.entries.filter { it != Equalizer.Preset.Custom || equalizer.preset == it || equalizer.custom.any { gain -> abs(gain) >= 0.05 } }
-    Group(note = stringResource(Res.string.equalizer_text), rows = presets.map { preset ->
-        {
-            Setting(stringResource(preset.title), modifier = Modifier.pressable(0.99f, role = Role.RadioButton) { model.setEqualizer(equalizer.copy(preset = preset)) }) {
-                if (preset == equalizer.preset) Icon(Icons.Check, null, Modifier.size(18.dp), Theme.colors.accent)
-            }
-        }
-    })
-}
 
 /** Ten bands on one line that is pulled up and down. */
 @Composable
@@ -475,6 +456,9 @@ private fun EqualizerBands(gains: List<Double>, modifier: Modifier, onChange: (b
                     val band = (down.position.x / size.width * Equalizer.BANDS).toInt().coerceIn(0, Equalizer.BANDS - 1)
                     val range = size.height - 2 * LABEL.toPx() - KNOB.toPx()
                     val start = current[band]
+                    // Only the knobs take the finger. Beside them the page scrolls.
+                    val knob = size.height / 2f - start / Equalizer.LIMIT * range / 2
+                    if (abs(down.position.y - knob) > 28.dp.toPx()) return@awaitEachGesture
                     held = band
                     down.consume()
                     while (true) {

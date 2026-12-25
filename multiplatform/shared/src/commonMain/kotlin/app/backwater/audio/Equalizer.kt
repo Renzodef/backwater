@@ -35,6 +35,9 @@ data class Equalizer(
 
     val isFlat: Boolean get() = gains.all { abs(it) < 0.05 }
 
+    /** An own setting without any change begins with the sound that was heard until then. */
+    fun choosing(preset: Preset): Equalizer = if (preset == Preset.Custom && custom.all { abs(it) < 0.05 }) Equalizer(preset, gains) else copy(preset = preset)
+
     /** Moving one band of a preset makes it the user's own. */
     fun withGain(band: Int, gain: Double): Equalizer =
         if (band !in 0 until BANDS) this

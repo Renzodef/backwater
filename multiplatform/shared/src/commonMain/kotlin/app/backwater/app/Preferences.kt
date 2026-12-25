@@ -4,6 +4,7 @@ import app.backwater.audio.Equalizer
 import app.backwater.core.AlbumSortKey
 import app.backwater.core.ArtistSortKey
 import app.backwater.core.LibraryKind
+import app.backwater.core.PlaylistSortKey
 import app.backwater.core.ServerProfile
 import app.backwater.core.SongSortKey
 import app.backwater.core.SortChoice
@@ -43,6 +44,7 @@ data class Preferences(
     val libraryKind: LibraryKind = LibraryKind.Albums,
     val albumOrder: SortChoice<AlbumSortKey> = SortChoice(AlbumSortKey.DateAdded, false),
     val artistOrder: SortChoice<ArtistSortKey> = SortChoice(ArtistSortKey.Name, true),
+    val playlistOrder: SortChoice<PlaylistSortKey> = SortChoice(PlaylistSortKey.Name, true),
     /** Only for playlists that are not in their own order. */
     val playlistOrders: Map<String, SortChoice<SongSortKey>> = emptyMap(),
     /** Seconds by which the words of a song come earlier. Only for songs that were corrected. */
@@ -57,9 +59,9 @@ data class Preferences(
     /** Tells this device from others with the same name. */
     val deviceTag: String = "",
 ) {
-    fun playlistOrder(id: String): SortChoice<SongSortKey> = playlistOrders[id] ?: ownOrder(id)
+    fun songOrder(id: String): SortChoice<SongSortKey> = playlistOrders[id] ?: ownOrder(id)
 
-    fun withPlaylistOrder(id: String, order: SortChoice<SongSortKey>) =
+    fun withSongOrder(id: String, order: SortChoice<SongSortKey>) =
         copy(playlistOrders = if (order == ownOrder(id)) playlistOrders - id else playlistOrders + (id to order))
 
     fun lyricsOffset(songId: String): Double = lyricsOffsets[songId] ?: 0.0

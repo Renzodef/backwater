@@ -20,6 +20,7 @@ import app.backwater.core.LibraryKind
 import app.backwater.core.LibrarySort
 import app.backwater.core.Playlist
 import app.backwater.core.SortChoice
+import app.backwater.core.arrivals
 import app.backwater.core.filteredAlbums
 import app.backwater.core.filteredArtists
 import app.backwater.core.filteredPlaylists
@@ -140,8 +141,9 @@ class Listing(
                     albums.size
                 }
                 LibraryKind.Artists -> {
-                    val artists = LibrarySort.artists(request.artists.filteredArtists(request.filters, request.facts, request.albums), request.artistOrder)
-                    lay(LibraryGroups.artists(artists, request.artistOrder.key)) { items -> items.map(LibraryLine::OfArtist) }
+                    val arrivals = if (request.artistOrder.key == ArtistSortKey.DateAdded) request.albums.arrivals else emptyMap()
+                    val artists = LibrarySort.artists(request.artists.filteredArtists(request.filters, request.facts, request.albums), request.artistOrder, arrivals)
+                    lay(LibraryGroups.artists(artists, request.artistOrder.key, arrivals)) { items -> items.map(LibraryLine::OfArtist) }
                     artists.size
                 }
                 LibraryKind.Playlists -> {

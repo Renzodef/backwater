@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -38,6 +39,8 @@ import app.backwater.app.Platform
 import app.backwater.audio.AudioEngine
 import app.backwater.audio.SilentEngine
 import app.backwater.core.GroupTitle
+import app.backwater.core.SortChoice
+import app.backwater.core.AlbumSortKey
 import app.backwater.core.LibraryKind
 import app.backwater.ui.BackwaterApp
 import app.backwater.ui.JumpScale
@@ -153,7 +156,7 @@ class UseTest {
         assertFalse(isThere("Close search"))
         button("Clear").performClick()
         until("the empty field has the cursor") { router.query.isEmpty() && router.isSearchFocused }
-        until("filters") { onAllNodesWithText("Jazz").fetchSemanticsNodes().isNotEmpty() }
+        until("filters") { onAllNodesWithText("Never played").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(router.isSearching)
         assertEquals(before.id, assertIs<Page.OfAlbum>(router.pages.single()).album.id)
 
@@ -252,6 +255,31 @@ class UseTest {
     fun theScaleOfAPhone() = scale(390, 844, isPhone = true)
 
     @Test
+    fun theScaleSpellsOutYears() = use(390, 844, isPhone = true) { model, router ->
+        runOnUiThread { model.change { it.copy(albumOrder = SortChoice(AlbumSortKey.Year, false)) } }
+        until("years") { router.listing?.second?.stops.orEmpty().let { it.size > 3 && it.first().title is GroupTitle.Year } }
+        runOnUiThread { router.library.requestScrollToItem(12) }
+        until("scale") { onAllNodesWithTag("scale").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(60f, scale().width)
+        val stops = router.listing!!.second.stops
+        for (stop in listOf(stops.first(), stops.last { it.title is GroupTitle.Year })) assertTrue(onAllNodesWithText(name(stop)).fetchSemanticsNodes().isNotEmpty(), name(stop))
+    }
+
+    @Test
+    fun anOrderNeedsTwoPlaylistsBesidesFavorites() = use(390, 844, isPhone = true) { model, router ->
+        runOnUiThread { model.change { it.copy(libraryKind = LibraryKind.Playlists) } }
+        until("playlists") { onAllNodesWithText("by name").fetchSemanticsNodes().isNotEmpty() }
+        text("by name").performClick()
+        until("orders") { onAllNodesWithText("Number of songs").fetchSemanticsNodes().isNotEmpty() }
+        text("Number of songs").performClick()
+        until("order") { onAllNodesWithText("most songs").fetchSemanticsNodes().isNotEmpty() }
+        val counts = model.visiblePlaylists.map { it.songCount ?: 0 }.drop(1)
+        assertEquals(counts.sortedDescending(), counts)
+        runOnUiThread { model.library.playlists = model.library.playlists.take(1) }
+        until("nothing to order") { onAllNodesWithText("most songs").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun theScaleOfAComputer() = scale(1240, 800, isPhone = false)
 
     @Test
@@ -287,10 +315,27 @@ class UseTest {
         until("settings") { router.settings.singleOrNull() == SettingsPage.Main }
         until("settings") { onAllNodesWithText("Equalizer").fetchSemanticsNodes().isNotEmpty() }
         text("Equalizer").performClick()
-        until("equalizer") { router.settings.lastOrNull() == SettingsPage.Equalizer }
+        until("presets") { onAllNodesWithText("More bass").fetchSemanticsNodes().isNotEmpty() }
         text("More bass").performClick()
         until("preset") { model.preferences.equalizer.gains[0] > 0 }
-        keys { pressKey(Key.Escape) }
+        assertTrue(onAllNodes(hasContentDescription("63 Hz")).fetchSemanticsNodes().isEmpty())
+
+        // The own sound begins with the one before, and its bands show up right there.
+        text("Equalizer").performClick()
+        until("presets") { onAllNodesWithText("Custom").fetchSemanticsNodes().isNotEmpty() }
+        text("Custom").performClick()
+        until("bands") { onAllNodes(hasContentDescription("63 Hz")).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        assertEquals(5.0, model.preferences.equalizer.gains[0])
+        // Each band is an element of its own for a screen reader, and not a part of the page.
+        assertEquals(10, onAllNodes(hasContentDescription(" Hz", substring = true)).fetchSemanticsNodes().size)
+        val band = onNode(hasContentDescription("1K Hz"))
+        // A drag beside the knob belongs to the page.
+        band.performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.8f), androidx.compose.ui.geometry.Offset(centerX, height * 0.6f)) }
+        waitForIdle()
+        assertEquals(0.0, model.preferences.equalizer.gains[5])
+        band.performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX, height * 0.25f)) }
+        until("own sound") { model.preferences.equalizer.gains[5] > 3 }
         keys { pressKey(Key.Escape) }
         until("closed") { router.settings.isEmpty() }
 
@@ -344,7 +389,7 @@ class UseTest {
         }
         // While someone types there are filters above the search field.
         onNode(hasSetTextAction()).performClick()
-        until("filters") { router.isSearchFocused && onAllNodesWithText("Jazz").fetchSemanticsNodes().isNotEmpty() }
+        until("filters") { router.isSearchFocused && onAllNodesWithText("Never played").fetchSemanticsNodes().isNotEmpty() }
         assertEndIsClear("library with filters", router.library)
         onNode(hasSetTextAction()).performTextInput("a")
         until("results") { router.pages.lastOrNull() is Page.Search }

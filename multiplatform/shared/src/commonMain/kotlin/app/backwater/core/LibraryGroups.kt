@@ -8,6 +8,14 @@ import kotlinx.datetime.toLocalDateTime
 
 /** The heading above a run of items that belong together in the current order. */
 sealed interface GroupTitle {
+    /** What the scale at the right edge spells out. Months are only dots there, and show in full beside the finger. */
+    val mark: String?
+        get() = when (this) {
+            is Letter -> letter
+            is Year -> year.toString()
+            else -> null
+        }
+
     data class Letter(val letter: String) : GroupTitle
     data class Month(val year: Int, val month: Int) : GroupTitle
     data class Year(val year: Int) : GroupTitle
@@ -40,8 +48,15 @@ object LibraryGroups {
         }
     }
 
-    fun artists(artists: List<Artist>, key: ArtistSortKey): List<LibraryGroup<Artist>> =
-        split(artists) { if (key == ArtistSortKey.Name) letter(it.sortName ?: it.name) else null }
+    fun artists(
+        artists: List<Artist>, key: ArtistSortKey, arrivals: Map<String, Instant> = emptyMap(), zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+    ): List<LibraryGroup<Artist>> = split(artists) { artist ->
+        when (key) {
+            ArtistSortKey.Name -> letter(artist.sortName ?: artist.name)
+            ArtistSortKey.DateAdded -> arrivals[artist.id]?.let { month(it, zone) } ?: GroupTitle.UnknownDate
+            ArtistSortKey.AlbumCount -> null
+        }
+    }
 
     private fun letter(name: String): GroupTitle = GroupTitle.Letter(LibrarySort.sectionTitle(name))
 

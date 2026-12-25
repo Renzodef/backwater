@@ -80,7 +80,7 @@ fun Dock(modifier: Modifier = Modifier) {
     val offer = if (isTight) null else model.queueElsewhere
     val song = if (isTight || offer != null) null else model.player.currentSong
     Column(modifier.testTag("dock").widthIn(max = 880.dp).padding(horizontal = Space.medium)) {
-        AnimatedVisibility(isTyping, enter = fadeIn(), exit = fadeOut()) { FilterStrip() }
+        AnimatedVisibility(isTyping && router.usefulFilters.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) { FilterStrip() }
         Column(Modifier.fillMaxWidth().chrome(RoundedCornerShape(Radius.dock))) {
             AnimatedVisibility(offer != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) { Last(offer) { ContinueRow(it) } }
             AnimatedVisibility(song != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -293,7 +293,7 @@ private fun SearchField() {
 @Composable
 private fun FilterStrip() {
     val router = LocalRouter.current
-    val filters = router.listing?.second?.suggestions.orEmpty().let { list -> (router.filters + list).distinct().sortedBy { it.place } }
+    val filters = router.usefulFilters
     if (filters.isEmpty()) return
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.tight).padding(bottom = Space.medium), Arrangement.spacedBy(Space.small)) {
         for (filter in filters) Chip(filter.text(), filter in router.filters) { router.toggle(filter) }

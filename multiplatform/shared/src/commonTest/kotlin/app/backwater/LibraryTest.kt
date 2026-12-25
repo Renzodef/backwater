@@ -18,6 +18,8 @@ import app.backwater.core.LibrarySort
 import app.backwater.core.PendingAction
 import app.backwater.core.PendingActions
 import app.backwater.core.Playlist
+import app.backwater.core.PlaylistSortKey
+import app.backwater.core.arrivals
 import app.backwater.core.ReplayGain
 import app.backwater.core.SearchHit
 import app.backwater.core.SearchIndex
@@ -170,11 +172,10 @@ class LibraryBrowsingTest {
         assertEquals(listOf("new"), ids(LibraryFilter.Downloaded))
         assertEquals(listOf("silent"), ids(LibraryFilter.NeverPlayed))
         assertEquals(listOf("old"), ids(LibraryFilter.NotPlayedLately))
-        assertEquals(listOf("old", "new"), ids(LibraryFilter.Decade(1990)))
-        assertEquals(listOf("old", "new"), ids(LibraryFilter.Genre("doom metal")))
-        assertEquals(listOf("old", "new", "silent"), ids(LibraryFilter.Decade(1990), LibraryFilter.Decade(2020)))
-        assertEquals(listOf("new"), ids(LibraryFilter.Decade(1990), LibraryFilter.Downloaded))
-        assertTrue(ids(LibraryFilter.Genre("Jazz"), LibraryFilter.Decade(1990)).isEmpty())
+        // Together they narrow each other down.
+        assertTrue(ids(LibraryFilter.Downloaded, LibraryFilter.NeverPlayed).isEmpty())
+        val facts = facts.copy(downloadedAlbums = setOf("new", "silent"))
+        assertEquals(listOf("silent"), albums.filteredAlbums(setOf(LibraryFilter.Downloaded, LibraryFilter.NeverPlayed), facts).map { it.id })
     }
 
     @Test fun readsAnArtistFromTheirAlbums() {
@@ -182,24 +183,17 @@ class LibraryBrowsingTest {
         fun names(filter: LibraryFilter) = artists.filteredArtists(setOf(filter), facts, albums).map { it.name }
         assertEquals(listOf("Beta"), names(LibraryFilter.NeverPlayed))
         assertTrue(names(LibraryFilter.NotPlayedLately).isEmpty())
-        assertEquals(listOf("Alpha"), names(LibraryFilter.Decade(1990)))
     }
 
     @Test fun playlistsOnlyKnowDownloads() {
         val playlists = listOf(Playlist("p1"), Playlist("p2"))
         val facts = facts.copy(downloadedPlaylists = setOf("p2"))
-        assertEquals(2, playlists.filteredPlaylists(setOf(LibraryFilter.Genre("Jazz")), facts).size)
+        assertEquals(2, playlists.filteredPlaylists(setOf(LibraryFilter.NeverPlayed), facts).size)
         assertEquals(listOf("p2"), playlists.filteredPlaylists(setOf(LibraryFilter.Downloaded), facts).map { it.id })
     }
 
     @Test fun suggestsOnlyFiltersWithSomethingToShow() {
-        assertEquals(
-            listOf(
-                LibraryFilter.Downloaded, LibraryFilter.NeverPlayed, LibraryFilter.NotPlayedLately, LibraryFilter.Decade(2020), LibraryFilter.Decade(1990),
-                LibraryFilter.Genre("Doom Metal"), LibraryFilter.Genre("Jazz"),
-            ),
-            suggestedFilters(albums, facts),
-        )
+        assertEquals(LibraryFilter.entries.toList(), suggestedFilters(albums, facts))
         assertTrue(suggestedFilters(listOf(albums[3]), LibraryFacts(quietSince = facts.quietSince)).isEmpty())
     }
 
@@ -218,6 +212,31 @@ class LibraryBrowsingTest {
         assertEquals("NOPS".map { GroupTitle.Letter("$it") }, titles(AlbumSortKey.Title, true))
         assertEquals(listOf(GroupTitle.Year(2021), GroupTitle.Year(1999), GroupTitle.Year(1994), GroupTitle.UnknownDate), titles(AlbumSortKey.Year, false))
         assertEquals(listOf<GroupTitle?>(null), titles(AlbumSortKey.PlayCount, false))
+        assertEquals(listOf("2021", "1999", "1994", null), titles(AlbumSortKey.Year, false).map { it?.mark })
+        assertEquals(listOf(null, null, null), titles(AlbumSortKey.DateAdded, false).map { it?.mark })
+    }
+
+    @Test fun artistsFollowTheirNewestAlbum() {
+        val split = Album("split", "Split", artistId = "b", created = day("2026-12-20"), artists = listOf(Album.ArtistReference("b"), Album.ArtistReference("d")))
+        val arrivals = (albums + split).arrivals
+        assertEquals(mapOf("a" to day("2026-12-02"), "b" to day("2026-12-20"), "d" to day("2026-12-20")), arrivals)
+        val artists = "abcd".map { Artist("$it", "Name $it") }
+        val newest = LibrarySort.artists(artists, SortChoice(ArtistSortKey.DateAdded, false), arrivals)
+        assertEquals("bdac", newest.joinToString("") { it.id })
+        // Without a date they stay at the end in both directions.
+        assertEquals("abdc", LibrarySort.artists(artists, SortChoice(ArtistSortKey.DateAdded, true), arrivals).joinToString("") { it.id })
+        assertEquals(listOf(GroupTitle.Month(2026, 12), GroupTitle.UnknownDate), LibraryGroups.artists(newest, ArtistSortKey.DateAdded, arrivals, TimeZone.UTC).map { it.title })
+    }
+
+    @Test fun playlistsByNameChangeAndLength() {
+        val playlists = listOf(
+            Playlist("1", "The road", songCount = 4, changed = day("2026-01-01")), Playlist("2", "Alba", songCount = 30, changed = day("2025-01-01")),
+            Playlist("3", "Night 10"), Playlist("4", "Night 9", songCount = 4, changed = day("2026-06-01")),
+        )
+        fun ids(key: PlaylistSortKey, ascending: Boolean) = LibrarySort.playlists(playlists, SortChoice(key, ascending)).joinToString("") { it.id }
+        assertEquals("2431", ids(PlaylistSortKey.Name, true))
+        assertEquals("4123", ids(PlaylistSortKey.LastChanged, false))
+        assertEquals("2413", ids(PlaylistSortKey.SongCount, false))
     }
 }
 

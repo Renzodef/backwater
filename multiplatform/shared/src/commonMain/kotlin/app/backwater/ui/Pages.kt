@@ -472,7 +472,7 @@ fun PlaylistPage(page: Page.OfPlaylist, bottom: Dp) {
     val model = LocalModel.current
     val playlist = page.playlist
     val isFavorites = playlist.id == Favorites.ID
-    val order = model.preferences.playlistOrder(playlist.id)
+    val order = model.preferences.songOrder(playlist.id)
     suspend fun load() {
         try {
             val detail = model.library.playlist(playlist.id)
@@ -557,11 +557,11 @@ private fun PlaylistHeader(page: Page.OfPlaylist, title: String, songs: List<Son
                 val menu = rememberMenu()
                 WithMenu(menu, {
                     val keys = SongSortKey.entries.filter { it != if (isFavorites) SongSortKey.Playlist else SongSortKey.DateAdded }
-                    SortItems(keys, order, { stringResource(it.title) }, SongSortKey::startsAscending) { choice -> model.change { it.withPlaylistOrder(playlist.id, choice) } }
+                    SortItems(keys, order, { stringResource(it.title) }, SongSortKey::startsAscending) { choice -> model.change { it.withSongOrder(playlist.id, choice) } }
                     if (canChange) {
                         MenuSeparator()
                         MenuItem(stringResource(Res.string.move_songs), Icons.Grip) {
-                            model.change { it.withPlaylistOrder(playlist.id, Preferences.ownOrder(playlist.id)) }
+                            model.change { it.withSongOrder(playlist.id, Preferences.ownOrder(playlist.id)) }
                             page.isMoving = true
                         }
                     }

@@ -87,7 +87,7 @@ class FoldersTest {
         val playlists = assertNotNull(folders.entries("playlists"))
         assertEquals("Favorites", playlists.first().title)
         assertEquals("5 songs", playlists.first().subtitle)
-        assertEquals(DemoLibrary.playlists.map { it.name }, playlists.drop(1).map { it.title })
+        assertEquals(DemoLibrary.playlists.map { it.name }.sorted(), playlists.drop(1).map { it.title })
         Locale.setDefault(Locale.ITALIAN)
         assertEquals(listOf("Album", "Artisti", "Playlist"), folders.entries(LibraryFolders.ROOT)?.map { it.title })
     }

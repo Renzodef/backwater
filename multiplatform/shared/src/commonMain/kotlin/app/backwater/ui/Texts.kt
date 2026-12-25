@@ -15,6 +15,7 @@ import app.backwater.core.GroupTitle
 import app.backwater.core.LibraryFilter
 import app.backwater.core.LibraryKind
 import app.backwater.core.Playlist
+import app.backwater.core.PlaylistSortKey
 import app.backwater.core.SongSortKey
 import app.backwater.core.SortChoice
 import app.backwater.core.StreamQuality
@@ -166,7 +167,15 @@ val AlbumSortKey.needsHistory: Boolean get() = this == AlbumSortKey.PlayCount ||
 val ArtistSortKey.title: StringResource
     get() = when (this) {
         ArtistSortKey.Name -> Res.string.name
+        ArtistSortKey.DateAdded -> Res.string.date_added
         ArtistSortKey.AlbumCount -> Res.string.number_of_albums
+    }
+
+val PlaylistSortKey.title: StringResource
+    get() = when (this) {
+        PlaylistSortKey.Name -> Res.string.name
+        PlaylistSortKey.LastChanged -> Res.string.last_changed
+        PlaylistSortKey.SongCount -> Res.string.number_of_songs
     }
 
 val SongSortKey.title: StringResource
@@ -179,7 +188,7 @@ val SongSortKey.title: StringResource
         SongSortKey.Year -> Res.string.year
     }
 
-/** The order in words, for the line under the title. */
+/** The order in words, for the line under the title. Null when there is nothing to put in order. */
 val AppModel.libraryOrder: StringResource?
     get() = when (preferences.libraryKind) {
         LibraryKind.Albums -> {
@@ -195,9 +204,14 @@ val AppModel.libraryOrder: StringResource?
         }
         LibraryKind.Artists -> when (preferences.artistOrder.key) {
             ArtistSortKey.Name -> Res.string.by_name
+            ArtistSortKey.DateAdded -> if (preferences.artistOrder.ascending) Res.string.first_arrivals else Res.string.latest_arrivals
             ArtistSortKey.AlbumCount -> if (preferences.artistOrder.ascending) Res.string.fewest_albums else Res.string.most_albums
         }
-        LibraryKind.Playlists -> null
+        LibraryKind.Playlists -> if (!canOrderPlaylists) null else when (preferences.playlistOrder.key) {
+            PlaylistSortKey.Name -> Res.string.by_name
+            PlaylistSortKey.LastChanged -> if (preferences.playlistOrder.ascending) Res.string.longest_unchanged else Res.string.last_changed_order
+            PlaylistSortKey.SongCount -> if (preferences.playlistOrder.ascending) Res.string.fewest_songs else Res.string.most_songs
+        }
     }
 
 val SortChoice<SongSortKey>.text: StringResource
@@ -215,19 +229,7 @@ fun LibraryFilter.text(): String = when (this) {
     LibraryFilter.Downloaded -> stringResource(Res.string.filter_downloaded)
     LibraryFilter.NeverPlayed -> stringResource(Res.string.never_played)
     LibraryFilter.NotPlayedLately -> stringResource(Res.string.not_heard_lately)
-    is LibraryFilter.Decade -> if (decade >= 2000) stringResource(Res.string.decade, decade.toString()) else stringResource(Res.string.decade_old, (decade % 100).toString().padStart(2, '0'))
-    is LibraryFilter.Genre -> genre
 }
-
-/** Chips keep their places while others come and go. */
-val LibraryFilter.place: String
-    get() = when (this) {
-        LibraryFilter.Downloaded -> "1"
-        LibraryFilter.NeverPlayed -> "2"
-        LibraryFilter.NotPlayedLately -> "3"
-        is LibraryFilter.Decade -> "4${9999 - decade}"
-        is LibraryFilter.Genre -> "5$genre"
-    }
 
 val CoverSize.title: StringResource
     get() = when (this) {

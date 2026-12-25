@@ -78,7 +78,7 @@ fun SearchPage(page: Page.Search, bottom: Dp) {
         // While typing they are right above the field.
         if (filters.isNotEmpty() && !router.isSearchFocused) item("filters") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.screen, vertical = Space.small), Arrangement.spacedBy(Space.small)) {
-                for (filter in filters.sortedBy { it.place }) Chip(filter.text(), true, icon = Icons.Close) { router.toggle(filter) }
+                for (filter in filters.sorted()) Chip(filter.text(), true, icon = Icons.Close) { router.toggle(filter) }
             }
         }
         if (hits.isEmpty()) item("empty") {
@@ -92,7 +92,7 @@ private fun SearchHit.passes(filters: Set<LibraryFilter>, facts: LibraryFacts, a
     is SearchHit.OfArtist -> listOf(artist).filteredArtists(filters, facts, albums).isNotEmpty()
     is SearchHit.OfAlbum -> listOf(album).filteredAlbums(filters, facts).isNotEmpty()
     is SearchHit.OfSong -> listOf(song).filteredSongs(filters, facts).isNotEmpty()
-    // Playlists have no year or genre, so most filters leave them out.
+    // Nobody knows how often a playlist was played, so most filters leave them out.
     is SearchHit.OfPlaylist -> filters == setOf(LibraryFilter.Downloaded) && listOf(playlist).filteredPlaylists(filters, facts).isNotEmpty()
 }
 

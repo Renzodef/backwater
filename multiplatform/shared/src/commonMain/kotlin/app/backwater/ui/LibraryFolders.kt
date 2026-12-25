@@ -10,6 +10,8 @@ import app.backwater.core.LibraryGroup
 import app.backwater.core.LibraryGroups
 import app.backwater.core.LibraryKind
 import app.backwater.core.LibrarySort
+import app.backwater.core.ArtistSortKey
+import app.backwater.core.arrivals
 import app.backwater.core.Playlist
 import app.backwater.core.SearchHit
 import app.backwater.core.SearchIndex
@@ -123,7 +125,11 @@ class LibraryFolders(private val model: AppModel) {
     private suspend fun artistParts(): List<Part<Artist>> {
         val order = model.preferences.artistOrder
         val artists = model.visibleArtists
-        return parts(withContext(Dispatchers.Default) { LibraryGroups.artists(LibrarySort.artists(artists, order), order.key) })
+        val albums = model.visibleAlbums
+        return parts(withContext(Dispatchers.Default) {
+            val arrivals = if (order.key == ArtistSortKey.DateAdded) albums.arrivals else emptyMap()
+            LibraryGroups.artists(LibrarySort.artists(artists, order, arrivals), order.key, arrivals)
+        })
     }
 
     private suspend fun <Item> parts(groups: List<LibraryGroup<Item>>): List<Part<Item>> = groups.flatMap { group ->

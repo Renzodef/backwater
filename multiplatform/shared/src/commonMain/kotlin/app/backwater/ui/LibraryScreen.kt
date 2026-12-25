@@ -64,6 +64,7 @@ import app.backwater.core.ArtistSortKey
 import app.backwater.core.LibraryFilter
 import app.backwater.core.LibraryKind
 import app.backwater.core.Playlist
+import app.backwater.core.PlaylistSortKey
 import app.backwater.core.SortChoice
 import app.backwater.design.Chip
 import app.backwater.design.Eyebrow
@@ -220,7 +221,10 @@ private fun Controls(listing: Listing?) = Column(Modifier.padding(bottom = Space
     val router = LocalRouter.current
     val order = model.libraryOrder
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = Space.screen, end = Space.small), verticalAlignment = Alignment.CenterVertically) {
-        if (order != null) OrderButton { "${grouped(listing?.takeIf { it.kind == router.kind }?.count ?: 0)}, ${stringResource(order)}" }
+        if (order != null) OrderButton {
+            val name = stringResource(order)
+            if (router.kind == LibraryKind.Playlists) name else "${grouped(listing?.takeIf { it.kind == router.kind }?.count ?: 0)}, $name"
+        }
         Spacer(Modifier.weight(1f))
         if (router.kind == LibraryKind.Playlists && !model.isOffline) {
             IconButton(Icons.Plus, stringResource(Res.string.new_playlist)) { router.question = Question.NewPlaylist(emptyList()) }
@@ -228,17 +232,17 @@ private fun Controls(listing: Listing?) = Column(Modifier.padding(bottom = Space
     }
     if (router.filtersInUse.isNotEmpty()) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Space.screen, vertical = Space.small), Arrangement.spacedBy(Space.small)) {
-            for (filter in router.filtersInUse.sortedBy { it.place }) Chip(filter.text(), true, icon = Icons.Close) { router.toggle(filter) }
+            for (filter in router.filtersInUse.sorted()) Chip(filter.text(), true, icon = Icons.Close) { router.toggle(filter) }
         }
     }
     DownloadsStatus()
 }
 
-/** Shows the order and opens the menu that changes it. */
+/** Shows the order and opens the menu that changes it. The size of the covers is in the settings. */
 @Composable
 private fun OrderButton(text: @Composable () -> String) {
     val menu = rememberMenu()
-    val label = stringResource(Res.string.order_and_size)
+    val label = stringResource(Res.string.order_and_filters)
     WithMenu(menu, { ListingMenu() }) {
         Row(Modifier.heightIn(min = 40.dp).pressable(label = label) { menu.open() }, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Line(text(), Theme.letters.detail, Theme.colors.inkSoft)
@@ -252,20 +256,21 @@ private fun MenuScope.ListingMenu() {
     val model = LocalModel.current
     val router = LocalRouter.current
     val preferences = model.preferences
-    if (router.kind == LibraryKind.Albums) {
-        MoreItems(stringResource(Res.string.cover_size), Icons.Album) {
-            for (size in CoverSize.entries) MenuItem(stringResource(size.title), isOn = size == preferences.coverSize) { model.change { it.copy(coverSize = size) } }
-        }
-        MenuSeparator()
-    }
     MenuTitle(stringResource(Res.string.sort_by))
-    if (router.kind == LibraryKind.Albums) {
-        SortItems(AlbumSortKey.entries.filter { !it.needsHistory || model.usesPlayHistory }, preferences.albumOrder, { stringResource(it.title) }, AlbumSortKey::startsAscending) { order ->
+    when (router.kind) {
+        LibraryKind.Albums -> SortItems(AlbumSortKey.entries.filter { !it.needsHistory || model.usesPlayHistory }, preferences.albumOrder, { stringResource(it.title) }, AlbumSortKey::startsAscending) { order ->
             model.change { it.copy(albumOrder = order) }
         }
-    } else {
-        SortItems(ArtistSortKey.entries, preferences.artistOrder, { stringResource(it.title) }, ArtistSortKey::startsAscending) { order -> model.change { it.copy(artistOrder = order) } }
+        LibraryKind.Artists -> SortItems(ArtistSortKey.entries, preferences.artistOrder, { stringResource(it.title) }, ArtistSortKey::startsAscending) { order -> model.change { it.copy(artistOrder = order) } }
+        LibraryKind.Playlists -> SortItems(PlaylistSortKey.entries, preferences.playlistOrder, { stringResource(it.title) }, PlaylistSortKey::startsAscending) { order ->
+            model.change { it.copy(playlistOrder = order) }
+        }
     }
+    val filters = router.usefulFilters.filter { it.appliesTo(router.kind) }
+    if (filters.isEmpty()) return
+    MenuSeparator()
+    MenuTitle(stringResource(Res.string.show_only))
+    for (filter in filters) MenuItem(filter.text(), isOn = filter in router.filters) { router.toggle(filter) }
 }
 
 /** Choosing another key starts with its usual direction. */

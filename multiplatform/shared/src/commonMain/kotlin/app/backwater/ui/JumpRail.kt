@@ -1,6 +1,7 @@
 package app.backwater.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -12,8 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -22,15 +22,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -46,14 +50,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import app.backwater.core.GroupTitle
 import app.backwater.design.Line
+import app.backwater.design.Motion
 import app.backwater.design.Space
 import app.backwater.design.Theme
 import app.backwater.design.softShadow
 import app.backwater.resources.*
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -82,6 +89,24 @@ data class JumpScale(val height: Double, val count: Int, val step: Double) {
 /** The stop that the top of the list has reached. Below zero before the first one. */
 internal fun Listing.stopAt(firstVisible: Int): Int = stops.indexOfLast { it.line <= firstVisible - HEADER + 1 }
 
+/** How much room the marks take. A thumb needs more than what can be seen, so the rest lies over the edge of the page. */
+private class Measures(val least: Dp, val ideal: Dp, val width: Dp)
+
+private enum class Marking {
+    Dots, Letters, Years;
+
+    // Letters stand closer together, so that none of the alphabet is left out.
+    fun measures(isPhone: Boolean): Measures = when (this) {
+        Dots -> Measures(24.dp, 36.dp, if (isPhone) 44.dp else 32.dp)
+        Letters -> if (isPhone) Measures(15.dp, 30.dp, 56.dp) else Measures(15.dp, 24.dp, 36.dp)
+        Years -> if (isPhone) Measures(26.dp, 38.dp, 60.dp) else Measures(22.dp, 34.dp, 48.dp)
+    }
+
+    companion object {
+        fun of(stops: List<Stop>) = if (stops.any { it.title is GroupTitle.Letter }) Letters else if (stops.any { it.title is GroupTitle.Year }) Years else Dots
+    }
+}
+
 /** The scale at the right edge. A finger on it moves through the letters, months or years of a long list. */
 @Composable
 internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
@@ -90,9 +115,11 @@ internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
     val stops = listing.stops
     // The line has to come out below the bar at the top.
     val bar = with(LocalDensity.current) { 44.dp.roundToPx() }
-    /** A thumb needs more room than the marks take. The rest lies over the edge of the page. */
-    val width = if (LocalModel.current.platform.isPhone) 44.dp else 32.dp
+    val marking = remember(stops) { Marking.of(stops) }
+    val measures = marking.measures(LocalModel.current.platform.isPhone)
+    val width = measures.width
     var isHeld by remember { mutableStateOf(false) }
+    val finger = remember { mutableFloatStateOf(0f) }
     var chosen by remember(listing) { mutableStateOf<Int?>(null) }
     val isDeep by remember { derivedStateOf { list.firstVisibleItemIndex >= HEADER - 1 } }
     val reached by remember(listing) { derivedStateOf { listing.stopAt(list.firstVisibleItemIndex).coerceAtLeast(0) } }
@@ -114,13 +141,14 @@ internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
 
     AnimatedVisibility(isShown, Modifier.align(Alignment.CenterEnd).padding(top = top, bottom = bottom + Space.small), fadeIn(), fadeOut()) {
         BoxWithConstraints(contentAlignment = Alignment.CenterEnd) {
-            // Letters stand closer together, so that none of the alphabet is left out.
-            val hasLetters = stops.any { it.title is GroupTitle.Letter }
-            val height = ((if (hasLetters) 22.dp else 36.dp) * stops.size).coerceAtMost(maxHeight)
-            val scale = with(LocalDensity.current) { JumpScale(height.toPx().toDouble(), stops.size, (if (hasLetters) 15.dp else 24.dp).toPx().toDouble()) }
+            val height = (measures.ideal * stops.size).coerceAtMost(maxHeight)
+            val scale = with(LocalDensity.current) { JumpScale(height.toPx().toDouble(), stops.size, measures.least.toPx().toDouble()) }
             val label = stringResource(Res.string.jump_to)
             val name = stops[current].title.text()
-            val move by rememberUpdatedState { y: Float -> jump(scale.stopAt(y.toDouble())) }
+            val move by rememberUpdatedState { y: Float ->
+                finger.floatValue = y
+                jump(scale.stopAt(y.toDouble()))
+            }
             // While it goes away it does not take a touch from what lies below.
             val gestures = if (!isShown) Modifier else Modifier.scrollable(list, Orientation.Vertical, reverseDirection = true).pointerInput(Unit) {
                 awaitEachGesture {
@@ -148,7 +176,7 @@ internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
                     setProgress { value -> jump(value.roundToInt().coerceIn(0, stops.lastIndex)).let { true } }
                 }.then(gestures),
                 Alignment.CenterEnd,
-            ) { Marks(stops, scale, current) }
+            ) { Marks(stops, marking, scale, current, isHeld, finger) }
             val held = chosen
             if (held != null) {
                 Box(
@@ -164,19 +192,43 @@ internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
 }
 
 @Composable
-private fun Marks(stops: List<Stop>, scale: JumpScale, current: Int) {
+private fun Marks(stops: List<Stop>, marking: Marking, scale: JumpScale, current: Int, isHeld: Boolean, finger: FloatState) {
     val colors = Theme.colors
     val marks = remember(stops, scale) { List(scale.slots, scale::stopOfSlot) }
     val nearest = marks.indices.minByOrNull { abs(marks[it] - current) }
-    // The marks keep their size, because there is no room for larger ones.
-    val letters = with(LocalDensity.current) { Theme.letters.caption.copy(fontSize = 11.dp.toSp(), lineHeight = 13.dp.toSp(), fontWeight = FontWeight.SemiBold) }
-    Column(Modifier.width(Space.screen).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+    val touch = animateFloatAsState(if (isHeld) 1f else 0f, Motion.quick())
+    val slotHeight = (scale.height / scale.slots).toFloat()
+    // They do not follow the size of the text, because the room for them is fixed.
+    val letters = with(LocalDensity.current) {
+        val size = if (marking == Marking.Years) 12.dp else (slotHeight.toDp() * 0.7f).coerceIn(11.dp, 16.dp)
+        Theme.letters.caption.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp(), fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    }
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.End) {
         for ((slot, stop) in marks.withIndex()) {
             val isCurrent = slot == nearest
-            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                val title = stops[stop].title
-                if (title is GroupTitle.Letter) Line(title.letter, letters, if (isCurrent) colors.accent else colors.inkSoft)
-                else Box(Modifier.size(if (isCurrent) 11.dp else 6.dp).background(if (isCurrent) colors.accent else colors.inkFaint, CircleShape))
+            // The marks below the finger grow and step out from under it.
+            val moves = Modifier.graphicsLayer {
+                val distance = ((slot + 0.5f) * slotHeight - finger.floatValue) / 38.dp.toPx()
+                val nearness = touch.value * exp(-distance * distance)
+                transformOrigin = TransformOrigin(1f, 0.5f)
+                scaleX = 1 + 0.7f * nearness
+                scaleY = scaleX
+                translationX = -26.dp.toPx() * nearness
+            }
+            Box(Modifier.weight(1f).then(moves), Alignment.Center) {
+                val mark = stops[stop].title.mark
+                if (mark == null) {
+                    Box(Modifier.width(Space.screen), Alignment.Center) {
+                        Box(Modifier.size(if (isCurrent) 11.dp else 6.dp).background(if (isCurrent) colors.accent else colors.inkFaint, CircleShape))
+                    }
+                } else if (marking == Marking.Years) {
+                    // Wider than the margin of the page, so it also has to be readable above a cover.
+                    Box(Modifier.padding(end = 2.dp).background(colors.background.copy(alpha = 0.9f), CircleShape).padding(horizontal = 5.dp, vertical = 2.dp)) {
+                        Line(mark, letters, if (isCurrent) colors.accent else colors.ink)
+                    }
+                } else {
+                    Box(Modifier.width(Space.screen), Alignment.Center) { Line(mark, letters, if (isCurrent) colors.accent else colors.inkSoft) }
+                }
             }
         }
     }

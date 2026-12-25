@@ -14,6 +14,7 @@ import app.backwater.audio.AudioEngine
 import app.backwater.audio.Equalizer
 import app.backwater.audio.SilentEngine
 import app.backwater.core.AlbumSortKey
+import app.backwater.core.ArtistSortKey
 import app.backwater.core.LibraryKind
 import app.backwater.core.ListenCounts
 import app.backwater.core.SortChoice
@@ -99,6 +100,9 @@ class ScreensTest {
         draw("list-desktop", desktop) { change { it.copy(coverSize = CoverSize.List) } }
         draw("scale-phone", phone, scrollTo = 24)
         draw("scale-letters-phone-dark", phone, ThemeChoice.Dark, scrollTo = 24) { change { it.copy(albumOrder = SortChoice(AlbumSortKey.Title, true)) } }
+        draw("scale-years-phone", phone, scrollTo = 24) { change { it.copy(albumOrder = SortChoice(AlbumSortKey.Year, false)) } }
+        draw("scale-years-desktop", desktop, ThemeChoice.Dark, scrollTo = 10) { change { it.copy(albumOrder = SortChoice(AlbumSortKey.Year, false)) } }
+        draw("artists-by-date-phone", phone) { change { it.copy(libraryKind = LibraryKind.Artists, artistOrder = SortChoice(ArtistSortKey.DateAdded, false)) } }
         draw("scale-desktop", desktop, scrollTo = 10)
         draw("wall-phone", phone) { change { it.copy(coverSize = CoverSize.Wall) } }
     }
@@ -141,9 +145,10 @@ class ScreensTest {
     fun settings() {
         draw("settings-phone", phone, language = "it") { it.openSettings() }
         draw("settings-desktop", desktop) { it.openSettings() }
-        draw("equalizer-phone", phone, ThemeChoice.Dark) { it.openSettings(SettingsPage.Main, SettingsPage.Equalizer); setEqualizer(Equalizer(preset = Equalizer.Preset.MoreBass)) }
-        draw("equalizer-desktop", desktop) { it.openSettings(SettingsPage.Main, SettingsPage.Equalizer); setEqualizer(Equalizer(preset = Equalizer.Preset.Voice)) }
-        for (page in listOf(SettingsPage.Server, SettingsPage.Account, SettingsPage.Quality, SettingsPage.Downloads, SettingsPage.Storage, SettingsPage.Licenses)) {
+        draw("settings-whole", Shape("phone", 390, 1560, 2f, true), language = "it") { it.openSettings() }
+        draw("equalizer-phone", phone, ThemeChoice.Dark) { it.openSettings(); setEqualizer(Equalizer(preset = Equalizer.Preset.MoreBass).choosing(Equalizer.Preset.Custom)) }
+        draw("equalizer-desktop", desktop) { it.openSettings(); setEqualizer(Equalizer(preset = Equalizer.Preset.Voice).choosing(Equalizer.Preset.Custom)) }
+        for (page in listOf(SettingsPage.Server, SettingsPage.Licenses)) {
             draw("settings-${page.name.lowercase()}", phone, language = "it") { it.openSettings(SettingsPage.Main, page) }
         }
         draw("question-phone", phone) { it.question = Question.NewPlaylist(emptyList()) }

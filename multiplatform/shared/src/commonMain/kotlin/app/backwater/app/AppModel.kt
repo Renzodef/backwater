@@ -140,7 +140,9 @@ class AppModel(
     val visibleArtists: List<Artist> get() = if (isOffline) downloads.lists.artists else library.artists
     /** Favorites always come first. */
     val visiblePlaylists: List<Playlist>
-        get() = listOf(favorites) + if (isOffline) downloads.index.pinnedPlaylists.values.sortedBy { LibrarySort.sortKey(it.name) } else library.playlists
+        get() = listOf(favorites) + LibrarySort.playlists(if (isOffline) downloads.index.pinnedPlaylists.values.toList() else library.playlists, preferences.playlistOrder)
+    /** Favorites have their place, so an order needs two other playlists. */
+    val canOrderPlaylists: Boolean get() = (if (isOffline) downloads.index.pinnedPlaylists.size else library.playlists.size) > 1
 
     /** Its name is empty, because every language has its own. */
     val favorites: Playlist
@@ -679,7 +681,7 @@ class AppModel(
         if (playlist.id == Favorites.ID) PlaylistDetail(favorites, library.starred) else library.playlist(playlist.id)
 
     /** The songs in the order chosen for the playlist. On the server nothing moves. */
-    fun sorted(songs: List<Song>, playlist: Playlist): List<Song> = LibrarySort.songs(songs, preferences.playlistOrder(playlist.id))
+    fun sorted(songs: List<Song>, playlist: Playlist): List<Song> = LibrarySort.songs(songs, preferences.songOrder(playlist.id))
 
     // Downloads
 
@@ -791,6 +793,12 @@ class AppModel(
         } finally {
             isKeepingPopularSongs = false
         }
+    }
+
+    /** Everything that comes back from the server by itself. */
+    suspend fun clearCache() {
+        covers.clear()
+        clearLibraryData()
     }
 
     suspend fun clearLibraryData() {

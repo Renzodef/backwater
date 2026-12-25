@@ -26,7 +26,8 @@ enum class HistoryRow { Recent, Most, Rediscover }
 
 enum class PlayerPanel { Cover, Lyrics, Queue }
 
-enum class SettingsPage { Main, Server, Account, Quality, Equalizer, Downloads, Storage, Licenses }
+/** Everything is on the first page. Only what has to be typed, and the long text of the licenses, open another one. */
+enum class SettingsPage { Main, Server, Licenses }
 
 /** What the album page says about its stars. */
 sealed interface StarSearch {
@@ -122,6 +123,8 @@ class Router(private val model: AppModel) {
     val kind: LibraryKind get() = model.preferences.libraryKind
     val filters: Set<LibraryFilter> get() = chosen.value
     val filtersInUse: Set<LibraryFilter> by derivedStateOf { chosen.value.filter { it.appliesTo(kind) }.toSet() }
+    /** Those with something to show, and those in use, so that each can be taken off again. */
+    val usefulFilters: List<LibraryFilter> get() = (filters + listing?.second?.suggestions.orEmpty()).sorted()
     val isSearching: Boolean get() = isSearchFocused || query.isNotEmpty()
 
     val canGoBack: Boolean get() = question != null || settings.isNotEmpty() || isPlayerOpen || pages.isNotEmpty() || query.isNotEmpty() || isSearchFocused || filters.isNotEmpty()

@@ -1,12 +1,15 @@
 package app.backwater.core
 
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 enum class AlbumSortKey(val startsAscending: Boolean) {
     Title(true), Artist(true), Year(false), DateAdded(false), PlayCount(false), LastPlayed(false),
 }
 
-enum class ArtistSortKey(val startsAscending: Boolean) { Name(true), AlbumCount(false) }
+enum class ArtistSortKey(val startsAscending: Boolean) { Name(true), DateAdded(false), AlbumCount(false) }
+
+enum class PlaylistSortKey(val startsAscending: Boolean) { Name(true), LastChanged(false), SongCount(false) }
 
 /** How the songs of a playlist are shown. The first two are its own order, which the server keeps. */
 enum class SongSortKey(val startsAscending: Boolean) {
@@ -15,6 +18,15 @@ enum class SongSortKey(val startsAscending: Boolean) {
 
 @Serializable
 data class SortChoice<Key>(val key: Key, val ascending: Boolean)
+
+/** When the newest album of each artist arrived. The server gives no date for artists. */
+val List<Album>.arrivals: Map<String, Instant>
+    get() = buildMap {
+        for (album in this@arrivals) {
+            val created = album.created ?: continue
+            for (id in (listOfNotNull(album.artistId) + album.artists.map { it.id }).toSet()) put(id, maxOf(created, get(id) ?: created))
+        }
+    }
 
 /** Takes accents away and leaves everything else as it is. */
 internal expect fun withoutAccents(text: String): String
@@ -66,9 +78,17 @@ object LibrarySort {
         }
     }
 
-    fun artists(artists: List<Artist>, order: SortChoice<ArtistSortKey>): List<Artist> = when (order.key) {
+    /** The arrivals are only needed for the order by date. */
+    fun artists(artists: List<Artist>, order: SortChoice<ArtistSortKey>, arrivals: Map<String, Instant> = emptyMap()): List<Artist> = when (order.key) {
         ArtistSortKey.Name -> ordered(artists, order.ascending, { text(it.sortName ?: it.name) }, { it.id })
+        ArtistSortKey.DateAdded -> ordered(artists, order.ascending, { arrivals[it.id] }, { it.sortName ?: it.name })
         ArtistSortKey.AlbumCount -> ordered(artists, order.ascending, { it.albumCount }, { it.sortName ?: it.name })
+    }
+
+    fun playlists(playlists: List<Playlist>, order: SortChoice<PlaylistSortKey>): List<Playlist> = when (order.key) {
+        PlaylistSortKey.Name -> ordered(playlists, order.ascending, { text(it.name) }, { it.id })
+        PlaylistSortKey.LastChanged -> ordered(playlists, order.ascending, { it.changed }, { it.name })
+        PlaylistSortKey.SongCount -> ordered(playlists, order.ascending, { it.songCount ?: 0 }, { it.name })
     }
 
     /** Songs with the same value stay together as on their albums. For [SongSortKey.DateAdded] the newest come first. */
