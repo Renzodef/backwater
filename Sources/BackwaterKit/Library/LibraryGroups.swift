@@ -8,18 +8,9 @@ public enum GroupTitle: Hashable, Sendable {
     case unknownDate
     case neverPlayed
 
-    /// The short label on the scrubber. Months share the label of their year, years the one of their decade.
-    public var marker: String {
-        switch self {
-        case .letter(let letter): letter
-        case .month(let year, _): Self.short(year)
-        case .year(let year): Self.short(year / 10 * 10)
-        case .unknownDate, .neverPlayed: "–"
-        }
-    }
-
-    private static func short(_ year: Int) -> String {
-        "’" + String(format: "%02d", year % 100)
+    /// What the scale on the right edge spells out. Dates are only dots there, and show in full under the finger.
+    public var letter: String? {
+        if case .letter(let letter) = self { letter } else { nil }
     }
 }
 

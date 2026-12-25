@@ -51,7 +51,7 @@ The same menu sets the order. Backwater remembers your choice.
 | Artists | Name, number of albums |
 
 In a long list a scale appears at the right edge when you scroll. Drag along it
-to jump to a year or a letter.
+to jump to a month, a year or a letter, which shows beside your finger.
 
 ### Filters
 

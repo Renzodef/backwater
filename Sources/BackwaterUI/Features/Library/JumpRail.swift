@@ -21,12 +21,9 @@ struct JumpRail: View {
 
     private var marks: [Mark] {
         let slots = min(stops.count, max(2, Int(height / Self.step)))
-        var last: String?
         return (0..<slots).map { slot in
             let stop = Int((Double(slot) * Double(stops.count - 1) / Double(slots - 1)).rounded())
-            let label = stops[stop].title.marker
-            defer { last = label }
-            return Mark(id: slot, stop: stop, label: label == last ? nil : label)
+            return Mark(id: slot, stop: stop, label: stops[stop].title.letter)
         }
     }
 

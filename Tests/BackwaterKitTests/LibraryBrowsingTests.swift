@@ -88,15 +88,16 @@ private var facts: LibraryFacts {
         let groups = LibraryGroups.albums(sorted, by: .dateAdded, calendar: calendar)
         #expect(groups.map(\.title) == [.month(year: 2026, month: 12), .month(year: 2025, month: 3), .unknownDate])
         #expect(groups[0].items.map(\.id) == ["silent", "new"])
-        #expect(groups.compactMap(\.title?.marker) == ["’26", "’25", "–"])
+        #expect(groups.allSatisfy { $0.title?.letter == nil })
     }
 
     @Test func groupsByLetterYearAndPlays() {
         let titles = LibraryGroups.albums(albums.sorted(by: SortChoice(key: .title, ascending: true)), by: .title)
         #expect(titles.map(\.title) == [.letter("N"), .letter("O"), .letter("P"), .letter("S")])
+        #expect(titles.compactMap(\.title?.letter) == ["N", "O", "P", "S"])
         let years = LibraryGroups.albums(albums.sorted(by: SortChoice(key: .year, ascending: false)), by: .year)
         #expect(years.map(\.title) == [.year(2021), .year(1999), .year(1994), .unknownDate])
-        #expect(years.compactMap(\.title?.marker) == ["’20", "’90", "’90", "–"])
+        #expect(years.allSatisfy { $0.title?.letter == nil })
         let plays = LibraryGroups.albums(albums, by: .playCount)
         #expect(plays.count == 1 && plays[0].title == nil)
     }
