@@ -96,6 +96,8 @@ abstract class PhoneTest {
     protected fun signOut() {
         until("the start") { app.model.phase != Phase.Launching }
         if (onMain { app.model.phase } == Phase.Ready) wait { app.model.signOut() }
+        // The window that asks before signing out does this as well.
+        onMain { app.router.reset() }
     }
 
     protected fun signIn(server: FakeServer) {
