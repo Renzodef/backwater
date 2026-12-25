@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -54,7 +55,8 @@ interface PlayerHost {
     val canReturn: Boolean
     /** Finds out whether the server answers, and at which address. */
     suspend fun findServer(): Boolean
-    suspend fun lyrics(song: Song): Lyrics?
+    /** The words, and then better ones if there are any. */
+    fun lyrics(song: Song): Flow<Lyrics?>
     fun lyricsOffset(song: Song): Double
     fun report(song: Song, isSubmission: Boolean)
     /** Called every few seconds while music plays. */
@@ -533,10 +535,11 @@ class Player(
         }
         lyrics = LyricsState.Loading
         lyricsJob = scope.launch {
-            val found = host.lyrics(item.song)
-            if (queue.current?.id != item.id) return@launch
-            lyrics = found?.let(LyricsState::Loaded) ?: LyricsState.Missing
-            updateLyricIndex()
+            host.lyrics(item.song).collect { words ->
+                if (queue.current?.id != item.id) return@collect
+                lyrics = words?.let(LyricsState::Loaded) ?: LyricsState.Missing
+                updateLyricIndex()
+            }
         }
     }
 

@@ -31,6 +31,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -89,8 +91,12 @@ class Library(private val platform: Platform, private val scope: CoroutineScope)
     var offlinePlaylist: (String) -> PlaylistDetail? = { null }
     var onStarsChanged: () -> Unit = {}
     var onSongsLoaded: (List<Song>) -> Unit = {}
+    /** The words of a song came back with other times, so a correction made for the old ones no longer fits. */
+    var onNewTimings: (Song) -> Unit = {}
 
     private val seeded = mutableMapOf<String, Any>()
+    /** Changes when everything that is kept goes away, so that nothing is written after that. */
+    private var keptGeneration = 0
     private val shown = mutableSetOf<String>()
     private var pending = PendingActions()
     private var starChanges = 0
@@ -225,22 +231,56 @@ class Library(private val platform: Platform, private val scope: CoroutineScope)
         offlinePlaylist(id) ?: throw error
     }
 
-    suspend fun lyrics(song: Song): Lyrics? {
-        val key = "lyrics.${song.id}"
-        seeded[key]?.let { return it as Lyrics }
-        cache.read(key, Lyrics.serializer())?.let { return it }
-        kept.read(key, Lyrics.serializer())?.let { return it }
-        val client = client?.takeIf { !isOffline() } ?: return null
-        return try {
-            withContext(platform.io) { client.lyrics(song.id) }?.also { cache.write(key, Lyrics.serializer(), it) }
+    /** The words that are kept here at once, and then those of the server when they are different. */
+    fun lyrics(song: Song): Flow<Lyrics?> = flow {
+        val stored = storedLyrics(song)
+        if (stored != null) emit(stored)
+        val current = try {
+            currentLyrics(song)
         } catch (_: SubsonicError) {
-            null
+            stored
         }
+        if (stored == null || current != stored) emit(current)
+    }
+
+    suspend fun storedLyrics(song: Song): Lyrics? {
+        val key = "lyrics.${song.id}"
+        return seeded[key] as Lyrics? ?: cache.read(key, Lyrics.serializer()) ?: kept.read(key, Lyrics.serializer())
+    }
+
+    /** Asks the server, because the files there can get better words later. The copies here follow. Throws when there is no answer. */
+    private suspend fun currentLyrics(song: Song): Lyrics? {
+        val client = client?.takeIf { !isOffline() } ?: throw SubsonicError.Unreachable("")
+        val key = "lyrics.${song.id}"
+        val generation = keptGeneration
+        val stored = storedLyrics(song)
+        val current = withContext(platform.io) { client.lyrics(song.id) }
+        // Someone has signed out in the meantime. Another address of the same server is fine.
+        if (client.credentials != this.client?.credentials) throw SubsonicError.Unreachable("")
+        if (stored != null && stored.isSynced && stored.lines.map { it.start } != current?.lines?.map { it.start }) onNewTimings(song)
+        if (current != null) {
+            if (stored != current) cache.write(key, Lyrics.serializer(), current)
+            val copy = kept.read(key, Lyrics.serializer())
+            if (copy != null && copy != current && generation == keptGeneration) kept.write(key, Lyrics.serializer(), current)
+        } else if (stored != null) {
+            cache.remove(key)
+            kept.remove(key)
+        }
+        return current
     }
 
     /** Keeps the words of downloaded songs with them. */
     suspend fun keepLyrics(songs: List<Song>) {
-        for (song in songs) lyrics(song)?.let { kept.write("lyrics.${song.id}", Lyrics.serializer(), it) }
+        val generation = keptGeneration
+        for (song in songs) {
+            val words = try {
+                currentLyrics(song)
+            } catch (_: SubsonicError) {
+                storedLyrics(song)
+            }
+            if (generation != keptGeneration) return
+            if (words != null) kept.write("lyrics.${song.id}", Lyrics.serializer(), words)
+        }
     }
 
     suspend fun songs(artist: Artist): List<Song> {
@@ -399,9 +439,13 @@ class Library(private val platform: Platform, private val scope: CoroutineScope)
 
     suspend fun clearCache() = cache.clear()
 
-    suspend fun removeKept() = kept.clear()
+    suspend fun removeKept() {
+        keptGeneration++
+        kept.clear()
+    }
 
     suspend fun forget() {
+        keptGeneration++
         sending?.cancel()
         pending = PendingActions()
         store.remove(PENDING)

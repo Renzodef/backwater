@@ -145,6 +145,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
         library.offlinePlaylist = { downloads.index.playlistDetail(it) }
         library.onStarsChanged = { updateFavoriteDownloads(removing = false) }
         library.onSongsLoaded = downloads::adoptTags
+        library.onNewTimings = { song -> change { it.withLyricsOffset(song.id, 0.0) } }
         covers.address = { id, pixels -> client?.takeIf { !isOffline }?.coverUrl(id, pixels) }
         downloads.source = { song ->
             val quality = available(preferences.downloadQuality)
@@ -538,7 +539,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope, privat
 
     override val canReturn: Boolean get() = !preferences.isOffline && client != null
 
-    override suspend fun lyrics(song: Song) = library.lyrics(song)
+    override fun lyrics(song: Song) = library.lyrics(song)
 
     override fun lyricsOffset(song: Song): Double = preferences.lyricsOffset(song.id)
 

@@ -28,6 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
@@ -56,7 +57,7 @@ class PlayerTest {
 
         override fun findOtherSource(song: Song) = hasOtherSource
         override suspend fun findServer() = isConnected
-        override suspend fun lyrics(song: Song) = words
+        override fun lyrics(song: Song) = flowOf(words)
         override fun lyricsOffset(song: Song) = offset
         override fun report(song: Song, isSubmission: Boolean) { reports += song.id to isSubmission }
         override fun fetchAhead(queue: PlayQueue) { fetches++ }

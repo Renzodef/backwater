@@ -21,6 +21,11 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
     @Volatile var password = "secret"
     @Volatile var starred = listOf("s1")
     @Volatile var converts = true
+    /** The words of every song. A line without a time makes all of them plain text. */
+    @Volatile var lyrics: List<Pair<Int?, String>> = listOf(0 to "The harbour keeps its breath")
+    /** How long the server thinks about the words, in milliseconds. */
+    @Volatile var lyricsDelay = 0L
+    @Volatile var hasLyricsFailure = false
     val port: Int = socket.localPort
     val address: String get() = "http://127.0.0.1:$port"
 
@@ -83,7 +88,18 @@ class FakeServer(port: Int = 0, private val file: (name: String) -> ByteArray) :
             "getPlaylists" -> json(exchange, """"playlists":{"playlist":[{"id":"p1","name":"Per lavorare","songCount":2,"duration":4}]}""")
             "getPlaylist" -> json(exchange, """"playlist":{"id":"p1","name":"Per lavorare","songCount":2,"duration":4,"entry":[${song("s2")},${song("s1")}]}""")
             "getRandomSongs" -> json(exchange, """"randomSongs":{"song":[${song("s1")}]}""")
-            "getLyricsBySongId" -> json(exchange, """"lyricsList":{"structuredLyrics":[{"synced":true,"line":[{"start":0,"value":"The harbour keeps its breath"}]}]}""")
+            "getLyricsBySongId" -> {
+                val lines = lyrics
+                Thread.sleep(lyricsDelay)
+                when {
+                    hasLyricsFailure -> json(exchange, """"error":{"code":0,"message":"Something is broken"}""", "failed")
+                    lines.isEmpty() -> json(exchange, """"lyricsList":{}""")
+                    else -> {
+                        val body = lines.joinToString(",") { (start, text) -> if (start == null) """{"value":"$text"}""" else """{"start":$start,"value":"$text"}""" }
+                        json(exchange, """"lyricsList":{"structuredLyrics":[{"lang":"en","synced":${lines.all { it.first != null }},"line":[$body]}]}""")
+                    }
+                }
+            }
             "stream" -> stream(exchange, value("id"), value("format") != "raw")
             "getCoverArt" -> send(exchange, "image/png", file("cover.png"))
             else -> json(exchange, "")

@@ -9,6 +9,7 @@ import app.backwater.app.Phase
 import app.backwater.app.PrivateFile
 import app.backwater.core.StreamQuality
 import app.backwater.core.SubsonicError
+import app.backwater.player.LyricsState
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
@@ -103,6 +104,55 @@ class AppTest {
     }
 
     @Test
+    fun theWordsFollowTheServer() = run {
+        server.lyrics = listOf(null to "First", null to "Second")
+        val model = signedIn()
+        val song = model.library.album("al1").songs.first()
+        fun shown() = (model.player.lyrics as? LyricsState.Loaded)?.lyrics
+        suspend fun asked(count: Int) = until("question $count") { server.requests.count { it.startsWith("getLyricsBySongId") } >= count }
+        model.library.keepLyrics(listOf(song))
+        assertEquals(false, model.library.storedLyrics(song)?.isSynced)
+
+        // The file on the server gets its times. The old words are there at once, the new ones take their place.
+        server.lyrics = listOf(0 to "First", 1000 to "Second")
+        server.lyricsDelay = 400
+        model.play(listOf(song))
+        until("old words") { shown()?.isSynced == false }
+        until("new words") { shown()?.isSynced == true }
+        // The copy of the download has followed, also when only that one is left.
+        server.lyricsDelay = 0
+        until("copy") { runCatching { File(folder, "data").walk().any { it.isFile && "Second" in it.readText() && "\"isSynced\":true" in it.readText() } }.getOrDefault(false) }
+        model.clearLibraryData()
+        assertEquals(true, model.library.storedLyrics(song)?.isSynced)
+
+        // The same times keep the correction that was made for them. Other times end it.
+        model.change { it.withLyricsOffset(song.id, 1.0) }
+        model.play(listOf(song))
+        asked(3)
+        delay(300)
+        assertEquals(1.0, model.preferences.lyricsOffset(song.id))
+        server.lyrics = listOf(500 to "First", 1500 to "Second")
+        model.play(listOf(song))
+        until("other times") { shown()?.lines?.first()?.start == 0.5 }
+        assertEquals(0.0, model.preferences.lyricsOffset(song.id))
+
+        // Without an answer the copy stays.
+        server.hasLyricsFailure = true
+        model.play(listOf(song))
+        asked(5)
+        delay(300)
+        assertEquals(0.5, shown()?.lines?.first()?.start)
+
+        // The server says that there are none.
+        server.hasLyricsFailure = false
+        server.lyrics = emptyList()
+        model.play(listOf(song))
+        until("no words") { model.player.lyrics == LyricsState.Missing }
+        assertNull(model.library.storedLyrics(song))
+        model.player.stop()
+    }
+
+    @Test
     fun convertedMusicPlaysToo() = run {
         val model = signedIn()
         model.change { it.copy(wifiQuality = StreamQuality.Low) }
@@ -164,8 +214,13 @@ class AppTest {
         model.setDownloadsFavorites(true)
         until("download") { "s1" in model.downloads.index }
         model.library.toggleStar(model.library.starred.first())
-        model.syncNow()
-        until("removal") { "s1" !in model.downloads.index }
+        // A sync that overtakes the heart leaves the song for the next one.
+        until("heart") { server.starred.isEmpty() }
+        repeat(50) {
+            if ("s1" in model.downloads.index) model.syncNow()
+            delay(20)
+        }
+        assertTrue("s1" !in model.downloads.index)
         assertNull(model.downloads.file(model.library.album("al1").songs.first()))
     }
 
