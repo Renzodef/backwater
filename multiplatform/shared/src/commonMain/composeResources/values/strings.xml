@@ -82,7 +82,6 @@
     <string name="favorites">Favorites</string>
     <string name="fewest_albums">fewest albums</string>
     <string name="filter_downloaded">Downloaded</string>
-    <string name="finding_stars">Finding the stars…</string>
     <string name="first_arrivals">first arrivals</string>
     <string name="go_to_album">Go to album</string>
     <string name="go_to_artist">Go to artist</string>
@@ -143,7 +142,6 @@
     <string name="not_available">Not available</string>
     <string name="not_heard_lately">Not heard lately</string>
     <string name="not_now">Not now</string>
-    <string name="not_signed_in">Backwater is not connected to a server</string>
     <string name="nothing_downloaded">Nothing downloaded</string>
     <string name="nothing_downloaded_offline">Download albums while you are online to listen here.</string>
     <string name="nothing_downloaded_text">Download an album or a playlist to listen without a connection.</string>
@@ -187,9 +185,6 @@
     <string name="playlists">Playlists</string>
     <string name="playlists_need_server">Playlists can be changed when the server is reachable.</string>
     <string name="plays_after_this_song">Plays after this song</string>
-    <string name="popular">Popular</string>
-    <string name="popular_songs">Popular songs</string>
-    <string name="popular_songs_text">A star marks the songs of an album that people play most. The numbers come from ListenBrainz, which is asked without an account or a password. If it does not recognize an album, MusicBrainz is asked in the same way. They see your IP address and the albums you open or download.</string>
     <string name="position">Position</string>
     <string name="previous">Previous</string>
     <string name="quality_high">High (320 kbps)</string>
@@ -201,7 +196,6 @@
     <string name="queue_next">Next</string>
     <string name="quiet_listening">Quiet listening</string>
     <string name="read_more">Read more</string>
-    <string name="recalculate_stars">Recalculate stars</string>
     <string name="recently_played">Recently played</string>
     <string name="rediscover">Rediscover</string>
     <string name="refresh_covers">Refresh covers</string>
@@ -243,18 +237,12 @@
     <string name="small">Small</string>
     <string name="small_covers">Small covers</string>
     <string name="song_not_offline">This song is not available offline.</string>
-    <string name="songs_title">Songs</string>
     <string name="sort_by">Sort by</string>
     <string name="sorted_by_album">Sorted by album</string>
     <string name="sorted_by_artist">Sorted by artist</string>
     <string name="sorted_by_title">Sorted by title</string>
     <string name="sorted_by_year">Sorted by year</string>
     <string name="standard">Standard</string>
-    <string name="stars_few_plays">Stars not calculated: few plays on ListenBrainz</string>
-    <string name="stars_not_updated">Stars not updated: the service does not answer</string>
-    <string name="stars_offline">Stars not calculated: no connection</string>
-    <string name="stars_unanswered">Stars not calculated: the service does not answer</string>
-    <string name="stars_unrecognized">Stars not calculated: songs not recognized</string>
     <string name="sync_failed">The last sync did not finish.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_text">Backwater syncs when it opens and every 15 minutes while you use it. New files show up once your server has scanned them.</string>

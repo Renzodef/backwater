@@ -125,14 +125,14 @@ class Player(
 
     // Queue
 
-    fun play(songs: List<Song>, startAt: Int = 0, shuffled: Boolean = false, position: Double = 0.0) {
+    fun play(songs: List<Song>, startAt: Int? = null, shuffled: Boolean = false, position: Double = 0.0) {
         if (songs.isEmpty()) return
         queue = queue.replacedWith(songs, startAt, shuffled)
         startByCommand(position)
     }
 
     /** Makes this the queue. The music starts when someone presses play. */
-    fun prepare(songs: List<Song>, startAt: Int = 0, shuffled: Boolean = false) {
+    fun prepare(songs: List<Song>, startAt: Int? = null, shuffled: Boolean = false) {
         if (songs.isEmpty()) return
         stopWaiting()
         engine.stop()

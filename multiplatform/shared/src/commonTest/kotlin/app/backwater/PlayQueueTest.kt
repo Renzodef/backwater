@@ -105,6 +105,17 @@ class PlayQueueTest {
         assertEquals(listOf("s0", "s1"), queue.withoutUpNext().items.ids())
     }
 
+    @Test fun shuffledSongsStartWithAnyOfThem() {
+        val random = Random(7)
+        val queues = List(300) { PlayQueue().replacedWith(songs(5), shuffled = true, random = random) }
+        assertEquals(5, queues.map { it.current?.song?.id }.toSet().size)
+        assertEquals(setOf(0), queues.map { it.currentIndex }.toSet())
+        assertEquals(setOf(5), queues.map { it.items.ids().toSet().size }.toSet())
+        // A song that was asked for still comes first.
+        assertEquals("s3", PlayQueue().replacedWith(songs(5), 3, shuffled = true).current?.song?.id)
+        assertEquals("s0", PlayQueue().replacedWith(songs(5)).current?.song?.id)
+    }
+
     @Test fun removedSongsStayAwayWhenShuffleEnds() {
         val shuffled = queue(6).shuffled(true, Random(5))
         val gone = shuffled.upNext.take(2)

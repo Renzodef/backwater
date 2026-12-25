@@ -107,12 +107,8 @@ suspend fun AppModel.play(match: SpokenMatch, starts: Boolean = true): Boolean {
 fun AppModel.put(songs: List<Song>, start: Int? = null, isShuffled: Boolean = false, starts: Boolean = true): Boolean {
     val list = songs.withIndex().filter { isPlayable(it.value) }
     if (list.isEmpty()) return false
-    val place = when {
-        // When the wanted song is not there, the one after it is the closest to what was asked.
-        start != null -> list.indexOfFirst { it.index >= start }.coerceAtLeast(0)
-        isShuffled -> list.indices.random()
-        else -> 0
-    }
+    // When the wanted song is not there, the one after it is the closest to what was asked.
+    val place = start?.let { wanted -> list.indexOfFirst { it.index >= wanted }.coerceAtLeast(0) }
     if (starts) player.play(list.map { it.value }, place, isShuffled) else player.prepare(list.map { it.value }, place, isShuffled)
     return true
 }

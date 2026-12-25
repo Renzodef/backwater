@@ -149,7 +149,7 @@ public final class Player {
 
     // MARK: Queue commands
 
-    public func play(_ songs: [Song], startAt index: Int = 0, shuffled: Bool = false, at position: TimeInterval = 0) {
+    public func play(_ songs: [Song], startAt index: Int? = nil, shuffled: Bool = false, at position: TimeInterval = 0) {
         guard !songs.isEmpty else { return }
         let mode = queue.repeatMode
         queue.replace(with: songs, startAt: index, shuffled: shuffled)

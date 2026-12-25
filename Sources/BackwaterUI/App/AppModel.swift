@@ -447,7 +447,7 @@ public final class AppModel {
 
     public func play(album: Album, startAt song: Song? = nil, shuffled: Bool = false) async {
         let songs = await songs(of: album)
-        player.play(songs, startAt: song.flatMap { target in songs.firstIndex { $0.id == target.id } } ?? 0, shuffled: shuffled)
+        player.play(songs, startAt: song.flatMap { target in songs.firstIndex { $0.id == target.id } }, shuffled: shuffled)
     }
 
     public func play(playlist: Playlist, shuffled: Bool = false) async {
@@ -461,7 +461,7 @@ public final class AppModel {
     public func play(songs: [Song], startAt song: Song? = nil, shuffled: Bool = false) {
         let list = playable(songs)
         guard !list.isEmpty else { return }
-        player.play(list, startAt: song.flatMap { target in list.firstIndex { $0.id == target.id } } ?? 0, shuffled: shuffled)
+        player.play(list, startAt: song.flatMap { target in list.firstIndex { $0.id == target.id } }, shuffled: shuffled)
     }
 
     public func playable(_ songs: [Song]) -> [Song] {

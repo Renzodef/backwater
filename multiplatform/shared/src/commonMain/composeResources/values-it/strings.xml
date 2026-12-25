@@ -82,7 +82,6 @@
     <string name="favorites">Preferiti</string>
     <string name="fewest_albums">prima chi ha meno album</string>
     <string name="filter_downloaded">Scaricati</string>
-    <string name="finding_stars">Calcolo le stelle…</string>
     <string name="first_arrivals">primi arrivi</string>
     <string name="go_to_album">Vai all'album</string>
     <string name="go_to_artist">Vai all'artista</string>
@@ -143,7 +142,6 @@
     <string name="not_available">Non disponibile</string>
     <string name="not_heard_lately">Non ascoltati da mesi</string>
     <string name="not_now">Non ora</string>
-    <string name="not_signed_in">Backwater non è collegata a un server</string>
     <string name="nothing_downloaded">Nessun download</string>
     <string name="nothing_downloaded_offline">Scarica gli album quando sei online per ascoltarli qui.</string>
     <string name="nothing_downloaded_text">Scarica un album o una playlist per ascoltare senza connessione.</string>
@@ -187,9 +185,6 @@
     <string name="playlists">Playlist</string>
     <string name="playlists_need_server">Le playlist si possono modificare quando il server è raggiungibile.</string>
     <string name="plays_after_this_song">Parte dopo questa canzone</string>
-    <string name="popular">Popolare</string>
-    <string name="popular_songs">Canzoni popolari</string>
-    <string name="popular_songs_text">Una stella indica le canzoni più ascoltate di un album. I numeri vengono da ListenBrainz, contattato senza account né credenziali. Se non riconosce un album, viene chiesto allo stesso modo a MusicBrainz. Vedono il tuo indirizzo IP e gli album che apri o scarichi.</string>
     <string name="position">Posizione</string>
     <string name="previous">Precedente</string>
     <string name="quality_high">Alta (320 kbps)</string>
@@ -201,7 +196,6 @@
     <string name="queue_next">Prossimo</string>
     <string name="quiet_listening">Ascolto a basso volume</string>
     <string name="read_more">Leggi tutto</string>
-    <string name="recalculate_stars">Ricalcola le stelle</string>
     <string name="recently_played">Ascoltati di recente</string>
     <string name="rediscover">Da riscoprire</string>
     <string name="refresh_covers">Aggiorna copertine</string>
@@ -243,18 +237,12 @@
     <string name="small">Piccolo</string>
     <string name="small_covers">Copertine piccole</string>
     <string name="song_not_offline">Questa canzone non è disponibile offline.</string>
-    <string name="songs_title">Canzoni</string>
     <string name="sort_by">Ordina per</string>
     <string name="sorted_by_album">In ordine di album</string>
     <string name="sorted_by_artist">In ordine di artista</string>
     <string name="sorted_by_title">In ordine di titolo</string>
     <string name="sorted_by_year">In ordine di anno</string>
     <string name="standard">Normale</string>
-    <string name="stars_few_plays">Stelle non calcolate: pochi ascolti su ListenBrainz</string>
-    <string name="stars_not_updated">Stelle non aggiornate: il servizio non risponde</string>
-    <string name="stars_offline">Stelle non calcolate: manca la connessione</string>
-    <string name="stars_unanswered">Stelle non calcolate: il servizio non risponde</string>
-    <string name="stars_unrecognized">Stelle non calcolate: canzoni non riconosciute</string>
     <string name="sync_failed">L’ultima sincronizzazione non è riuscita.</string>
     <string name="sync_now">Sincronizza ora</string>
     <string name="sync_text">Backwater si sincronizza all’apertura e ogni 15 minuti mentre lo usi. I file nuovi compaiono dopo che il server li ha scansionati.</string>

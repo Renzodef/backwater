@@ -82,6 +82,28 @@ private func ids(_ queue: PlayQueue) -> [String] {
         #expect(queue.current?.song.id == playing)
     }
 
+    @Test func shuffledSongsStartWithAnyOfThem() {
+        var generator = SystemRandomNumberGenerator()
+        let songs = (0..<5).map { Song(id: "s\($0)", title: "Song \($0)") }
+        var firsts: Set<String> = []
+        for _ in 0..<300 {
+            var queue = PlayQueue()
+            queue.replace(with: songs, shuffled: true, using: &generator)
+            firsts.insert(queue.current?.song.id ?? "")
+            #expect(queue.currentIndex == 0)
+            #expect(Set(queue.items.map(\.song.id)).count == 5)
+        }
+        #expect(firsts.count == 5)
+        // A song that was asked for still comes first.
+        var chosen = PlayQueue()
+        chosen.replace(with: songs, startAt: 3, shuffled: true, using: &generator)
+        #expect(chosen.current?.song.id == "s3")
+        // In order, the beginning is the beginning.
+        var plain = PlayQueue()
+        plain.replace(with: songs)
+        #expect(plain.current?.song.id == "s0")
+    }
+
     @Test func playNextAndAppendKeepPositionsThroughUnshuffle() {
         var generator = SeededGenerator(state: 3)
         var queue = PlayQueue()

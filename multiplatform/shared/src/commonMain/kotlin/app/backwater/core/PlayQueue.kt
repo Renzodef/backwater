@@ -54,9 +54,11 @@ data class PlayQueue(
         RepeatMode.Off -> upNext.take(count)
     }
 
-    fun replacedWith(songs: List<Song>, startAt: Int = 0, shuffled: Boolean = false, random: Random = Random): PlayQueue {
+    /** Without a place to start, shuffled songs begin with any of them and others with the first. */
+    fun replacedWith(songs: List<Song>, startAt: Int? = null, shuffled: Boolean = false, random: Random = Random): PlayQueue {
         val items = songs.map { QueueItem(it) }
-        val queue = PlayQueue(items, if (items.isEmpty()) null else startAt.coerceIn(0, items.size - 1), false, repeatMode, items.map { it.id })
+        val first = startAt ?: if (shuffled && items.isNotEmpty()) items.indices.random(random) else 0
+        val queue = PlayQueue(items, if (items.isEmpty()) null else first.coerceIn(0, items.size - 1), false, repeatMode, items.map { it.id })
         return if (shuffled) queue.shuffled(true, random) else queue
     }
 

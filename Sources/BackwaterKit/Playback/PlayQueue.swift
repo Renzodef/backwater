@@ -78,17 +78,19 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         }
     }
 
-    public mutating func replace(with songs: [Song], startAt index: Int = 0, shuffled: Bool = false) {
+    /// Without a place to start, shuffled songs begin with any of them and others with the first.
+    public mutating func replace(with songs: [Song], startAt index: Int? = nil, shuffled: Bool = false) {
         var generator = SystemRandomNumberGenerator()
         replace(with: songs, startAt: index, shuffled: shuffled, using: &generator)
     }
 
-    public mutating func replace<G: RandomNumberGenerator>(with songs: [Song], startAt index: Int = 0,
+    public mutating func replace<G: RandomNumberGenerator>(with songs: [Song], startAt index: Int? = nil,
                                                            shuffled: Bool = false, using generator: inout G) {
         items = songs.map { QueueItem(song: $0) }
         originalOrder = items.map(\.id)
         isShuffled = false
-        currentIndex = items.isEmpty ? nil : min(max(index, 0), items.count - 1)
+        let first = index ?? (shuffled ? items.indices.randomElement(using: &generator) : nil) ?? 0
+        currentIndex = items.isEmpty ? nil : min(max(first, 0), items.count - 1)
         if shuffled { setShuffled(true, using: &generator) }
     }
 

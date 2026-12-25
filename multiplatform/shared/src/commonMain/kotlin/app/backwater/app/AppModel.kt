@@ -635,7 +635,7 @@ class AppModel(
     fun play(songs: List<Song>, start: Song? = null, shuffled: Boolean = false) {
         val list = songs.filter(::isPlayable)
         if (list.isEmpty()) library.message = Message(Message.Kind.NothingToPlay)
-        else player.play(list, start?.let { target -> list.indexOfFirst { it.id == target.id } }?.coerceAtLeast(0) ?: 0, shuffled)
+        else player.play(list, start?.let { target -> list.indexOfFirst { it.id == target.id } }?.coerceAtLeast(0), shuffled)
     }
 
     fun play(album: Album, shuffled: Boolean = false) = with { play(songs(album), shuffled = shuffled) }
