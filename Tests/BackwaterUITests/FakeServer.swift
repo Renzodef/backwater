@@ -15,6 +15,13 @@ final class FakeServer: @unchecked Sendable {
         var token: String?
         var songSeconds = 2.0
         var songsPerAlbum = 2
+        /// Sent for every song instead of silence.
+        var songFile: Data?
+        /// Like a server that converts while it sends: no length, and always from the start.
+        var sendsWhileConverting = false
+        /// How many of the next songs stop in the middle.
+        var connectionsToCut = 0
+        var bytesPerSecond: Int?
         /// Whether the files name their MusicBrainz recording. Navidrome sends an empty text when they do not.
         var isTagged = false
         /// Albums without these names although the others have them.
@@ -102,19 +109,40 @@ final class FakeServer: @unchecked Sendable {
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
             if isRefused || (snapshot.isBusyConverting && endpoint == "stream" && query["format"] == "mp3") { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
-            // The system player only streams from servers that can send parts of a file.
-            if let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
+            let isPlain = endpoint == "stream" && snapshot.sendsWhileConverting
+            if !isPlain, let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
                let start = range.first.flatMap({ Int($0) }), start < body.count {
                 let end = min(range.count > 1 ? Int(range[1]) ?? body.count - 1 : body.count - 1, body.count - 1)
                 status = "206 Partial Content\r\nContent-Range: bytes \(start)-\(end)/\(body.count)"
                 body = body.subdata(in: start..<(end + 1))
             }
-            let head = "HTTP/1.1 \(status)\r\nAccept-Ranges: bytes\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+            let length = isPlain ? "" : "Accept-Ranges: bytes\r\nContent-Length: \(body.count)\r\n"
+            let head = "HTTP/1.1 \(status)\r\n\(length)Content-Type: \(type)\r\nConnection: close\r\n\r\n"
+            if endpoint == "stream", snapshot.connectionsToCut > 0 {
+                update { $0.connectionsToCut -= 1 }
+                connection.send(content: Data(head.utf8) + body.prefix(body.count / 2), completion: .contentProcessed { [weak self] _ in
+                    // Closed at once, what was sent could get lost too.
+                    self?.queue.asyncAfter(deadline: .now() + 0.05) { connection.cancel() }
+                })
+                return
+            }
+            if endpoint == "stream", let speed = snapshot.bytesPerSecond {
+                connection.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] _ in self?.send(body[...], over: connection, speed: speed) })
+                return
+            }
             queue.asyncAfter(deadline: .now() + (snapshot.delays[endpoint] ?? 0)) { [weak self] in
                 if isCover { self?.update { $0.openCovers -= 1 } }
                 connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
             }
         }
+    }
+
+    private func send(_ body: Data.SubSequence, over connection: NWConnection, speed: Int) {
+        guard !body.isEmpty else { return connection.cancel() }
+        connection.send(content: Data(body.prefix(speed / 20)), completion: .contentProcessed { [weak self] error in
+            guard error == nil else { return connection.cancel() }
+            self?.queue.asyncAfter(deadline: .now() + 0.05) { self?.send(body.dropFirst(speed / 20), over: connection, speed: speed) }
+        })
     }
 
     private func song(_ id: String, seconds: Double = 2) -> [String: Any] {
@@ -137,7 +165,7 @@ final class FakeServer: @unchecked Sendable {
             return json(["status": "failed", "error": ["code": 0, "message": "Internal Server Error: invalid argument"]])
         }
         switch endpoint {
-        case "stream", "download": return ("audio/wav", Self.silence(seconds: state.songSeconds))
+        case "stream", "download": return state.songFile.map { ("audio/flac", $0) } ?? ("audio/wav", Self.silence(seconds: state.songSeconds))
         case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))
         case "getArtists":
             var artist: [String: Any] = ["id": "ar1", "name": "Artist", "albumCount": 2]

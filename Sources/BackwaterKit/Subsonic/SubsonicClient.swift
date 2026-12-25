@@ -297,16 +297,17 @@ public struct SubsonicClient: Sendable {
         return song.suffix?.lowercased() != "mp3" || (song.bitRate ?? 0) > (quality.maxBitRate ?? .max)
     }
 
-    public func streamURL(for song: Song, quality: StreamQuality) -> URL {
+    /// A guessed length helps a player that needs one, but the connection of a converted song then ends with an error.
+    public func streamURL(for song: Song, quality: StreamQuality, guessesLength: Bool = true) -> URL {
         var query = [URLQueryItem(name: "id", value: song.id)]
         if let bitRate = quality.maxBitRate {
             query.append(URLQueryItem(name: "maxBitRate", value: String(bitRate)))
             query.append(URLQueryItem(name: "format", value: "mp3"))
-            query.append(URLQueryItem(name: "estimateContentLength", value: "true"))
+            if guessesLength { query.append(URLQueryItem(name: "estimateContentLength", value: "true")) }
         } else if needsTranscoding(song) {
             query.append(URLQueryItem(name: "maxBitRate", value: "320"))
             query.append(URLQueryItem(name: "format", value: "mp3"))
-            query.append(URLQueryItem(name: "estimateContentLength", value: "true"))
+            if guessesLength { query.append(URLQueryItem(name: "estimateContentLength", value: "true")) }
         } else {
             query.append(URLQueryItem(name: "format", value: "raw"))
         }

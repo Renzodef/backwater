@@ -107,7 +107,7 @@ public final class AppModel {
             guard let self else { return nil }
             if let local = downloads.localURL(for: song) ?? songsAhead.file(for: song) { return local }
             guard let client, !isOffline else { return nil }
-            return client.streamURL(for: song, quality: streamQuality)
+            return client.streamURL(for: song, quality: streamQuality, guessesLength: false)
         }
         player.hooks.prepareRetry = { [weak self] song in
             guard let self, downloads.localURL(for: song) == nil else { return true }

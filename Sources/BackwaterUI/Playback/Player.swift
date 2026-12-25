@@ -1,4 +1,4 @@
-import AVFoundation
+import CoreGraphics
 import Foundation
 import Observation
 import BackwaterKit
@@ -80,17 +80,13 @@ public final class Player {
     /// With the real cover next to it as animated artwork, for the lock screen, karaoke went missing in the car.
     @ObservationIgnored public var nowPlayingArtworkOverride: CGImage? { didSet { nowPlaying.refresh() } }
 
-    @ObservationIgnored private let engine = AVQueuePlayer()
-    @ObservationIgnored private var itemIDs: [ObjectIdentifier: UUID] = [:]
-    @ObservationIgnored private var timeObserver: Any?
-    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    @ObservationIgnored private let engine = AudioPipeline()
+    @ObservationIgnored private var ticker: (any DispatchSourceTimer)?
     @ObservationIgnored private var wantsToPlay = false
     @ObservationIgnored private var reportedSubmission: UUID?
     @ObservationIgnored private var consecutiveFailures = 0
     @ObservationIgnored private var retriedItem: UUID?
     @ObservationIgnored private var startCount = 0
-    @ObservationIgnored private var statusObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
     @ObservationIgnored private var trackTask: Task<Void, Never>?
     @ObservationIgnored private var nextLine: Task<Void, Never>?
     @ObservationIgnored private var reconnection: Task<Void, Never>?
@@ -108,30 +104,10 @@ public final class Player {
     @ObservationIgnored private(set) lazy var glance = GlanceWriter(player: self)
 
     public init() {
-        engine.actionAtItemEnd = .advance
-        engine.automaticallyWaitsToMinimizeStalling = true
-        timeObserver = engine.addPeriodicTimeObserver(forInterval: CMTime(seconds: Self.tickInterval, preferredTimescale: 600), queue: .main) { [weak self] time in
-            MainActor.assumeIsolated { self?.tick(time.seconds) }
-        }
-        observations.append(engine.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor in self?.syncStatus() }
-        })
-        observations.append(engine.observe(\.currentItem, options: [.new]) { [weak self] _, _ in
-            Task { @MainActor in self?.engineItemChanged() }
-        })
-        let center = NotificationCenter.default
-        tokens.append(center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
-            let item = note.object as? AVPlayerItem
-            MainActor.assumeIsolated { self?.itemEnded(item) }
-        })
-        tokens.append(center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] note in
-            let item = note.object as? AVPlayerItem
-            MainActor.assumeIsolated { self?.itemFailed(item) }
-        })
-        tokens.append(center.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: nil, queue: .main) { [weak self] note in
-            let item = note.object as? AVPlayerItem
-            MainActor.assumeIsolated { self?.itemStalled(item) }
-        })
+        engine.onStatus = { [weak self] in MainActor.assumeIsolated { self?.syncStatus() } }
+        engine.onEnd = { [weak self] track in MainActor.assumeIsolated { self?.trackEnded(track) } }
+        engine.onFailure = { [weak self] track in MainActor.assumeIsolated { self?.trackFailed(track) } }
+        engine.onStall = { [weak self] track in MainActor.assumeIsolated { self?.trackStalled(track) } }
         AudioSessionBridge.install(player: self)
     }
 
@@ -153,22 +129,20 @@ public final class Player {
     }
 
     public func sourcesChanged() {
-        if reconnection != nil, wantsToPlay, engine.timeControlStatus != .playing, let current = queue.current, hooks.url(current.song) != nil {
+        if reconnection != nil, wantsToPlay, engine.status != .playing, let current = queue.current, hooks.url(current.song) != nil {
             startCurrent(play: true, at: clock.time)
             return
         }
         refreshUpcoming()
-        guard wantsToPlay, let item = engine.currentItem, let current = queue.current,
-              itemIDs[ObjectIdentifier(item)] == current.id, engine.timeControlStatus != .playing,
-              isStale(item, for: current) else { return }
+        guard wantsToPlay, let track = engine.current, let current = queue.current,
+              track.itemID == current.id, engine.status != .playing, isStale(track, for: current) else { return }
         startCurrent(play: true, at: clock.time)
     }
 
     /// The next song is on the device now, so it is played from there. Too close to its start a change could be heard.
     func fileReady(for song: Song) {
         guard clock.duration - clock.time > 10, let next = queue.nextAutomatic, next.song.id == song.id, sleepTimer != .endOfSong,
-              let item = engine.items().last, itemIDs[ObjectIdentifier(item)] == next.id, item !== engine.currentItem,
-              isStale(item, for: next) else { return }
+              let track = engine.next, track.itemID == next.id, isStale(track, for: next) else { return }
         refreshUpcoming()
     }
 
@@ -263,7 +237,7 @@ public final class Player {
         guard queue.current != nil else { return }
         resetFailures()
         dropExpiredSleepTimer()
-        if engine.currentItem == nil || engine.currentItem?.status == .failed {
+        if engine.current?.hasFailed != false {
             startCurrent(play: true, at: pendingSeek ?? clock.time)
             return
         }
@@ -309,13 +283,12 @@ public final class Player {
         clock.time = target
         nextLine?.cancel()
         updateLyricIndex()
-        guard engine.currentItem != nil else {
+        guard engine.current != nil else {
             pendingSeek = target
             return
         }
-        engine.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            Task { @MainActor in self?.nowPlaying.refresh() }
-        }
+        engine.seek(to: target)
+        nowPlaying.refresh()
     }
 
     /// Jumps to a line of the lyrics, taking the user's timing correction into account.
@@ -328,7 +301,7 @@ public final class Player {
         stopWaiting()
         setSleepTimer(nil)
         engine.pause()
-        clearEngine()
+        engine.replace(with: nil)
         queue = PlayQueue()
         clock.time = 0
         clock.duration = 0
@@ -386,19 +359,26 @@ public final class Player {
         }
     }
 
-    /// Volume leveling for the current song, lowered during the last seconds of the sleep timer.
+    /// Volume leveling for each song, and lower and lower during the last seconds of the sleep timer.
     public func applyVolume() {
-        var volume = currentSong.map(hooks.volume) ?? 1
+        for (track, item) in [(engine.current, queue.current), (engine.next, queue.nextAutomatic)] {
+            if let track, let item, track.itemID == item.id { engine.setVolume(hooks.volume(item.song), of: track) }
+        }
+        var volume: Float = 1
         if case .at(let date) = sleepTimer {
-            volume *= Float(min(1, max(0, date.timeIntervalSinceNow / Self.fadeDuration)))
+            volume = Float(min(1, max(0, date.timeIntervalSinceNow / Self.fadeDuration)))
         }
         engine.volume = volume
+    }
+
+    public func applyEqualizer(_ equalizer: Equalizer) {
+        engine.setEqualizer(equalizer)
     }
 
     private var lyricsOffset: TimeInterval { currentSong.map(hooks.lyricsOffset) ?? 0 }
 
     /// Where the music is right now. The clock only follows it four times a second.
-    var position: TimeInterval { engine.currentTime().seconds }
+    var position: TimeInterval { engine.position }
 
     public func lyricsTimingChanged() {
         updateLyricIndex()
@@ -415,29 +395,8 @@ public final class Player {
 
     // MARK: Engine
 
-    private func makeItem(_ item: QueueItem) -> AVPlayerItem? {
-        guard let url = hooks.url(item.song) else { return nil }
-        let playerItem = AVPlayerItem(url: url)
-        itemIDs[ObjectIdentifier(playerItem)] = item.id
-        statusObservations[ObjectIdentifier(playerItem)] = playerItem.observe(\.status, options: [.new]) { [weak self] observed, _ in
-            guard observed.status == .failed else { return }
-            Task { @MainActor in self?.itemFailed(observed) }
-        }
-        return playerItem
-    }
-
-    private func forget(_ item: AVPlayerItem) {
-        // A request to a server that does not answer would hold back every later one.
-        item.asset.cancelLoading()
-        itemIDs[ObjectIdentifier(item)] = nil
-        statusObservations[ObjectIdentifier(item)] = nil
-    }
-
-    private func clearEngine() {
-        engine.items().forEach(forget)
-        engine.removeAllItems()
-        itemIDs.removeAll()
-        statusObservations.removeAll()
+    private func makeTrack(_ item: QueueItem) -> AudioPipeline.Track? {
+        hooks.url(item.song).map { AudioPipeline.Track(itemID: item.id, url: $0, volume: hooks.volume(item.song)) }
     }
 
     private func resetFailures() {
@@ -445,8 +404,9 @@ public final class Player {
         retriedItem = nil
     }
 
-    private func isStale(_ item: AVPlayerItem, for queued: QueueItem) -> Bool {
-        guard let old = (item.asset as? AVURLAsset)?.url, !old.isFileURL, let new = hooks.url(queued.song) else { return false }
+    private func isStale(_ track: AudioPipeline.Track, for queued: QueueItem) -> Bool {
+        let old = track.url
+        guard !old.isFileURL, let new = hooks.url(queued.song) else { return false }
         return new.isFileURL || old.scheme != new.scheme || old.host != new.host || old.port != new.port
     }
 
@@ -459,18 +419,19 @@ public final class Player {
     private func startCurrent(play: Bool, at position: TimeInterval = 0) {
         stopWaiting()
         startCount += 1
-        clearEngine()
         pendingSeek = nil
         reportedSubmission = nil
         clock.time = position
         clock.duration = TimeInterval(queue.current?.song.duration ?? 0)
         failure = nil
         guard let current = queue.current else {
+            engine.replace(with: nil)
             isPlaying = false
             nowPlaying.clear()
             return
         }
-        guard let item = makeItem(current) else {
+        guard let track = makeTrack(current) else {
+            engine.replace(with: nil)
             if play, hooks.canReturn() {
                 wantsToPlay = true
                 trackChanged()
@@ -483,49 +444,31 @@ public final class Player {
             trackChanged()
             return
         }
-        engine.insert(item, after: nil)
-        if position > 0 {
-            engine.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
-        }
-        refreshUpcoming()
         // Commands drop an expired timer before they get here. One that is still set ran out while the song was loading.
         let play = play && !dropExpiredSleepTimer()
         wantsToPlay = play
+        if !play { engine.pause() }
+        engine.replace(with: track, at: position)
+        refreshUpcoming()
         applyVolume()
         if play {
             AudioSessionBridge.activate()
             engine.play()
-        } else {
-            // The engine may still be waiting to play the item that was replaced.
-            engine.pause()
         }
         trackChanged()
     }
 
     private func refreshUpcoming() {
-        let items = engine.items()
-        guard let currentID = queue.current?.id,
-              let anchorIndex = items.firstIndex(where: { itemIDs[ObjectIdentifier($0)] == currentID }) else { return }
-        for item in items[(anchorIndex + 1)...] {
-            engine.remove(item)
-            forget(item)
-        }
-        guard sleepTimer != .endOfSong else { return }
-        if let upcoming = queue.nextAutomatic, let item = makeItem(upcoming) {
-            engine.insert(item, after: items[anchorIndex])
-        }
+        guard let current = engine.current, current.itemID == queue.current?.id else { return }
+        let upcoming = sleepTimer == .endOfSong ? nil : queue.nextAutomatic
+        let track = upcoming.flatMap(makeTrack)
+        // The start of the same song from the same place may be on its way to the output, so it is left alone.
+        if track != nil, let upcoming, let next = engine.next, next.itemID == upcoming.id, !isStale(next, for: upcoming) { return }
+        if track != nil || engine.next != nil { engine.setNext(track) }
     }
 
-    private func ensureUpcoming() {
-        let items = engine.items()
-        guard let currentID = queue.current?.id,
-              let anchorIndex = items.firstIndex(where: { itemIDs[ObjectIdentifier($0)] == currentID }) else { return }
-        if anchorIndex == items.count - 1 { refreshUpcoming() }
-    }
-
-    private func itemEnded(_ item: AVPlayerItem?) {
-        guard let item, let id = itemIDs[ObjectIdentifier(item)], id == queue.current?.id else { return }
-        forget(item)
+    private func trackEnded(_ track: AudioPipeline.Track) {
+        guard track.itemID == queue.current?.id else { return }
         resetFailures()
         submitIfNeeded(force: true)
         let stopsHere = sleepTimer == .endOfSong
@@ -539,7 +482,7 @@ public final class Player {
             engine.pause()
             clock.time = 0
             pendingSeek = 0
-            engine.removeAllItems()
+            engine.replace(with: nil)
             isPlaying = false
             nowPlaying.refresh()
             persist(force: true)
@@ -552,22 +495,18 @@ public final class Player {
         reportedSubmission = nil
         clock.time = 0
         clock.duration = TimeInterval(queue.current?.song.duration ?? 0)
-        let currentID = queue.current?.id
-        guard engine.items().contains(where: { itemIDs[ObjectIdentifier($0)] == currentID }) else {
+        guard let next = engine.current, next.itemID == queue.current?.id else {
             startCurrent(play: wantsToPlay)
             return
         }
-        ensureUpcoming()
+        refreshUpcoming()
         trackChanged()
     }
 
-    private func itemFailed(_ item: AVPlayerItem?) {
-        guard let item, let id = itemIDs[ObjectIdentifier(item)] else { return }
-        guard id == queue.current?.id else {
-            engine.remove(item)
-            forget(item)
-            return
-        }
+    /// A next song that fails is tried once more when it is its turn.
+    private func trackFailed(_ track: AudioPipeline.Track) {
+        let id = track.itemID
+        guard track === engine.current, id == queue.current?.id else { return }
         if retriedItem != id {
             retriedItem = id
             guard let song = currentSong else { return }
@@ -593,9 +532,9 @@ public final class Player {
         failure = String(localized: "Playback failed for this song.")
     }
 
-    private func itemStalled(_ item: AVPlayerItem?) {
-        guard let item, let current = queue.current, itemIDs[ObjectIdentifier(item)] == current.id else { return }
-        if isStale(item, for: current) {
+    private func trackStalled(_ track: AudioPipeline.Track) {
+        guard let current = queue.current, track.itemID == current.id else { return }
+        if isStale(track, for: current) {
             startCurrent(play: wantsToPlay, at: clock.time)
         } else if wantsToPlay, !isWaitingForConnection {
             // Often the rest of the song arrives a moment later by itself.
@@ -609,7 +548,7 @@ public final class Player {
         guard let current = queue.current else { return }
         stopWaiting()
         // Without a source nothing can come by itself. After a stall the engine may still get the rest.
-        if engine.currentItem == nil || engine.currentItem?.status == .failed { showWaiting() }
+        if engine.current?.hasFailed != false { showWaiting() }
         AudioSessionBridge.holdBackgroundTime()
         reconnection = Task { [weak self] in
             let start = Date()
@@ -617,10 +556,10 @@ public final class Player {
             while true {
                 try? await Task.sleep(for: .seconds(delay))
                 guard let self, !Task.isCancelled, wantsToPlay, queue.current?.id == current.id else { return }
-                if engine.timeControlStatus == .playing { return stopWaiting() }
+                if engine.status == .playing { return stopWaiting() }
                 let isConnected = await hooks.prepareRetry(current.song)
                 guard !Task.isCancelled else { return }
-                if engine.timeControlStatus == .playing { return stopWaiting() }
+                if engine.status == .playing { return stopWaiting() }
                 if isConnected {
                     retriedItem = nil
                     return startCurrent(play: true, at: clock.time)
@@ -652,41 +591,33 @@ public final class Player {
 
     /// The whole song, or at least the next minute, is there.
     private var isWellBuffered: Bool {
-        guard let item = engine.currentItem, engine.timeControlStatus == .playing else { return false }
-        if (item.asset as? AVURLAsset)?.url.isFileURL == true { return true }
-        let end = item.loadedTimeRanges.map { $0.timeRangeValue.end.seconds }.max() ?? 0
-        return end >= min(clock.time + 60, clock.duration - 1)
-    }
-
-    private func engineItemChanged() {
-        guard let current = queue.current, let item = engine.currentItem else { return }
-        let id = itemIDs[ObjectIdentifier(item)]
-        if id == current.id {
-            ensureUpcoming()
-        } else if let id, id != queue.nextAutomatic?.id {
-            startCurrent(play: wantsToPlay)
-        }
+        engine.status == .playing && engine.isLoaded(60, of: clock.duration)
     }
 
     private func syncStatus() {
-        isPlaying = engine.timeControlStatus == .playing
-        isBuffering = engine.timeControlStatus == .waitingToPlayAtSpecifiedRate
+        isPlaying = engine.status == .playing
+        isBuffering = engine.status == .waiting
+        ticker?.cancel()
+        ticker = nil
+        if isPlaying {
+            let ticker = DispatchSource.makeTimerSource(queue: .main)
+            ticker.schedule(deadline: .now(), repeating: Self.tickInterval, leeway: .milliseconds(20))
+            ticker.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.tick() } }
+            ticker.resume()
+            self.ticker = ticker
+        }
         nowPlaying.refresh()
     }
 
-    private func tick(_ seconds: TimeInterval) {
+    private func tick() {
         checkSleepTimer()
-        guard seconds.isFinite, engine.currentItem != nil, pendingSeek == nil || engine.timeControlStatus == .playing else { return }
+        guard let track = engine.current, track.itemID == queue.current?.id, engine.status == .playing else { return }
         pendingSeek = nil
-        if let item = engine.currentItem, itemIDs[ObjectIdentifier(item)] != queue.current?.id { return }
+        let seconds = engine.position
         clock.time = seconds
-        if let duration = engine.currentItem?.duration.seconds, duration.isFinite, duration > 0, abs(duration - clock.duration) > 0.5 {
+        if let duration = engine.duration, duration > 0, abs(duration - clock.duration) > 0.5 {
             clock.duration = duration
             nowPlaying.refresh()
-        }
-        if engine.currentItem?.status == .failed {
-            itemFailed(engine.currentItem)
-            return
         }
         updateLyricIndex()
         awaitNextLine()
@@ -705,8 +636,7 @@ public final class Player {
         guard isPlaying, let wait = lyrics?.wait(at: clock.time + Self.lyricsLead + lyricsOffset), wait < Self.tickInterval else { return }
         nextLine = Task { [weak self] in
             try? await Task.sleep(for: .seconds(wait), tolerance: .milliseconds(10))
-            guard let self, !Task.isCancelled, isPlaying, pendingSeek == nil, position.isFinite,
-                  let item = engine.currentItem, itemIDs[ObjectIdentifier(item)] == queue.current?.id else { return }
+            guard let self, !Task.isCancelled, isPlaying, pendingSeek == nil, engine.current?.itemID == queue.current?.id else { return }
             updateLyricIndex(at: position)
         }
     }
