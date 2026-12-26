@@ -1303,6 +1303,16 @@
         }
       }
     },
+    "Loading…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricamento…"
+          }
+        }
+      }
+    },
     "longest unchanged": {
       "localizations": {
         "it": {
@@ -3005,22 +3015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattivata sul server, o ancora vuota"
-          }
-        }
-      }
-    },
-    "Type to search": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type to search"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cerca con la tastiera"
           }
         }
       }

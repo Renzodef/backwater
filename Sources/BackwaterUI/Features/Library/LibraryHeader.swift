@@ -374,7 +374,7 @@ struct ListingMenu<Label: View>: View {
 struct SortPickers<Key: Hashable & Codable & Sendable>: View {
     let keys: [Key]
     @Binding var choice: SortChoice<Key>
-    let title: (Key) -> LocalizedStringKey
+    let title: (Key) -> LocalizedStringResource
     let defaultAscending: (Key) -> Bool
 
     var body: some View {

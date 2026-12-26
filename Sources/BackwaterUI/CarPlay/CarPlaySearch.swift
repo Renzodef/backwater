@@ -4,7 +4,7 @@ import CarPlay
 import SwiftUI
 import UIKit
 
-/// Search in the car: speak or type, then open a list of results.
+/// Search in the car, behind one button: speak, or go on to the keyboard from there. Then a list of results opens.
 @MainActor
 final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
     private enum VoiceState: String {
@@ -53,16 +53,34 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         super.init()
     }
 
-    var actions: [CarPlayAction] {
-        var actions = [CarPlayAction(titles: [String(localized: "Voice search"), String(localized: "Voice")], symbol: "microphone") { [weak self] in
-            Task { await self?.listen() }
-        }]
-        if canType {
-            actions.append(CarPlayAction(titles: [String(localized: "Type to search"), String(localized: "Keyboard")], symbol: "keyboard") { [weak self] in
-                Task { await self?.type() }
-            })
+    var button: CPBarButton? {
+        guard let image = UIImage(systemName: "magnifyingglass") else { return nil }
+        let button = CPBarButton(image: image) { [weak self] _ in self?.start() }
+        button.accessibilityLabel = String(localized: "Search")
+        return button
+    }
+
+    private func start() {
+        guard #unavailable(iOS 26.4), canType else {
+            Task { await listen() }
+            return
         }
-        return actions
+        // Here the voice screen has no room for a button, so ask first.
+        let controller = controller
+        func choice(_ title: String, _ run: @escaping @MainActor () async -> Void) -> CPAlertAction {
+            CPAlertAction(title: title, style: .default) { _ in
+                Task {
+                    await controller.dismissPresented()
+                    await run()
+                }
+            }
+        }
+        let sheet = CPActionSheetTemplate(title: String(localized: "Search"), message: nil, actions: [
+            choice(String(localized: "Voice")) { [weak self] in await self?.listen() },
+            choice(String(localized: "Keyboard")) { [weak self] in await self?.type() },
+            CPAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in Task { await controller.dismissPresented() } },
+        ])
+        Task { if await !controller.tryPresent(sheet) { await listen() } }
     }
 
     /// The car went away: nothing should keep listening, and music must not start on the phone's speaker.
@@ -96,6 +114,9 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
             // Some iOS versions keep the voice screen for other kinds of app. A plain list does the same job.
             let list = CPListTemplate(title: String(localized: "Voice search"), sections: [])
             list.emptyViewTitleVariants = [(asksPermission ? VoiceState.permission : .listening).title]
+            if canType, let image = UIImage(systemName: "keyboard") {
+                list.trailingNavigationBarButtons = [CPBarButton(image: image) { [weak self] _ in self?.typeInstead() }]
+            }
             flow.screen = list
             fallback = list
             guard await controller.pushNow(list) else {
@@ -135,6 +156,8 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
             self.flow = nil
             if fallback != nil { await controller.popNow() } else { await controller.dismissPresented() }
             guard let failure = error as? VoiceSearch.Failure else { return }
+            // Without the microphone, the one search button would otherwise lead nowhere.
+            if failure == .notAllowed, canType { return await type() }
             // Messages in the car may state a problem, but not ask the driver to do something on the phone.
             await controller.alert(failure == .notAllowed ? String(localized: "Voice search has no access to the microphone.") : failure.message)
         }
@@ -158,12 +181,26 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         Task { await controller.dismissPresented() }
     }
 
+    private func typeInstead() {
+        let controller = controller
+        let list = flow?.screen as? CPListTemplate
+        flow = nil
+        voice.cancel()
+        Task {
+            if list != nil { await controller.popNow() } else { await controller.dismissPresented() }
+            await type()
+        }
+    }
+
     private func state(_ state: VoiceState) -> CPVoiceControlState {
-        let isDark = controller.interfaceController?.carTraitCollection.userInterfaceStyle != .light
         let configuration = UIImage.SymbolConfiguration(pointSize: 64, weight: .regular)
         let image = UIImage(systemName: state.symbol, withConfiguration: configuration)?
-            .withTintColor(UIColor(Theme.accent.color(for: isDark ? .dark : .light)), renderingMode: .alwaysOriginal)
-        return CPVoiceControlState(identifier: state.rawValue, titleVariants: [state.title], image: image, repeats: false)
+            .withTintColor(controller.accent, renderingMode: .alwaysOriginal)
+        let screen = CPVoiceControlState(identifier: state.rawValue, titleVariants: [state.title], image: image, repeats: false)
+        if #available(iOS 26.4, *), state != .searching, canType, let image = UIImage(systemName: "keyboard") {
+            screen.actionButtons = [CPButton(image: image) { [weak self] _ in self?.typeInstead() }]
+        }
+        return screen
     }
 
     // MARK: Typing
@@ -179,7 +216,6 @@ final class CarPlaySearch: NSObject, CPSearchTemplateDelegate {
         typedResults = SearchResults()
         guard await controller.tryPush(screen) == .refused else { return }
         canType = false
-        controller.reloadPageButtons()
         await controller.alert(String(localized: "Typing is not available on this version of iOS. Use voice search."))
     }
 

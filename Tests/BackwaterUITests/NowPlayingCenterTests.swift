@@ -11,7 +11,7 @@ import Testing
         return try #require(context.makeImage())
     }
 
-    @Test func theCarGetsThePictureWithTheLyrics() async throws {
+    @Test func theCarGetsTheLineAndThePictureWithTheLyrics() async throws {
         let server = try await FakeServer()
         defer { withExtendedLifetime(server) {} }
         let model = try await signedIn(server)
@@ -22,14 +22,18 @@ import Testing
 
         // Another size for every line, to tell the pictures apart.
         for side in [40, 50] {
-            model.player.nowPlayingArtworkOverride = try picture(side: side)
+            model.player.nowPlayingOverride = .init(subtitle: "Line \(side)", artwork: try picture(side: side))
             let artwork = try #require(center.describe()?[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork)
             #expect(artwork.bounds.width == CGFloat(side))
+            #expect(center.describe()?[MPMediaItemPropertyArtist] as? String == "Line \(side)")
+            // CarPlay stops taking updates for a while when the title of a song keeps changing.
+            #expect(center.describe()?[MPMediaItemPropertyTitle] as? String == model.player.currentSong?.title)
         }
 
-        model.player.nowPlayingArtworkOverride = nil
+        model.player.nowPlayingOverride = .init()
         let artwork = center.describe()?[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork
         #expect(artwork?.bounds.width != 50)
+        #expect(center.describe()?[MPMediaItemPropertyArtist] as? String == model.player.currentSong?.artist ?? "")
         model.player.stop()
     }
 }

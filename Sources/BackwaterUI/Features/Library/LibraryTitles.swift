@@ -4,7 +4,7 @@ import SwiftUI
 extension AlbumSortKey {
     var needsHistory: Bool { self == .playCount || self == .lastPlayed }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .title: "Title"
         case .artist: "Artist"
@@ -17,7 +17,7 @@ extension AlbumSortKey {
 }
 
 extension ArtistSortKey {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .name: "Name"
         case .dateAdded: "Date added"
@@ -27,7 +27,7 @@ extension ArtistSortKey {
 }
 
 extension PlaylistSortKey {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .name: "Name"
         case .lastChanged: "Last changed"
@@ -37,7 +37,7 @@ extension PlaylistSortKey {
 }
 
 extension SongSortKey {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .playlist: "Playlist order"
         case .dateAdded: "Date added"
@@ -65,7 +65,7 @@ extension SortChoice where Key == SongSortKey {
 
 extension AppModel {
     /// The order in words, for the line under the title. Nil when there is nothing to put in order.
-    func orderTitle(for kind: LibraryKind) -> LocalizedStringKey? {
+    func orderTitle(for kind: LibraryKind) -> LocalizedStringResource? {
         switch kind {
         case .albums:
             let sort = preferences.albumSort
@@ -123,11 +123,13 @@ extension GroupTitle {
 }
 
 extension LibraryFilter {
-    var title: Text {
+    var title: Text { Text(name) }
+
+    var name: LocalizedStringResource {
         switch self {
-        case .downloaded: Text(LocalizedStringResource("filter.downloaded", defaultValue: "Downloaded"))
-        case .neverPlayed: Text("Never played")
-        case .notPlayedLately: Text("Not heard lately")
+        case .downloaded: LocalizedStringResource("filter.downloaded", defaultValue: "Downloaded")
+        case .neverPlayed: "Never played"
+        case .notPlayedLately: "Not heard lately"
         }
     }
 }

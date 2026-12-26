@@ -19,6 +19,19 @@ public struct PlayerSnapshot: Codable, Sendable {
     public var position: TimeInterval
 }
 
+/// Shown by iOS instead of what is known about the song, in the car and on the lock screen alike.
+public struct NowPlayingOverride: Equatable {
+    /// In the place of the artist. The title stays as it is: CarPlay takes a new title for the same song only every 15 seconds.
+    public var subtitle: String?
+    /// With the real cover next to it as animated artwork, for the lock screen, it went missing in the car.
+    public var artwork: CGImage?
+
+    public init(subtitle: String? = nil, artwork: CGImage? = nil) {
+        self.subtitle = subtitle
+        self.artwork = artwork
+    }
+}
+
 public enum LyricsState: Equatable, Sendable {
     case idle
     case loading
@@ -75,11 +88,10 @@ public final class Player {
     @ObservationIgnored public var hooks = Hooks()
     @ObservationIgnored public var isMuted = false { didSet { engine.isMuted = isMuted } }
     @ObservationIgnored public var onTrackChange: (() -> Void)?
-    @ObservationIgnored public var nowPlayingSubtitleOverride: String? { didSet { nowPlaying.refresh() } }
     @ObservationIgnored public var onLyricLineChange: (() -> Void)?
-    /// Shown instead of the cover in the car and on the lock screen, because iOS has one picture for both.
-    /// With the real cover next to it as animated artwork, for the lock screen, karaoke went missing in the car.
-    @ObservationIgnored public var nowPlayingArtworkOverride: CGImage? { didSet { nowPlaying.refresh() } }
+    @ObservationIgnored public var nowPlayingOverride = NowPlayingOverride() {
+        didSet { if nowPlayingOverride != oldValue { nowPlaying.refresh() } }
+    }
 
     @ObservationIgnored private let engine = AudioPipeline()
     @ObservationIgnored private var ticker: (any DispatchSourceTimer)?
@@ -381,6 +393,12 @@ public final class Player {
 
     /// Where the music is right now. The clock only follows it four times a second.
     var position: TimeInterval { engine.position }
+
+    /// The moment of the song for the lyrics, with the correction for this song.
+    public var lyricsTime: TimeInterval {
+        let isSettled = pendingSeek == nil && engine.current?.itemID == queue.current?.id
+        return (isSettled ? position : pendingSeek ?? clock.time) + Self.lyricsLead + lyricsOffset
+    }
 
     public func lyricsTimingChanged() {
         updateLyricIndex()

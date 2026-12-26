@@ -21,7 +21,7 @@ final class CarPlaySongList<ID: Hashable> {
 
     var actions: [CarPlayAction] = []
     var commands: [Command] = []
-    var sectionsBefore: [CPListSection] = []
+    var sectionsBefore: @MainActor () -> [CPListSection] = { [] }
     var header: String?
     var choosingTitle = String(localized: "Select")
     var showsArtwork = true
@@ -49,7 +49,7 @@ final class CarPlaySongList<ID: Hashable> {
         ticked = entries.isEmpty ? nil : ticked?.intersection(entries.map(\.id))
         let isChoosing = ticked != nil
         let extra = controller.section(nil, controller.show(buttons(for: entries), above: template))
-        let before = extra + (isChoosing ? [] : sectionsBefore)
+        let before = extra + (isChoosing ? [] : sectionsBefore())
         let others = before.reduce(0) { $0 + $1.items.count }
         let rows = entries.prefix(max(1, CPListTemplate.maximumItemCount - others)).map { row($0, in: controller) }
         template.updateSections(before + controller.section(isChoosing ? nil : header, rows))

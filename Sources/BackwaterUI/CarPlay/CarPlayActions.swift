@@ -97,7 +97,7 @@ extension CarPlayController {
         }
         list.header = header
         list.showsArtwork = showsArtwork
-        list.sectionsBefore = before
+        list.sectionsBefore = { before }
         list.actions = actions
         list.commands = QueuePlace.allCases.map { place in
             .init(titles: [place.title, place.shortTitle], symbol: place.symbol) { [weak self] ticked in
@@ -113,13 +113,25 @@ extension CarPlayController {
 
     func showUpNext() {
         let player = model.player
-        let template = CPListTemplate(title: String(localized: "Up next"), sections: [])
+        let template = CPListTemplate(title: String(localized: "Queue"), sections: [])
         template.emptyViewTitleVariants = [String(localized: "Nothing queued")]
         let list = CarPlaySongList(template: template, controller: self) {
             player.queue.upNext.map { .init(id: $0.id, song: $0.song) }
         } play: { [weak self] id in
             player.jump(to: id)
             Task { await self?.popNow() }
+        }
+        list.header = String(localized: "Up next")
+        list.sectionsBefore = { [weak self] in
+            guard let self, let song = player.currentSong else { return [] }
+            let item = CPListItem(text: song.title, detailText: song.artist)
+            item.isPlaying = true
+            item.handler = { [weak self] _, completion in
+                Task { await self?.popNow() }
+                completion()
+            }
+            self.loadImage(song.coverArt, into: item)
+            return self.section(String(localized: "Now playing"), [item])
         }
         list.choosingTitle = String(localized: "Edit")
         // The same song can be further down as well.
@@ -129,7 +141,10 @@ extension CarPlayController {
                 .init(titles: [place.moveTitle], symbol: place.moveSymbol) { player.moveUpNext($0, to: place) }
             }
         list.reload()
-        observe(while: { [weak list] in list != nil }) { _ = player.queue.upNext } onChange: { [weak list] in list?.reload() }
+        observe(while: { [weak list] in list != nil }) {
+            _ = player.queue.upNext
+            _ = player.currentSong?.id
+        } onChange: { [weak list] in list?.reload() }
         push(template)
     }
 }

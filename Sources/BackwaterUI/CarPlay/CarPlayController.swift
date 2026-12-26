@@ -15,6 +15,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
     public let model: AppModel
     public private(set) var interfaceController: CPInterfaceController?
 
+    private weak var scene: UIScene?
+    /// A text over the whole screen, while there is one.
+    weak var textScreen: CarPlayTextScreen?
     private var isConnected = false
     private var isNavigating = false
     private lazy var search = CarPlaySearch(controller: self)
@@ -34,8 +37,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         super.init()
     }
 
-    public func connect(_ interfaceController: CPInterfaceController) {
+    public func connect(_ interfaceController: CPInterfaceController, scene: UIScene? = nil) {
         self.interfaceController = interfaceController
+        self.scene = scene
         interfaceController.delegate = self
         isConnected = true
         model.isCarPlayConnected = true
@@ -47,7 +51,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         nowPlaying.add(self)
         nowPlaying.isUpNextButtonEnabled = true
         nowPlaying.isAlbumArtistButtonEnabled = true
-        nowPlaying.upNextTitle = String(localized: "Up next")
+        nowPlaying.upNextTitle = String(localized: "Queue")
         kind = model.preferences.libraryKind
         interfaceController.setRootTemplate(page, animated: false, completion: nil)
         observe { [weak self] in self?.readLibrary() } onChange: { [weak self] in self?.reloadPage() }
@@ -84,6 +88,19 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         Task { await pushNow(template) }
     }
 
+    /// False while the car shows its dashboard or another app.
+    var isOnScreen: Bool {
+        guard let scene else { return true }
+        return scene.activationState == .foregroundActive || scene.activationState == .foregroundInactive
+    }
+
+    func sceneBecameActive() {
+        textScreen?.screensChanged()
+    }
+
+    /// CarPlay allows five screens on top of each other.
+    var hasRoom: Bool { (interfaceController?.templates.count ?? 5) < 5 }
+
     @discardableResult
     func pushNow(_ template: CPTemplate) async -> Bool {
         guard let interfaceController, interfaceController.templates.count < 5 else { return false }
@@ -94,6 +111,24 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         _ = try? await interfaceController?.popTemplate(animated: true)
     }
 
+    func popNow(to template: CPTemplate, animated: Bool) async {
+        guard let interfaceController, interfaceController.topTemplate !== template,
+              interfaceController.templates.contains(where: { $0 === template }) else { return }
+        _ = try? await interfaceController.pop(to: template, animated: animated)
+    }
+
+    func template(below template: CPTemplate) -> CPTemplate? {
+        guard let templates = interfaceController?.templates, let index = templates.firstIndex(where: { $0 === template }), index > 0 else { return nil }
+        return templates[index - 1]
+    }
+
+    /// Closes what is below the Now Playing screen when there would be no room for `count` more screens.
+    func makeRoomAboveNowPlaying(for count: Int) async {
+        guard let interfaceController, interfaceController.templates.count + count > 5 else { return }
+        _ = try? await interfaceController.popToRootTemplate(animated: false)
+        _ = try? await interfaceController.pushTemplate(CPNowPlayingTemplate.shared, animated: false)
+    }
+
     enum PushOutcome {
         case shown
         case failed
@@ -101,10 +136,10 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
     }
 
     /// Like `pushNow`, for templates that CarPlay may refuse for this kind of app.
-    func tryPush(_ template: CPTemplate) async -> PushOutcome {
+    func tryPush(_ template: CPTemplate, animated: Bool = true) async -> PushOutcome {
         guard let interfaceController, interfaceController.templates.count < 5 else { return .failed }
         return await withCheckedContinuation { continuation in
-            if !BWPushTemplate(interfaceController, template, { continuation.resume(returning: $0 ? .shown : .failed) }) {
+            if !BWPushTemplate(interfaceController, template, animated, { continuation.resume(returning: $0 ? .shown : .failed) }) {
                 continuation.resume(returning: .refused)
             }
         }
@@ -136,6 +171,11 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     public func templateDidDisappear(_ template: CPTemplate, animated: Bool) {
         search.disappeared(template)
+        textScreen?.screensChanged()
+    }
+
+    public func templateDidAppear(_ template: CPTemplate, animated: Bool) {
+        textScreen?.screensChanged()
     }
 
     private func navigate(_ completion: @escaping () -> Void, _ work: @escaping @MainActor () async -> Void) {
@@ -171,9 +211,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private struct PageInput: Equatable {
         var listing: ListingInput
-        var recent: [Album]
         var artworkRevision: Int
-        var hasDownloads: Bool
+        /// In words, because it is on the button.
+        var order: String?
     }
 
     /// Everything the page can show, whatever it shows now.
@@ -183,14 +223,13 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
             _ = model.listingInput(kind: kind, filters: [])
             _ = model.listingInput(kind: kind, filters: [.downloaded])
         }
-        _ = model.albums(in: .recentlyPlayed)
+        _ = model.downloads.index.count
     }
 
     private func readPage() -> PageInput? {
         guard model.phase == .ready else { return nil }
         return PageInput(listing: model.listingInput(kind: kind, filters: isDownloadedOnly && !model.isOffline ? [.downloaded] : []),
-                         recent: kind == .albums && !isDownloadedOnly ? model.albums(in: .recentlyPlayed) : [],
-                         artworkRevision: model.artworkRevision, hasDownloads: model.downloads.index.count > 0)
+                         artworkRevision: model.artworkRevision, order: orderName)
     }
 
     func reloadPage() {
@@ -198,7 +237,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         guard let wanted = readPage() else {
             shown = nil
             pageImages?.cancel()
-            page.emptyViewTitleVariants = [String(localized: "Not connected to a server")]
+            page.emptyViewTitleVariants = [model.phase == .launching ? String(localized: "Loading…") : String(localized: "Not connected to a server")]
             page.headerGridButtons = nil
             page.trailingNavigationBarButtons = []
             page.updateSections([])
@@ -215,18 +254,9 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         }
     }
 
-    /// For when the buttons above the page changed, not the library.
-    func reloadPageButtons() {
-        shown = nil
-        reloadPage()
-    }
-
     private func show(_ listing: Listing, _ input: PageInput) {
         pageImages?.cancel()
         var sections = section(nil, show(pageActions, above: page))
-        if !input.recent.isEmpty {
-            sections.append(CPListSection(items: [coverRow(String(localized: "Recently played"), input.recent)]))
-        }
         var images: [(id: String, item: CPListItem)] = []
         let room = CPListTemplate.maximumItemCount - sections.reduce(0) { $0 + $1.items.count }
         for part in listing.sections(atMost: max(1, CPListTemplate.maximumSectionCount - sections.count), items: room) {
@@ -242,7 +272,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         let isAboutDownloads = isDownloadedOnly || model.isOffline
         page.emptyViewTitleVariants = [isAboutDownloads ? String(localized: "Nothing downloaded") : String(localized: "Your library is empty")]
         page.updateSections(sections)
-        page.trailingNavigationBarButtons = downloadedOnlyButton.map { [$0] } ?? []
+        page.trailingNavigationBarButtons = [search.button, orderButton(input.order)].compactMap { $0 }
         // From the top down and one after the other. The page can be long, and what is opened from it should not have to wait.
         pageImages = Task {
             for (id, item) in images {
@@ -262,7 +292,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
     }
 
     private var pageActions: [CarPlayAction] {
-        search.actions + LibraryKind.allCases.map { kind in
+        LibraryKind.allCases.map { kind in
             CarPlayAction(titles: [kind.name], symbol: kind.symbol, isSelected: kind == self.kind) { [weak self] in
                 self?.kind = kind
                 self?.reloadPage()
@@ -270,41 +300,73 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
         }
     }
 
-    private var downloadedOnlyButton: CPBarButton? {
-        guard !model.isOffline, isDownloadedOnly || model.downloads.index.count > 0,
-              let image = UIImage(systemName: isDownloadedOnly ? "arrow.down.circle.fill" : "arrow.down.circle") else { return nil }
-        return CPBarButton(image: image) { [weak self] _ in
-            self?.isDownloadedOnly.toggle()
-            self?.reloadPage()
-        }
+    // MARK: The order
+
+    /// Like the line under the title on the phone.
+    private var orderName: String? {
+        guard !isDownloadedOnly || model.isOffline else { return String(localized: LibraryFilter.downloaded.name) }
+        guard let order = model.orderTitle(for: kind).map({ String(localized: $0) }), let first = order.first else { return nil }
+        return first.uppercased() + order.dropFirst()
     }
 
-    /// Covers side by side. The title opens them as a list.
-    private func coverRow(_ title: String, _ albums: [Album]) -> CPListImageRowItem {
-        let first = Array(albums.prefix(Int(CPMaximumNumberOfGridImages)))
-        let elements = first.map { album in
-            CPListImageRowItemRowElement(image: UIImage(systemName: "square.stack") ?? UIImage(), title: album.name, subtitle: album.artist)
+    private var canShowDownloadedOnly: Bool { !model.isOffline && (isDownloadedOnly || model.downloads.index.count > 0) }
+
+    private func orderButton(_ name: String?) -> CPBarButton? {
+        guard name != nil || canShowDownloadedOnly else { return nil }
+        return CPBarButton(title: name ?? String(localized: "Order")) { [weak self] _ in self?.showOrder() }
+    }
+
+    /// The same choices as on the phone, and the same settings: what is chosen here is also the order there.
+    private func showOrder() {
+        let preferences = model.preferences
+        let choices = switch kind {
+        case .albums:
+            orderSections(AlbumSortKey.allCases.filter { !$0.needsHistory || model.usesPlayHistory || $0 == preferences.albumSort.key },
+                          \.albumSort, name: \.title, startsAscending: \.defaultAscending)
+        case .artists:
+            orderSections(ArtistSortKey.allCases, \.artistSort, name: \.title, startsAscending: \.defaultAscending)
+        case .playlists:
+            model.canOrderPlaylists ? orderSections(PlaylistSortKey.allCases, \.playlistSort, name: \.title, startsAscending: \.defaultAscending) : []
         }
-        let row = CPListImageRowItem(text: title, elements: elements, allowsMultipleLines: false)
-        row.handler = { [weak self] _, completion in
-            if let self {
-                let items = albums.prefix(CPListTemplate.maximumItemCount).map { self.albumItem($0) }
-                self.push(CPListTemplate(title: title, sections: self.section(nil, items)))
+        let filter = canShowDownloadedOnly ? [choice(String(localized: LibraryFilter.downloaded.name), isOn: isDownloadedOnly) { [weak self] in
+            self?.isDownloadedOnly.toggle()
+            self?.reloadPage()
+        }] : []
+        push(CPListTemplate(title: String(localized: "Order"), sections: choices + section(String(localized: "Show only"), filter)))
+    }
+
+    private func orderSections<Key: Hashable & Codable & Sendable>(
+        _ keys: [Key], _ setting: ReferenceWritableKeyPath<Preferences, SortChoice<Key>>, name: (Key) -> LocalizedStringResource,
+        startsAscending: @escaping (Key) -> Bool
+    ) -> [CPListSection] {
+        let preferences = model.preferences
+        let current = preferences[keyPath: setting]
+        return section(nil, keys.map { key in
+            choice(String(localized: name(key)), isOn: key == current.key) {
+                guard key != preferences[keyPath: setting].key else { return }
+                preferences[keyPath: setting] = SortChoice(key: key, ascending: startsAscending(key))
             }
+        }) + section(nil, [true, false].map { isAscending in
+            choice(isAscending ? String(localized: "Ascending") : String(localized: "Descending"), isOn: isAscending == current.ascending) {
+                preferences[keyPath: setting].ascending = isAscending
+            }
+        })
+    }
+
+    /// A tap chooses and goes back to the library.
+    private func choice(_ title: String, isOn: Bool, _ choose: @escaping @MainActor () -> Void) -> CPListItem {
+        let mark = isOn ? UIImage(systemName: "checkmark")?.withTintColor(accent, renderingMode: .alwaysOriginal) : nil
+        let item = CPListItem(text: title, detailText: nil, image: nil, accessoryImage: mark, accessoryType: .none)
+        item.handler = { [weak self] _, completion in
+            choose()
             completion()
+            Task { await self?.popNow() }
         }
-        row.listImageRowHandler = { [weak self] _, index, completion in
-            guard let self, first.indices.contains(index) else { return completion() }
-            self.navigate(completion) { await self.showAlbum(first[index]) }
-        }
-        Task { [weak row, model] in
-            for (album, element) in zip(first, elements) {
-                guard let id = album.coverArt, let loaded = await model.artwork.artwork(id: id, size: .medium) else { continue }
-                element.image = UIImage(cgImage: loaded.image)
-            }
-            row?.elements = elements
-        }
-        return row
+        return item
+    }
+
+    var accent: UIColor {
+        UIColor(Theme.accent.color(for: interfaceController?.carTraitCollection.userInterfaceStyle == .light ? .light : .dark))
     }
 
     func section(_ title: String?, _ items: [CPListItem]) -> [CPListSection] {
@@ -443,8 +505,12 @@ open class BackwaterCarPlaySceneDelegate: UIResponder, CPTemplateApplicationScen
     public func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,
                                          didConnect interfaceController: CPInterfaceController) {
         let controller = CarPlayController()
-        controller.connect(interfaceController)
+        controller.connect(interfaceController, scene: templateApplicationScene)
         self.controller = controller
+    }
+
+    public func sceneDidBecomeActive(_ scene: UIScene) {
+        controller?.sceneBecameActive()
     }
 
     public func templateApplicationScene(_ templateApplicationScene: CPTemplateApplicationScene,

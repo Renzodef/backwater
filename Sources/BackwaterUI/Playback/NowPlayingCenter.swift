@@ -95,10 +95,10 @@ final class NowPlayingCenter {
             MPNowPlayingInfoPropertyPlaybackQueueCount: player.queue.items.count,
             MPNowPlayingInfoPropertyPlaybackQueueIndex: player.queue.currentIndex ?? 0,
         ]
-        if let override = player.nowPlayingSubtitleOverride {
+        if let override = player.nowPlayingOverride.subtitle {
             info[MPMediaItemPropertyArtist] = override
         }
-        if let artwork = player.nowPlayingArtworkOverride ?? player.artwork?.image {
+        if let artwork = player.nowPlayingOverride.artwork ?? player.artwork?.image {
             let key = ObjectIdentifier(artwork)
             if artworkKey != key {
                 artworkKey = key
