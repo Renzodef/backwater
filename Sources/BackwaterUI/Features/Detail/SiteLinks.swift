@@ -1,17 +1,10 @@
 import BackwaterKit
 import SwiftUI
 
-private struct Destination: Identifiable {
-    let id: MusicSite
-    let url: URL
-}
-
 private extension Preferences {
     /// The chosen sites that have a page for it, in the order of the settings.
-    func destinations(for subject: MusicSite.Subject) -> [Destination] {
-        MusicSite.allCases.compactMap { site in
-            sites.contains(site) ? site.address(of: subject).map { Destination(id: site, url: $0) } : nil
-        }
+    func sites(for subject: MusicSite.Subject) -> [MusicSite] {
+        MusicSite.allCases.filter { sites.contains($0) && $0.address(of: subject) != nil }
     }
 }
 
@@ -24,6 +17,9 @@ struct SiteLinks: View {
     private static let fade: CGFloat = 28
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    /// The page is looked for when its name is tapped, which can take a moment the first time.
+    @State private var opening: MusicSite?
 
     init(subject: MusicSite.Subject, fillsWidth: Bool = false) {
         self.subject = subject
@@ -31,11 +27,11 @@ struct SiteLinks: View {
     }
 
     var body: some View {
-        let destinations = model.preferences.destinations(for: subject)
-        if !destinations.isEmpty {
+        let sites = model.preferences.sites(for: subject)
+        if !sites.isEmpty {
             ViewThatFits(in: .horizontal) {
-                names(destinations)
-                ScrollView(.horizontal) { names(destinations).padding(.trailing, fillsWidth ? Self.fade : 0) }
+                names(sites)
+                ScrollView(.horizontal) { names(sites).padding(.trailing, fillsWidth ? Self.fade : 0) }
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled(!fillsWidth)
                     .mask {
@@ -53,19 +49,32 @@ struct SiteLinks: View {
             .frame(maxWidth: fillsWidth ? .infinity : nil)
             // The names are small and the room for a finger is not, so part of the gap around them is that room.
             .padding(.vertical, fillsWidth ? 0 : -Theme.Space.small)
+            .task(id: opening) {
+                guard let site = opening else { return }
+                let url = await model.library.address(of: subject, on: site)
+                guard !Task.isCancelled else { return }
+                if let url { openURL(url) }
+                opening = nil
+            }
+            // Nothing opens after someone has moved on.
+            .onDisappear { opening = nil }
         }
     }
 
-    private func names(_ destinations: [Destination]) -> some View {
+    private func names(_ sites: [MusicSite]) -> some View {
         HStack(spacing: Theme.Space.standard) {
-            ForEach(destinations) { destination in
-                Link(destination: destination.url) {
-                    Text(verbatim: destination.id.name)
+            ForEach(sites, id: \.self) { site in
+                Button { opening = site } label: {
+                    Text(verbatim: site.name)
                         .fixedSize()
+                        .opacity(opening == site ? 0 : 1)
+                        .overlay { if opening == site { ProgressView().controlSize(.small) } }
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel(Text("Open on \(destination.id.name)"))
+                .accessibilityLabel(Text("Open on \(site.name)"))
+                .accessibilityRemoveTraits(.isButton)
+                .accessibilityAddTraits(.isLink)
             }
         }
         .font(.footnote.weight(.medium))
@@ -79,6 +88,7 @@ struct SiteMenu: View {
     let song: Song
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     init(song: Song) {
         self.song = song
@@ -87,18 +97,37 @@ struct SiteMenu: View {
     var body: some View {
         if !model.preferences.sites.isEmpty {
             Menu("Open on other sites", systemImage: "arrow.up.right") {
-                if let album = song.album, !album.isEmpty { section(album, .album(album, artist: song.artist)) }
-                if let artist = song.artist, !artist.isEmpty { section(artist, .artist(artist)) }
+                if let album = song.album, !album.isEmpty {
+                    section(album, .album(album, artist: song.artist)) {
+                        guard let id = song.albumId, let album = try? await model.library.albumDetail(id: id).album else { return nil }
+                        return .album(album.name, artist: album.artist, id: album.musicBrainzId)
+                    }
+                }
+                if let artist = song.artist, !artist.isEmpty {
+                    section(artist, .artist(artist)) {
+                        guard let id = song.artistId, let detail = try? await model.library.artistDetail(id: id) else { return nil }
+                        return .artist(detail.artist.name, id: detail.artist.musicBrainzId, albums: detail.albums.map(\.name))
+                    }
+                }
             }
         }
     }
 
-    @ViewBuilder private func section(_ title: String, _ subject: MusicSite.Subject) -> some View {
-        let destinations = model.preferences.destinations(for: subject)
-        if !destinations.isEmpty {
+    /// A song says little about its album and artist, so the server is asked for the rest when a site is chosen.
+    @ViewBuilder private func section(_ title: String, _ subject: MusicSite.Subject,
+                                      details: @escaping () async -> MusicSite.Subject?) -> some View {
+        let sites = model.preferences.sites(for: subject)
+        if !sites.isEmpty {
             Section {
-                ForEach(destinations) { destination in
-                    Link(destination: destination.url) { Text(verbatim: destination.id.name) }
+                ForEach(sites, id: \.self) { site in
+                    Button {
+                        Task {
+                            let subject = await details() ?? subject
+                            if let url = await model.library.address(of: subject, on: site) { openURL(url) }
+                        }
+                    } label: {
+                        Text(verbatim: site.name)
+                    }
                 }
             } header: {
                 Text(verbatim: title)

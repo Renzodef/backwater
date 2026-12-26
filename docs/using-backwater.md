@@ -392,8 +392,8 @@ so now and then a well-known song is missing its star.
 ### Links to other sites
 
 The page of an artist or an album has the names of other sites below its buttons. Tap one
-to search for the artist or the album there, in your browser or in the app of the site if
-you have it. In the player the same sites are in the menu at the top right, under **Open on
+to open the page of the artist or the album there, in your browser or in the app of the site
+if you have it. In the player the same sites are in the menu at the top right, under **Open on
 other sites**. Tick the sites you want in the settings. When there are many, swipe the names
 to the side. Without any, the line goes away.
 
@@ -416,8 +416,16 @@ to the side. Without any, the line goes away.
 
 Rate Your Music, Discogs and Last.fm are on at first, all others are off.
 
-The sites share no identifiers with your server, so a name leads to a search and not
-always to one page. Remarks such as "(Deluxe Edition)" are left out of it.
+The addresses come from [MusicBrainz](https://musicbrainz.org), which Backwater asks when
+you tap a link, without an account. It finds the most with the MusicBrainz identifiers in
+your files, which programs like MusicBrainz Picard write. Without them Backwater looks for
+the names. The first tap can take a few seconds. After that Backwater knows the answer for a
+month. See the [privacy policy](privacy.md#links-to-other-sites).
+
+When MusicBrainz does not know the page, or is too busy to answer, the link opens a search
+on the site. Remarks such as "(Deluxe Edition)" are left out of it. WhoSampled, Setlist.fm and
+the albums on Last.fm are often missing there. If you know the right page, you can add it to
+MusicBrainz, and everybody gets the link.
 
 ### Quality
 

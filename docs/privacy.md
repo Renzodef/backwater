@@ -60,10 +60,21 @@ Turn the switch off and the requests stop.
 
 ## Links to other sites
 
-The pages of artists and albums have a button that opens a search on another site, such
-as Rate Your Music. Nothing is sent before you choose a site there. Then your browser, or
-the app of that site, gets the name of the artist or the album, and what happens there is
-up to the site. The button goes away when you turn off every site in the settings.
+The pages of artists and albums, and the menu of the player, have links to other sites,
+such as Rate Your Music. Nothing is sent before you tap one.
+
+When you do, Backwater asks [MusicBrainz](https://musicbrainz.org) for the address of the
+artist or the album on that site. The request contains the public MusicBrainz identifier
+from your files or, when there is none, the name of the artist and of the album, or of some
+albums of the artist. For Wikipedia, Backwater also asks
+[Wikidata](https://www.wikidata.org) which article belongs to them. Neither gets an
+account, your username or your server address, and Backwater sends no cookies. Like any
+website, they see your IP address, and the name and version of the app. Backwater keeps the
+answer on your device and uses it for a month.
+
+Then your browser, or the app of that site, opens the page. When MusicBrainz does not know
+the page, or does not answer in time, it opens a search with the name instead. What happens
+there is up to the site. The links go away when you turn off every site in the settings.
 
 ## Siri
 

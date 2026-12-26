@@ -231,7 +231,7 @@ struct AlbumDetailView: View {
             HStack(spacing: Theme.Space.small) {
                 downloadControl
                     .font(.title3)
-                SiteLinks(subject: .album(current.name, artist: current.artist), fillsWidth: true)
+                SiteLinks(subject: .album(current.name, artist: current.artist, id: current.musicBrainzId), fillsWidth: true)
                 Menu {
                     AlbumMenuItems(album: current)
                     if model.preferences.popularSongs {

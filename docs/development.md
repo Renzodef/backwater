@@ -178,7 +178,8 @@ from `Tools/generate_project.py` and the `whatsNew` texts.
 with `first_name`, `last_name`, `phone` and `email` for Apple's reviewers. The
 App Privacy answers can only be given on the App Store Connect site. Check them
 again before the first release with **Popular songs**, which can send the
-identifiers or the names of songs to ListenBrainz and MusicBrainz.
+identifiers or the names of songs to ListenBrainz and MusicBrainz, and with the links to
+other sites, which send those of an artist or an album to MusicBrainz after a tap.
 
 Set the version in `Tools/generate_project.py` and run it before a release.
 

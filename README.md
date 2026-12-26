@@ -128,7 +128,8 @@ so other servers that implement them may work, but only Navidrome is tested.
 **Does it send anything to anyone?**
 Only to the server you type in. There is no analytics and no account. If you turn
 on the stars for popular songs, it also asks ListenBrainz, and sometimes
-MusicBrainz, about the albums you open or download. Your password is never stored: the app keeps a salted token in
+MusicBrainz, about the albums you open or download. A tap on a link to another site asks
+MusicBrainz for the right page. Your password is never stored: the app keeps a salted token in
 the keychain.
 
 **Where are my playlists and favorites kept?**

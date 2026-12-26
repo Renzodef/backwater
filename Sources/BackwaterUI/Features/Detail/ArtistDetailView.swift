@@ -10,6 +10,8 @@ struct ArtistDetailView: View {
     @State private var info: ArtistInfo?
     @State private var isLoaded = false
     @State private var showsFullBiography = false
+    /// From the server, because a song in the player leads here with the name only.
+    @State private var musicBrainzId: String?
 
     init(artist: Artist) {
         self.artist = artist
@@ -55,6 +57,7 @@ struct ArtistDetailView: View {
         }
         if let detail = try? await model.library.artistDetail(id: artist.id) {
             albums = detail.albums.sorted(by: SortChoice(key: .year, ascending: false))
+            musicBrainzId = detail.artist.musicBrainzId
         } else {
             albums = model.visibleAlbums.filter { $0.artistId == artist.id }
         }
@@ -94,7 +97,7 @@ struct ArtistDetailView: View {
                 .disabled(albums.isEmpty)
             }
             .frame(maxWidth: 520)
-            SiteLinks(subject: .artist(artist.name))
+            SiteLinks(subject: .artist(artist.name, id: musicBrainzId ?? artist.musicBrainzId, albums: albums.map(\.name)))
         }
         .padding(.horizontal, Theme.Space.screen)
     }

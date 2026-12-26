@@ -8,9 +8,11 @@ public struct Artist: Codable, Identifiable, Hashable, Sendable {
     public var coverArt: String?
     public var artistImageUrl: String?
     public var starred: Date?
+    /// From the tags of the files. Navidrome sends an empty text when there is none.
+    public var musicBrainzId: String?
 
     public init(id: String, name: String, sortName: String? = nil, albumCount: Int? = nil,
-                coverArt: String? = nil, artistImageUrl: String? = nil, starred: Date? = nil) {
+                coverArt: String? = nil, artistImageUrl: String? = nil, starred: Date? = nil, musicBrainzId: String? = nil) {
         self.id = id
         self.name = name
         self.sortName = sortName
@@ -18,6 +20,7 @@ public struct Artist: Codable, Identifiable, Hashable, Sendable {
         self.coverArt = coverArt
         self.artistImageUrl = artistImageUrl
         self.starred = starred
+        self.musicBrainzId = musicBrainzId
     }
 }
 
@@ -38,6 +41,8 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
     public var sortName: String?
     /// Everyone the album is credited to. A split has more artists than `artistId` can tell.
     public var artists: [ArtistReference]?
+    /// The edition from the tags of the files.
+    public var musicBrainzId: String?
 
     public struct ArtistReference: Codable, Hashable, Sendable {
         public var id: String
@@ -50,9 +55,10 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
     public init(id: String, name: String, artist: String? = nil, artistId: String? = nil,
                 coverArt: String? = nil, songCount: Int? = nil, duration: Int? = nil,
                 playCount: Int? = nil, created: Date? = nil, played: Date? = nil,
-                starred: Date? = nil, year: Int? = nil, genre: String? = nil, sortName: String? = nil) {
+                starred: Date? = nil, year: Int? = nil, genre: String? = nil, sortName: String? = nil, musicBrainzId: String? = nil) {
         self.id = id
         self.name = name
+        self.musicBrainzId = musicBrainzId
         self.artist = artist
         self.artistId = artistId
         self.coverArt = coverArt
@@ -69,7 +75,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, title, album, artist, artistId, coverArt, songCount, duration, playCount
-        case created, played, starred, year, genre, sortName, artists
+        case created, played, starred, year, genre, sortName, artists, musicBrainzId
     }
 
     public init(from decoder: Decoder) throws {
@@ -92,6 +98,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
         genre = try values.decodeIfPresent(String.self, forKey: .genre)
         sortName = try values.decodeIfPresent(String.self, forKey: .sortName)
         artists = try? values.decodeIfPresent([ArtistReference].self, forKey: .artists)
+        musicBrainzId = try values.decodeIfPresent(String.self, forKey: .musicBrainzId)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -111,6 +118,7 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
         try values.encodeIfPresent(genre, forKey: .genre)
         try values.encodeIfPresent(sortName, forKey: .sortName)
         try values.encodeIfPresent(artists, forKey: .artists)
+        try values.encodeIfPresent(musicBrainzId, forKey: .musicBrainzId)
     }
 }
 

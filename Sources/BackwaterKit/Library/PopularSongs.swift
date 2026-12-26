@@ -119,7 +119,8 @@ public enum PopularSongs {
 }
 
 /// Asks ListenBrainz how often songs are played. It gets their identifiers, or their names when they have none,
-/// and nothing about the user or the server. MusicBrainz, its sister service, helps with albums it does not recognize.
+/// and nothing about the user or the server. MusicBrainz, its sister service, helps with albums it does not recognize,
+/// and knows the pages of artists and albums on other sites.
 public actor ListenBrainz {
     static let batchSize = 200
     static let refusalPause: TimeInterval = 3600
@@ -132,8 +133,8 @@ public actor ListenBrainz {
     /// Songs of one album to search for one by one. With more unknown than this the album is not on ListenBrainz.
     static let searchLimit = 30
 
-    private let userAgent: String
-    private let transport: any HTTPTransport
+    let userAgent: String
+    let transport: any HTTPTransport
     private let pace: TimeInterval
     private var nextCall = Date.distantPast
     /// Keeps no cookies, so one question cannot be tied to the next.
@@ -214,16 +215,17 @@ public actor ListenBrainz {
     /// ListenBrainz knows a song by one title only. MusicBrainz also has those printed on other editions, for example in another language.
     /// One question brings the whole album, and what else the artist released under the same titles.
     private func editions(of album: String, by artist: String, with names: [SongName]) async -> [SongNames.Candidate]? {
-        func quoted(_ name: String) -> String {
-            "\"" + name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
-        }
-        let wanted = ["release:\(quoted(album))"] + names.map { "recording:\(quoted($0.title))" }
+        let wanted = ["release:\(Self.quoted(album))"] + names.map { "recording:\(Self.quoted($0.title))" }
         let request = URLRequest(url: Self.editions.appending(queryItems: [
-            URLQueryItem(name: "query", value: "artist:\(quoted(artist)) AND (\(wanted.joined(separator: " OR ")))"),
+            URLQueryItem(name: "query", value: "artist:\(Self.quoted(artist)) AND (\(wanted.joined(separator: " OR ")))"),
             URLQueryItem(name: "limit", value: "100"),
             URLQueryItem(name: "fmt", value: "json")
         ]))
         return await ask(request, at: Self.editions, as: Editions.self)?.candidates
+    }
+
+    static func quoted(_ name: String) -> String {
+        "\"" + name.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
     /// One question for the whole album, with every likely spelling. Finds only names written the same way.
@@ -328,7 +330,7 @@ public actor ListenBrainz {
         return await ask(request, at: url, as: type, isExtra: isExtra)
     }
 
-    private func ask<Response: Decodable>(_ request: URLRequest, at url: URL, as type: Response.Type, isExtra: Bool = false) async -> Response? {
+    func ask<Response: Decodable>(_ request: URLRequest, at url: URL, as type: Response.Type, isExtra: Bool = false) async -> Response? {
         var request = request
         request.timeoutInterval = 15
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -338,6 +340,9 @@ public actor ListenBrainz {
             switch http.statusCode {
             case 200:
                 return try? JSONDecoder().decode(type, from: data)
+            case 404:
+                // This one is unknown there, which says nothing about the next.
+                return nil
             case 429:
                 let reset = http.value(forHTTPHeaderField: "X-RateLimit-Reset-In").flatMap(TimeInterval.init)
                 return pause(url, for: min(max(reset ?? 60, 1), Self.refusalPause))

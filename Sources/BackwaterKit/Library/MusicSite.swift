@@ -1,7 +1,7 @@
 import Foundation
 
-/// A site that says more about an artist or an album than a music server can. The app only makes the address.
-/// Nothing is asked before someone opens it.
+/// A site that says more about an artist or an album than a music server can. The app only finds the address,
+/// and asks nobody before someone opens it.
 public enum MusicSite: String, CaseIterable, Sendable {
     case rateYourMusic
     case albumOfTheYear
@@ -45,7 +45,7 @@ public enum MusicSite: String, CaseIterable, Sendable {
         }
     }
 
-    private var knowsAlbums: Bool {
+    var knowsAlbums: Bool {
         switch self {
         case .whoSampled, .setlistFM, .songkick: false
         default: true
@@ -80,23 +80,24 @@ public enum MusicSite: String, CaseIterable, Sendable {
     }
 
     public enum Subject: Hashable, Sendable {
-        case artist(String)
-        case album(String, artist: String?)
+        /// With the identifier of MusicBrainz from the tags, or some albums to tell the artist from others of the same name.
+        case artist(String, id: String? = nil, albums: [String] = [])
+        /// With the identifier of any of its editions.
+        case album(String, artist: String?, id: String? = nil)
     }
 
-    /// The results of the site for this name. They have no identifiers in common with the server, so a search is the only
-    /// way that always leads somewhere. Some sites know artists only.
+    /// The results of the site for this name, which always lead somewhere. Some sites know artists only.
     public func address(of subject: Subject, locale: Locale = .current) -> URL? {
         let isAlbum: Bool
         let text: String
         // Metal Archives looks for one name at a time.
         let name: String
         switch subject {
-        case .artist(let artist):
+        case .artist(let artist, _, _):
             isAlbum = false
             name = artist
             text = artist
-        case .album(let album, let artist):
+        case .album(let album, let artist, _):
             isAlbum = true
             name = Self.withoutEdition(album)
             text = [artist.flatMap(Self.credited), name].compactMap(\.self).joined(separator: " ")
@@ -151,7 +152,7 @@ public enum MusicSite: String, CaseIterable, Sendable {
     }
 
     /// Every language with a code of two letters has a Wikipedia.
-    private static func wikipedia(for locale: Locale) -> String {
+    static func wikipedia(for locale: Locale) -> String {
         guard let code = locale.language.languageCode?.identifier.lowercased(), code.wholeMatch(of: #/[a-z]{2}/#) != nil else { return "en" }
         return code
     }
@@ -162,7 +163,7 @@ public enum MusicSite: String, CaseIterable, Sendable {
     }
 
     /// An album by many is filed under its own name.
-    private static func credited(_ artist: String) -> String? {
+    static func credited(_ artist: String) -> String? {
         ["various artists", "various", "va", "artisti vari", "unknown artist", "[unknown artist]"].contains(artist.lowercased()) ? nil : artist
     }
 
