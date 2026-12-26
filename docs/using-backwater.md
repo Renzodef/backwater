@@ -129,8 +129,9 @@ page of an album. Pinch or double-tap to look closer.
 ## The player
 
 The player shows the artwork, a scrubber and the transport controls. Below
-the title are the album and the artist. Tap one to go to its page. Tap the cover
-to see it whole and large. Two buttons at the bottom switch the panel:
+the title are the album and the artist. Tap one to go to its page. When the song was
+started from a playlist, the name of the playlist is at the top, and a tap opens it. Tap
+the cover to see it whole and large. Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
@@ -282,7 +283,7 @@ password have to be typed.
 | Albums | The [size of the covers](#cover-size), or a plain list. |
 | Size of the lyrics | How large the words are in the player. |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
-| Links to other sites | The sites that the pages of artists and albums lead to. See [below](#links-to-other-sites). |
+| Links to other sites | The sites that the pages of artists and albums and the menu of the player lead to. See [below](#links-to-other-sites). |
 | Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
 | Covers and library data | A button to get every cover again, the space they may take, and a button to clear the cache, with its size. |
 
@@ -390,10 +391,11 @@ so now and then a well-known song is missing its star.
 
 ### Links to other sites
 
-The page of an artist or an album has a round button with an arrow. It opens a search for
-that name on another site, in your browser or in the app of the site if you have it. Tick
-the sites you want in the settings. With one site the button goes straight there, and with
-none it goes away.
+The page of an artist or an album has the names of other sites below its buttons. Tap one
+to search for the artist or the album there, in your browser or in the app of the site if
+you have it. In the player the same sites are in the menu at the top right, under **Open on
+other sites**. Tick the sites you want in the settings. When there are many, swipe the names
+to the side. Without any, the line goes away.
 
 | Site | Good for |
 | --- | --- |
@@ -414,7 +416,7 @@ none it goes away.
 
 Rate Your Music, Discogs and Last.fm are on at first, all others are off.
 
-The sites share no identifiers with your server, so the button leads to a search and not
+The sites share no identifiers with your server, so a name leads to a search and not
 always to one page. Remarks such as "(Deluxe Edition)" are left out of it.
 
 ### Quality

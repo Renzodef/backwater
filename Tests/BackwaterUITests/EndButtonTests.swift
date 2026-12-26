@@ -29,13 +29,12 @@ import Testing
                     ForEach(0..<900) { Text(verbatim: "Song \($0)").frame(height: $0 % 7 == 0 ? 90 : 44) }
                 }
                 .padding(.bottom, Theme.Space.section)
+                .scrollBrake(brake)
             }
             .scrollPosition($scroll)
             .endButton($scroll, brake: brake)
             .onChange(of: remote.end) { _, end in
                 guard let end else { return }
-                // As if the page still ran on from a swipe.
-                brake.isRunning = true
                 brake.jump { end.move(&scroll) }
             }
         }
@@ -89,17 +88,30 @@ import Testing
         try await settle("The page is at its top again") { page.contentView.bounds.minY < 1 }
     }
 
-    @Test func stopsThePageBeforeAJump() async throws {
-        let brake = ScrollBrake()
-        var jumps: [Int] = []
-        brake.jump { jumps.append(1) }
-        #expect(jumps == [1] && !brake.isOn, "A page at rest needs no brake")
+    /// The numbers of an iPhone, where the size of the container leaves out what the clock and the dock cover.
+    @Test(arguments: [(CGFloat(-62), 0, 2664, nil), (1200, 1262, 1402, .bottom), (2602, 2664, 0, .top)] as [(CGFloat, CGFloat, CGFloat, EndFinder.End?)])
+    func knowsWhereAPageUnderTheDockEnds(y: CGFloat, offset: CGFloat, rest: CGFloat, end: EndFinder.End?) {
+        let place = PagePlace(ScrollGeometry(contentOffset: CGPoint(x: 0, y: y), contentSize: CGSize(width: 402, height: 3378),
+                                             contentInsets: EdgeInsets(top: 62, leading: 0, bottom: 98, trailing: 0),
+                                             containerSize: CGSize(width: 402, height: 714)))
+        #expect(abs(place.offset - offset) <= 8 && abs(place.rest - rest) <= 8)
+        var finder = EndFinder()
+        finder.move(to: place.offset, rest: place.rest, view: place.view)
+        #expect(finder.end == end)
+    }
 
+    @Test func remembersTheStopOfAJumpUntilThePageMovesOn() {
+        let brake = ScrollBrake()
+        var moves = 0
         brake.isRunning = true
-        for number in 2...9 { brake.jump { jumps.append(number) } }
-        #expect(jumps == [1] && brake.isOn)
-        for _ in 0..<100 where brake.isOn { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(jumps == [1, 9], "Only the last place counts")
-        #expect(!brake.isOn && !brake.isRunning)
+        brake.jump(to: 7) { moves += 1 }
+        brake.isRunning = false
+        #expect(brake.goal == 7 && moves == 1)
+        brake.isRunning = true
+        #expect(brake.goal == nil, "A finger moves the page")
+
+        brake.jump(to: 3) { moves += 1 }
+        brake.jump { moves += 1 }
+        #expect(brake.goal == nil && moves == 3, "To the top or to the end")
     }
 }

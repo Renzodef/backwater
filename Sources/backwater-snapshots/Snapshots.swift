@@ -119,6 +119,13 @@ enum Snapshots {
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
             $0.preferences.lyricsSize = .extraLarge
         }) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
+        await shot("50-from-playlist", phone, dark: false, prepare: BackwaterPreview.queuePlaylist) { $0.isNowPlayingPresented = true }
+        await shot("50-from-playlist-small", CGSize(width: 375, height: 667), dark: false, prepare: {
+            BackwaterPreview.queuePlaylist(for: $0)
+            $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
+        }) { $0.isNowPlayingPresented = true; $0.panel = .queue }
+        await shot("51-all-sites-album", phone, dark: false, prepare: { $0.preferences.sites = Set(MusicSite.allCases) }) { $0.path = [.album(album)] }
+        await shot("51-all-sites-artist", phone, dark: true, prepare: { $0.preferences.sites = Set(MusicSite.allCases) }) { $0.path = [.artist(artist)] }
         await shot("17-onboarding", phone, dark: false, signedOut: true) { _ in }
         await shot("18-onboarding-dark", phone, dark: true, signedOut: true) { _ in }
 

@@ -34,11 +34,12 @@ public enum Route: Hashable, Sendable {
     case playlist(Playlist)
     case shelf(HistoryRow)
 
-    /// True for the same album or artist, also when one of the two knows less about it.
+    /// True for the same album, artist or playlist, also when one of the two knows less about it.
     func isSamePage(as other: Route) -> Bool {
         switch (self, other) {
         case (.album(let one), .album(let two)): one.id == two.id
         case (.artist(let one), .artist(let two)): one.id == two.id
+        case (.playlist(let one), .playlist(let two)): one.id == two.id
         default: self == other
         }
     }

@@ -98,21 +98,26 @@ public struct NowPlayingView: View {
             Button("Close", systemImage: "chevron.down") { router.isNowPlayingPresented = false }
                 .buttonStyle(IconButtonStyle())
                 .font(.body.weight(.semibold))
-            Spacer()
-            if model.player.sleepTimer != nil {
-                HStack(spacing: Theme.Space.tight) {
-                    Image(systemName: "moon.zzz.fill")
-                        .accessibilityLabel("Sleep timer")
-                    SleepTimerStatus()
+            Spacer(minLength: Theme.Space.small)
+            VStack(spacing: 0) {
+                if let playlist = model.playingPlaylist { source(playlist) }
+                if model.player.sleepTimer != nil {
+                    HStack(spacing: Theme.Space.tight) {
+                        Image(systemName: "moon.zzz.fill")
+                            .accessibilityLabel("Sleep timer")
+                        SleepTimerStatus()
+                    }
+                    .font(.footnote.weight(.medium))
+                    .opacity(0.85)
                 }
-                .font(.footnote.weight(.medium))
-                .opacity(0.85)
             }
-            Spacer()
+            Spacer(minLength: Theme.Space.small)
             Menu {
                 Menu("Sleep timer", systemImage: "moon.zzz") { SleepTimerOptions() }
                 Divider()
                 SongMenuItems(song: song)
+                Divider()
+                SiteMenu(song: song)
             } label: {
                 Label("More", systemImage: "ellipsis")
             }
@@ -122,6 +127,24 @@ public struct NowPlayingView: View {
         }
         .padding(.horizontal, Theme.Space.medium)
         .padding(.top, Theme.Space.small)
+    }
+
+    /// The playlist that is playing. An album needs no such line, because its name is below the title.
+    private func source(_ playlist: Playlist) -> some View {
+        Button { open(.playlist(playlist)) } label: {
+            VStack(spacing: 2) {
+                Text("Playlist")
+                    .font(Theme.Typeface.eyebrow)
+                    .textCase(.uppercase)
+                    .tracking(1.4)
+                    .opacity(0.6)
+                LinkedName(name: playlist.name, isLink: true)
+                    .font(.subheadline.weight(.medium))
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.98))
     }
 
     @ViewBuilder private func panel(_ song: Song) -> some View {

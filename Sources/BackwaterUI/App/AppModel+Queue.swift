@@ -59,9 +59,16 @@ extension AppModel {
         playable(sorted((try? await library.playlistDetail(id: playlist.id))?.songs ?? [], in: playlist))
     }
 
+    /// The playlist that the current song was started from, with the name it has now. Nil once it is deleted.
+    var playingPlaylist: Playlist? {
+        guard let id = player.current?.playlistID else { return nil }
+        if id == Playlist.favoritesID { return library.favorites }
+        return library.playlists.first { $0.id == id } ?? downloads.index.pinnedPlaylists[id]
+    }
+
     /// Adds songs to the queue and says so. Without anything playing they start at once. Returns whether there was anything to add.
     @discardableResult
-    public func enqueue(_ songs: [Song], _ place: QueuePlace) -> Bool {
+    public func enqueue(_ songs: [Song], _ place: QueuePlace, from playlist: Playlist? = nil) -> Bool {
         let songs = playable(songs)
         guard !songs.isEmpty else {
             library.notice = String(localized: "Nothing to play here")
@@ -69,8 +76,8 @@ extension AppModel {
         }
         let startsNow = player.queue.isEmpty
         switch place {
-        case .next: player.playNext(songs)
-        case .last: player.playLast(songs)
+        case .next: player.playNext(songs, playlistID: playlist?.id)
+        case .last: player.playLast(songs, playlistID: playlist?.id)
         }
         guard !startsNow else { return true }
         library.notice = switch place {

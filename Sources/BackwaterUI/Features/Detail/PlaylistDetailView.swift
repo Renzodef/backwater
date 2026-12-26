@@ -47,7 +47,7 @@ struct PlaylistDetailView: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(shown) { entry in
-                SongRow(song: entry.song) { model.play(songs: shown.map(\.song), startAt: entry.song) }
+                SongRow(song: entry.song) { model.play(songs: shown.map(\.song), startAt: entry.song, from: playlist) }
                     .listRowInsets(EdgeInsets(top: 2, leading: Theme.Space.screen, bottom: 2, trailing: Theme.Space.medium))
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(Theme.hairline.color(for: colorScheme))
@@ -142,9 +142,9 @@ struct PlaylistDetailView: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: Theme.Space.medium) {
-                Button("Play", systemImage: "play.fill") { model.play(songs: shown) }
+                Button("Play", systemImage: "play.fill") { model.play(songs: shown, from: playlist) }
                     .buttonStyle(CapsuleActionStyle(.filled))
-                Button("Shuffle", systemImage: "shuffle") { model.play(songs: shown, shuffled: true) }
+                Button("Shuffle", systemImage: "shuffle") { model.play(songs: shown, shuffled: true, from: playlist) }
                     .buttonStyle(CapsuleActionStyle(.outlined))
                 downloadControl
             }

@@ -451,17 +451,18 @@ public final class AppModel {
     }
 
     public func play(playlist: Playlist, shuffled: Bool = false) async {
-        player.play(await songs(of: playlist), shuffled: shuffled)
+        player.play(await songs(of: playlist), shuffled: shuffled, playlistID: playlist.id)
     }
 
     public func play(artist: Artist, shuffled: Bool = false) async {
         player.play(await songs(of: artist), shuffled: shuffled)
     }
 
-    public func play(songs: [Song], startAt song: Song? = nil, shuffled: Bool = false) {
+    public func play(songs: [Song], startAt song: Song? = nil, shuffled: Bool = false, from playlist: Playlist? = nil) {
         let list = playable(songs)
         guard !list.isEmpty else { return }
-        player.play(list, startAt: song.flatMap { target in list.firstIndex { $0.id == target.id } }, shuffled: shuffled)
+        player.play(list, startAt: song.flatMap { target in list.firstIndex { $0.id == target.id } }, shuffled: shuffled,
+                    playlistID: playlist?.id)
     }
 
     public func playable(_ songs: [Song]) -> [Song] {

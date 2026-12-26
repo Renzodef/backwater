@@ -99,6 +99,8 @@ struct LibraryView: View {
         #endif
     }
 
+    private var hasRail: Bool { isPastTop && listing.stops.count > 3 && listing.count > 40 }
+
     private var library: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -115,6 +117,7 @@ struct LibraryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, Theme.Space.section)
+            .scrollBrake(brake)
         }
         .scrollPosition($scroll)
         .endButton($scroll, brake: brake)
@@ -122,6 +125,8 @@ struct LibraryView: View {
             if hasListing, router.startOffset > 0 { scroll.scrollTo(y: router.startOffset) }
         }
         .scrollContentBackground(.hidden)
+        // The dots already say where the page is, in the same place.
+        .scrollIndicators(hasRail ? .hidden : .automatic)
         .scrollDismissesKeyboard(.immediately)
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.2) { viewport.follow($0, in: listing) }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > topHeight + barHeight } action: { _, value in
@@ -139,9 +144,9 @@ struct LibraryView: View {
             }
         }
         .overlay(alignment: .trailing) {
-            if isPastTop, listing.stops.count > 3, listing.count > 40 {
-                JumpRail(stops: listing.stops, viewport: viewport) { stop in
-                    brake.jump { scroll.scrollTo(id: stop.row, anchor: UnitPoint(x: 0.5, y: barHeight / max(size.height, 1))) }
+            if hasRail {
+                JumpRail(stops: listing.stops, viewport: viewport, brake: brake) { stop in
+                    scroll.scrollTo(id: stop.row, anchor: UnitPoint(x: 0.5, y: barHeight / max(size.height, 1)))
                 }
                 .padding(.top, barHeight + Theme.Space.standard)
                 .padding(.bottom, Theme.Space.large)
@@ -153,6 +158,7 @@ struct LibraryView: View {
     private func show(_ fresh: Listing) {
         let isAnother = hasListing && (fresh.kind != listing.kind || fresh.filters != listing.filters || fresh.order != listing.order)
         listing = fresh
+        brake.forgetGoal()
         // The covers may have changed size while the list was being made.
         listing.arrange(arrangement)
         hasListing = true

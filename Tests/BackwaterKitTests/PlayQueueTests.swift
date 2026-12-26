@@ -200,4 +200,24 @@ private func ids(_ queue: PlayQueue) -> [String] {
         let decoded = try BackwaterCoding.decoder().decode(PlayQueue.self, from: data)
         #expect(decoded == queue)
     }
+
+    @Test func readsAQueueFromBeforeSongsKnewTheirPlaylist() throws {
+        var queue = PlayQueue()
+        queue.replace(with: songs(2), playlistID: "p")
+        let text = String(decoding: try BackwaterCoding.encoder().encode(queue), as: UTF8.self)
+        let old = text.replacingOccurrences(of: #""playlistID":"p","#, with: "").replacingOccurrences(of: #","playlistID":"p""#, with: "")
+        #expect(!old.contains("playlistID"))
+        let decoded = try BackwaterCoding.decoder().decode(PlayQueue.self, from: Data(old.utf8))
+        #expect(ids(decoded) == ["s0", "s1"] && decoded.current?.playlistID == nil)
+    }
+
+    @Test func eachSongKeepsItsPlaylist() {
+        var queue = PlayQueue(), generator = SeededGenerator(state: 3)
+        queue.replace(with: songs(3), shuffled: true, playlistID: "p", using: &generator)
+        queue.playNext([Song(id: "x", title: "X")])
+        queue.append([Song(id: "y", title: "Y")], playlistID: "q")
+        queue.setShuffled(false, using: &generator)
+        let known = Dictionary(uniqueKeysWithValues: queue.items.map { ($0.song.id, $0.playlistID) })
+        #expect(known == ["s0": "p", "s1": "p", "s2": "p", "x": nil, "y": "q"])
+    }
 }

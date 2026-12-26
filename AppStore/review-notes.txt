@@ -18,7 +18,7 @@ POPULAR SONGS
 The switch "Popular songs" in the settings is off by default. When the user turns it on, the app asks ListenBrainz and MusicBrainz, two public services of the MetaBrainz Foundation, how often the songs of an album are played. The app has no account there and sends no username, no identifier of the user or device and no listening history. The privacy policy describes this.
 
 LINKS TO OTHER SITES
-The pages of artists and albums have a round button with an arrow. It opens a search for that name on a site such as Rate Your Music, Discogs or Last.fm, outside the app, in the browser or in the app of that site. The user chooses the sites in the settings under "Links to other sites". Nothing from these sites is shown or played inside the app, and no site is contacted before the user taps its link.
+The pages of artists and albums have the names of other sites below the Play button, and the menu at the top right of the player has them too. A tap opens a search for that artist or album on a site such as Rate Your Music, Discogs or Last.fm, outside the app, in the browser or in the app of that site. The user chooses the sites in the settings under "Links to other sites". Nothing from these sites is shown or played inside the app, and no site is contacted before the user taps its link.
 
 CARPLAY
 The app has the CarPlay audio entitlement. In the car it shows the library, search, the queue and the Now Playing screen. It does not show lyrics in CarPlay.

@@ -14,6 +14,14 @@ public enum BackwaterPreview {
         model.queueElsewhere = QueueElsewhere(songs: DemoLibrary.songs(for: albums[4]), index: 1, position: 62, client: "Backwater iPhone 0000", changed: Date())
     }
 
+    /// The songs of an album as if a playlist had them, waiting to be played.
+    public static func queuePlaylist(for model: AppModel) {
+        var queue = PlayQueue()
+        queue.replace(with: DemoLibrary.songs(for: albums[2]), startAt: 1, playlistID: playlists[0].id)
+        model.player.stop()
+        model.player.restore(PlayerSnapshot(queue: queue, position: 74))
+    }
+
     public static func signedOutModel() -> AppModel {
         AppModel.preview(playing: false, signedOut: true)
     }

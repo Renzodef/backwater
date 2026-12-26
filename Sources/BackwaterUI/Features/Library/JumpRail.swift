@@ -35,7 +35,8 @@ struct JumpScale: Equatable {
 struct JumpRail: View {
     let stops: [Listing.Stop]
     let viewport: Viewport
-    let onJump: (Listing.Stop) -> Void
+    let brake: ScrollBrake
+    let move: (Listing.Stop) -> Void
 
     @State private var height: CGFloat = 0
     /// Where the finger is, and the stop below it.
@@ -44,10 +45,11 @@ struct JumpRail: View {
     @GestureState private var isDragging = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(stops: [Listing.Stop], viewport: Viewport, onJump: @escaping (Listing.Stop) -> Void) {
+    init(stops: [Listing.Stop], viewport: Viewport, brake: ScrollBrake, move: @escaping (Listing.Stop) -> Void) {
         self.stops = stops
         self.viewport = viewport
-        self.onJump = onJump
+        self.brake = brake
+        self.move = move
     }
 
     /// The room of one dot, and how far to its left a finger still counts. Both are more than what can be seen.
@@ -64,7 +66,7 @@ struct JumpRail: View {
     var body: some View {
         let scale = scale
         let slots = height > 0 ? 0..<scale.slots : 0..<0
-        let current = min(dragged ?? viewport.stop, stops.count - 1)
+        let current = min(dragged ?? brake.goal ?? viewport.stop, stops.count - 1)
         let nearest = slots.min { abs(scale.stop(ofSlot: $0) - current) < abs(scale.stop(ofSlot: $1) - current) }
         let slotHeight = height / CGFloat(max(slots.count, 1))
         VStack(alignment: .trailing, spacing: 0) {
@@ -93,7 +95,7 @@ struct JumpRail: View {
                     let stop = scale.stop(at: value.location.y)
                     guard stop != dragged else { return }
                     dragged = stop
-                    onJump(stops[stop])
+                    jump(to: stop)
                 }
         )
         // Also when the system takes the finger away in the middle of a drag.
@@ -123,8 +125,12 @@ struct JumpRail: View {
         .accessibilityValue(stops[current].title.text)
         .accessibilityAdjustableAction { direction in
             let next = direction == .increment ? current + 1 : current - 1
-            if stops.indices.contains(next) { onJump(stops[next]) }
+            if stops.indices.contains(next) { jump(to: next) }
         }
+    }
+
+    private func jump(to stop: Int) {
+        brake.jump(to: stop) { move(stops[stop]) }
     }
 
     /// From 1 below the finger to 0 further away. The dots there grow and step out from under it.

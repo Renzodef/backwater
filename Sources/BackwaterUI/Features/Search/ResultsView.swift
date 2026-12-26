@@ -140,6 +140,7 @@ struct ResultsView: View {
             }
             .padding(.horizontal, Theme.Space.screen)
             .padding(.vertical, Theme.Space.small)
+            .scrollBrake(brake)
         }
         .scrollPosition($scroll)
         .endButton($scroll, brake: brake)
@@ -197,7 +198,7 @@ private struct HitRow: View {
             case .song(let song): SongMenuItems(song: song)
             case .playlist(let playlist):
                 Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
-                QueueButtons { await model.songs(of: playlist) }
+                QueueButtons(playlist: playlist) { await model.songs(of: playlist) }
             }
         }
     }

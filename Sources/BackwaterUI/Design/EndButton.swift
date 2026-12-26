@@ -30,6 +30,22 @@ struct EndFinder: Equatable {
     }
 }
 
+/// Where a page is.
+struct PagePlace: Equatable {
+    let offset: CGFloat
+    let rest: CGFloat
+    let view: CGFloat
+
+    /// In steps, so that a scroll does not ask for a new picture with every frame.
+    init(_ geometry: ScrollGeometry) {
+        func step(_ value: CGFloat) -> CGFloat { (value / 16).rounded() * 16 }
+        offset = step(geometry.contentOffset.y + geometry.contentInsets.top)
+        // Already without the insets, so what the dock covers does not count as part of the view.
+        view = geometry.containerSize.height
+        rest = step(geometry.contentSize.height - geometry.contentOffset.y - geometry.contentInsets.top - view)
+    }
+}
+
 extension EnvironmentValues {
     /// For pictures, where nobody scrolls.
     @Entry public var keepsEndButton: Bool = false
@@ -52,20 +68,6 @@ private struct EndButton: ViewModifier {
         _isAwake = State(initialValue: false)
     }
 
-    private struct Place: Equatable {
-        let offset: CGFloat
-        let rest: CGFloat
-        let view: CGFloat
-
-        /// In steps, so that a scroll does not ask for a new picture with every frame.
-        init(_ geometry: ScrollGeometry) {
-            func step(_ value: CGFloat) -> CGFloat { (value / 16).rounded() * 16 }
-            offset = step(geometry.contentOffset.y + geometry.contentInsets.top)
-            view = geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
-            rest = step(geometry.contentSize.height - geometry.contentOffset.y - geometry.contentInsets.top - view)
-        }
-    }
-
     private struct Rest: Equatable {
         let isMoving: Bool
         let end: EndFinder.End?
@@ -74,8 +76,7 @@ private struct EndButton: ViewModifier {
     func body(content: Content) -> some View {
         let end = isAwake || stays ? finder.end : nil
         content
-            .scrollDisabled(brake.isOn)
-            .onScrollGeometryChange(for: Place.self, of: Place.init) { _, place in
+            .onScrollGeometryChange(for: PagePlace.self, of: PagePlace.init) { _, place in
                 finder.move(to: place.offset, rest: place.rest, view: place.view)
             }
             .onScrollPhaseChange { _, phase in
@@ -111,7 +112,8 @@ private struct EndButton: ViewModifier {
 }
 
 extension View {
-    /// Belongs right after `scrollPosition`, with the same position. Other jumps on the page use the same brake.
+    /// Belongs right after `scrollPosition`, with the same position. Other jumps on the page use the same brake,
+    /// and what is inside the page needs `scrollBrake`.
     func endButton(_ scroll: Binding<ScrollPosition>, brake: ScrollBrake) -> some View {
         modifier(EndButton(scroll: scroll, brake: brake))
     }

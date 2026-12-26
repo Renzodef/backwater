@@ -227,9 +227,11 @@ struct AlbumDetailView: View {
                     .buttonStyle(CapsuleActionStyle(.outlined))
             }
             .disabled(model.playable(songs).isEmpty)
-            HStack(spacing: Theme.Space.large) {
+            // The sites share this line, because the dock would cover one of their own.
+            HStack(spacing: Theme.Space.small) {
                 downloadControl
-                SiteLinks(subject: .album(current.name, artist: current.artist))
+                    .font(.title3)
+                SiteLinks(subject: .album(current.name, artist: current.artist), fillsWidth: true)
                 Menu {
                     AlbumMenuItems(album: current)
                     if model.preferences.popularSongs {
@@ -246,8 +248,8 @@ struct AlbumDetailView: View {
                 .buttonStyle(IconButtonStyle())
                 .menuIndicator(.hidden)
                 .foregroundStyle(Theme.inkSoft)
+                .font(.title3)
             }
-            .font(.title3)
         }
     }
 

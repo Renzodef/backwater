@@ -90,10 +90,9 @@ struct ArtistDetailView: View {
                         .buttonStyle(CapsuleActionStyle(.outlined))
                 }
                 .disabled(albums.isEmpty)
-                SiteLinks(subject: .artist(artist.name))
-                    .font(.title3)
             }
             .frame(maxWidth: 520)
+            SiteLinks(subject: .artist(artist.name))
         }
         .padding(.horizontal, Theme.Space.screen)
     }

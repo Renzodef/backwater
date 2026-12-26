@@ -234,7 +234,7 @@ struct PlaylistRow: View {
         .contextMenu {
             Button("Play", systemImage: "play") { Task { await model.play(playlist: playlist) } }
             Button("Shuffle", systemImage: "shuffle") { Task { await model.play(playlist: playlist, shuffled: true) } }
-            QueueButtons { await model.songs(of: playlist) }
+            QueueButtons(playlist: playlist) { await model.songs(of: playlist) }
             if !model.isOffline, !playlist.isFavorites {
                 Divider()
                 Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(playlist: playlist) } }

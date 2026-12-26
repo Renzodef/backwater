@@ -40,13 +40,14 @@ struct AlbumCard: View {
 
 /// "Play next" and "Play last", for anything with songs.
 struct QueueButtons: View {
+    var playlist: Playlist?
     let songs: () async -> [Song]
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         ForEach(QueuePlace.allCases, id: \.self) { place in
-            Button(place.title, systemImage: place.symbol) { Task { model.enqueue(await songs(), place) } }
+            Button(place.title, systemImage: place.symbol) { Task { model.enqueue(await songs(), place, from: playlist) } }
         }
     }
 }
@@ -362,6 +363,7 @@ struct ScreenScroll<Content: View>: View {
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, Theme.Space.section)
+                .scrollBrake(brake)
         }
         .scrollPosition($scroll)
         .endButton($scroll, brake: brake)
@@ -382,18 +384,24 @@ struct LoadingRow: View {
 
 extension View {
     func screenTitle(_ title: LocalizedStringKey) -> some View {
-        navigationTitle(title)
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: .title)
-        #endif
+        navigationTitle(title).hidingBarTitle()
     }
 
     func screenTitle(verbatim title: String) -> some View {
-        navigationTitle(Text(verbatim: title))
+        navigationTitle(Text(verbatim: title)).hidingBarTitle()
+    }
+
+    /// The page has its own heading. The title is still what the back button and VoiceOver say.
+    @ViewBuilder private func hidingBarTitle() -> some View {
         #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+        navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: .title)
+            .toolbar {
+                // Removing the title is not enough when the bar comes in with the page. Then it now and then stays.
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+            }
+        #else
+        self
         #endif
     }
 }

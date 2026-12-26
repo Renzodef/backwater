@@ -206,7 +206,7 @@ private struct SitesRow: View {
             .accessibilityLabel("Links to other sites")
         } label: {
             Text("Links to other sites")
-            Text("On the pages of artists and albums")
+            Text("On the pages of artists and albums, and in the menu of the player")
         }
     }
 }

@@ -17,10 +17,13 @@ public enum RepeatMode: String, Codable, CaseIterable, Sendable {
 public struct QueueItem: Codable, Identifiable, Hashable, Sendable {
     public var id: UUID
     public var song: Song
+    /// The playlist it was started from. A song that joins the queue from somewhere else has none.
+    public var playlistID: String?
 
-    public init(id: UUID = UUID(), song: Song) {
+    public init(id: UUID = UUID(), song: Song, playlistID: String? = nil) {
         self.id = id
         self.song = song
+        self.playlistID = playlistID
     }
 }
 
@@ -79,14 +82,15 @@ public struct PlayQueue: Codable, Equatable, Sendable {
     }
 
     /// Without a place to start, shuffled songs begin with any of them and others with the first.
-    public mutating func replace(with songs: [Song], startAt index: Int? = nil, shuffled: Bool = false) {
+    public mutating func replace(with songs: [Song], startAt index: Int? = nil, shuffled: Bool = false, playlistID: String? = nil) {
         var generator = SystemRandomNumberGenerator()
-        replace(with: songs, startAt: index, shuffled: shuffled, using: &generator)
+        replace(with: songs, startAt: index, shuffled: shuffled, playlistID: playlistID, using: &generator)
     }
 
     public mutating func replace<G: RandomNumberGenerator>(with songs: [Song], startAt index: Int? = nil,
-                                                           shuffled: Bool = false, using generator: inout G) {
-        items = songs.map { QueueItem(song: $0) }
+                                                           shuffled: Bool = false, playlistID: String? = nil,
+                                                           using generator: inout G) {
+        items = songs.map { QueueItem(song: $0, playlistID: playlistID) }
         originalOrder = items.map(\.id)
         isShuffled = false
         let first = index ?? (shuffled ? items.indices.randomElement(using: &generator) : nil) ?? 0
@@ -126,8 +130,8 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         return current
     }
 
-    public mutating func playNext(_ songs: [Song]) {
-        let new = songs.map { QueueItem(song: $0) }
+    public mutating func playNext(_ songs: [Song], playlistID: String? = nil) {
+        let new = songs.map { QueueItem(song: $0, playlistID: playlistID) }
         guard let currentIndex else {
             items = new
             originalOrder = new.map(\.id)
@@ -139,8 +143,8 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         originalOrder.insert(contentsOf: new.map(\.id), at: anchor)
     }
 
-    public mutating func append(_ songs: [Song]) {
-        let new = songs.map { QueueItem(song: $0) }
+    public mutating func append(_ songs: [Song], playlistID: String? = nil) {
+        let new = songs.map { QueueItem(song: $0, playlistID: playlistID) }
         items += new
         originalOrder += new.map(\.id)
         if currentIndex == nil, !items.isEmpty { currentIndex = 0 }

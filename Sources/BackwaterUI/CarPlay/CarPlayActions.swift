@@ -54,12 +54,12 @@ extension CarPlayController {
     // MARK: Music
 
     /// What can be done with all songs of an album, an artist or a playlist.
-    func playActions(_ songs: @escaping @MainActor () async -> [Song]) -> [CarPlayAction] {
+    func playActions(from playlist: Playlist? = nil, _ songs: @escaping @MainActor () async -> [Song]) -> [CarPlayAction] {
         func play(shuffled: Bool) {
             Task {
                 let songs = model.playable(await songs())
                 guard !songs.isEmpty else { return await alert(String(localized: "Nothing to play here")) }
-                model.play(songs: songs, shuffled: shuffled)
+                model.play(songs: songs, shuffled: shuffled, from: playlist)
                 showNowPlaying()
             }
         }
@@ -68,14 +68,14 @@ extension CarPlayController {
             CarPlayAction(titles: [String(localized: "Shuffle")], symbol: "shuffle") { play(shuffled: true) },
         ] + QueuePlace.allCases.map { place in
             CarPlayAction(titles: [place.title, place.shortTitle], symbol: place.symbol) { [weak self] in
-                Task { self?.enqueue(await songs(), place) }
+                Task { self?.enqueue(await songs(), place, from: playlist) }
             }
         }
     }
 
-    func enqueue(_ songs: [Song], _ place: QueuePlace) {
+    func enqueue(_ songs: [Song], _ place: QueuePlace, from playlist: Playlist? = nil) {
         let startsNow = model.player.queue.isEmpty
-        let isAdded = model.enqueue(songs, place)
+        let isAdded = model.enqueue(songs, place, from: playlist)
         // The confirmation belongs in the car, not on the phone when it is unlocked later.
         let message = model.library.notice
         model.library.notice = nil
@@ -85,14 +85,14 @@ extension CarPlayController {
     }
 
     /// Without `playsAll` a tap plays that song alone, not the ones after it.
-    func songList(title: String, songs: [Song], playsAll: Bool = true, showsArtwork: Bool = true, header: String? = nil,
+    func songList(title: String, songs: [Song], playsAll: Bool = true, showsArtwork: Bool = true, header: String? = nil, playlist: Playlist? = nil,
                   before: [CPListSection] = [], actions: [CarPlayAction]) -> CPListTemplate {
         let template = CPListTemplate(title: title, sections: [])
         // A song can be in a playlist more than once, so its place in the list tells which one is meant.
         let list = CarPlaySongList(template: template, controller: self) {
             songs.enumerated().map { .init(id: $0.offset, song: $0.element) }
         } play: { [weak self] index in
-            self?.model.play(songs: playsAll ? songs : [songs[index]], startAt: songs[index])
+            self?.model.play(songs: playsAll ? songs : [songs[index]], startAt: songs[index], from: playlist)
             self?.showNowPlaying()
         }
         list.header = header
@@ -101,7 +101,7 @@ extension CarPlayController {
         list.actions = actions
         list.commands = QueuePlace.allCases.map { place in
             .init(titles: [place.title, place.shortTitle], symbol: place.symbol) { [weak self] ticked in
-                self?.enqueue(ticked.sorted().map { songs[$0] }, place)
+                self?.enqueue(ticked.sorted().map { songs[$0] }, place, from: playlist)
             }
         }
         list.reload()

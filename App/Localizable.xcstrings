@@ -3571,12 +3571,12 @@
         }
       }
     },
-    "On the pages of artists and albums": {
+    "On the pages of artists and albums, and in the menu of the player": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nelle pagine di artisti e album"
+            "value": "Nelle pagine di artisti e album e nel menu del player"
           }
         }
       }

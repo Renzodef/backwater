@@ -76,6 +76,7 @@ extension AppModel {
     public func play(_ match: SpokenMatch, shuffled: Bool? = nil, place: QueuePlace? = nil) async -> Bool {
         var songs: [Song] = []
         var mixes = false
+        var playlist: Playlist?
         switch match {
         case .anything:
             if place == nil, player.current != nil, shuffled != true {
@@ -92,12 +93,14 @@ extension AppModel {
             songs = await self.songs(of: artist)
             mixes = true
         case .hit(.album(let album)): songs = await self.songs(of: album)
-        case .hit(.playlist(let playlist)): songs = await self.songs(of: playlist)
+        case .hit(.playlist(let found)):
+            songs = await self.songs(of: found)
+            playlist = found
         case .hit(.song(let song)): songs = playable([song])
         }
         guard !songs.isEmpty else { return false }
-        if let place { return enqueue(songs, place) }
-        player.play(songs, shuffled: shuffled ?? mixes)
+        if let place { return enqueue(songs, place, from: playlist) }
+        player.play(songs, shuffled: shuffled ?? mixes, playlistID: playlist?.id)
         return true
     }
 

@@ -149,24 +149,25 @@ public final class Player {
 
     // MARK: Queue commands
 
-    public func play(_ songs: [Song], startAt index: Int? = nil, shuffled: Bool = false, at position: TimeInterval = 0) {
+    public func play(_ songs: [Song], startAt index: Int? = nil, shuffled: Bool = false, at position: TimeInterval = 0,
+                     playlistID: String? = nil) {
         guard !songs.isEmpty else { return }
         let mode = queue.repeatMode
-        queue.replace(with: songs, startAt: index, shuffled: shuffled)
+        queue.replace(with: songs, startAt: index, shuffled: shuffled, playlistID: playlistID)
         queue.repeatMode = mode
         startByCommand(at: position)
     }
 
-    public func playNext(_ songs: [Song]) {
+    public func playNext(_ songs: [Song], playlistID: String? = nil) {
         let wasEmpty = queue.isEmpty
-        queue.playNext(songs)
+        queue.playNext(songs, playlistID: playlistID)
         if wasEmpty { startByCommand() } else { refreshUpcoming() }
         persist(force: true)
     }
 
-    public func playLast(_ songs: [Song]) {
+    public func playLast(_ songs: [Song], playlistID: String? = nil) {
         let wasEmpty = queue.isEmpty
-        queue.append(songs)
+        queue.append(songs, playlistID: playlistID)
         if wasEmpty { startByCommand() } else { refreshUpcoming() }
         persist(force: true)
     }

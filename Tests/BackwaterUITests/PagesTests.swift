@@ -30,6 +30,34 @@ import Testing
         router.open(try #require(song.artistRoute))
         router.open(try #require(song.albumRoute))
         #expect(router.path.count == 3)
+        router.open(.playlist(Playlist(id: "p", name: "Playlist", songCount: 9)))
+        router.open(.playlist(Playlist(id: "p", name: "Renamed", songCount: 10)))
+        #expect(router.path.count == 4)
+    }
+
+    @Test func thePlayerNamesThePlaylistOfTheSong() throws {
+        let model = AppModel.preview(playing: false)
+        let playlist = Playlist(id: "p", name: "Night drive"), other = Song(id: "o", title: "Other")
+        model.library.playlists = [playlist]
+        #expect(model.playingPlaylist == nil)
+        model.play(songs: [song, Song(id: "t", title: "Third")], from: playlist)
+        #expect(model.playingPlaylist?.name == "Night drive")
+        // A new name shows at once.
+        model.library.playlists = [Playlist(id: "p", name: "Morning drive")]
+        #expect(model.playingPlaylist?.name == "Morning drive")
+        // A song from somewhere else is not part of it, and the next one is again.
+        model.enqueue([other], .next)
+        model.player.next()
+        #expect(model.player.currentSong?.id == "o" && model.playingPlaylist == nil)
+        model.player.next()
+        #expect(model.player.currentSong?.id == "t" && model.playingPlaylist != nil)
+        model.library.playlists = []
+        #expect(model.playingPlaylist == nil)
+        model.play(songs: [song], from: model.library.favorites)
+        #expect(model.playingPlaylist?.isFavorites == true)
+        model.play(songs: [song])
+        #expect(model.playingPlaylist == nil)
+        model.player.stop()
     }
 }
 

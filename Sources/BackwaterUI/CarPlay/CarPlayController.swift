@@ -382,7 +382,8 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private func showPlaylist(_ playlist: Playlist) async {
         let songs = model.sorted((try? await model.library.playlistDetail(id: playlist.id))?.songs ?? [], in: playlist)
-        await pushNow(songList(title: playlist.name, songs: songs, actions: songs.isEmpty ? [] : playActions { songs }))
+        await pushNow(songList(title: playlist.name, songs: songs, playlist: playlist,
+                               actions: songs.isEmpty ? [] : playActions(from: playlist) { songs }))
     }
 
     private func showArtist(_ artist: Artist) async {
