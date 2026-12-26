@@ -168,6 +168,7 @@ and the age rating, `review-notes.txt` for Apple's reviewers, and
 python3 Tools/testflight.py                    # without lyrics in the car
 python3 Tools/appstore.py prepare --build 12   # texts, pictures, price, build
 python3 Tools/appstore.py submit               # sends it to App Review
+python3 Tools/appstore.py withdraw             # takes it back while it still waits
 ```
 
 `prepare` can run as often as you like and shows nothing to the public. When the

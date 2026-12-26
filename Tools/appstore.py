@@ -4,6 +4,7 @@
     python3 Tools/appstore.py status
     python3 Tools/appstore.py prepare --build 12
     python3 Tools/appstore.py submit
+python3 Tools/appstore.py withdraw
 """
 import argparse
 import hashlib
@@ -226,6 +227,20 @@ def submit(version):
     print(f"version {version['attributes']['versionString']} sent to App Review: {state}")
 
 
+def withdraw():
+    """Takes back the iOS version that waits for App Review, so that it can be changed and sent again."""
+    waiting = get("/v1/reviewSubmissions", **{"filter[app]": config["app_id"], "filter[platform]": "IOS", "filter[state]": "WAITING_FOR_REVIEW"})
+    if not waiting:
+        sys.exit("No version waits for App Review")
+    patch("reviewSubmissions", waiting[0]["id"], {"canceled": True})
+    deadline = time.monotonic() + 120
+    while (state := get(f"/v1/reviewSubmissions/{waiting[0]['id']}")["attributes"]["state"]) == "CANCELING":
+        if time.monotonic() > deadline:
+            sys.exit("Apple is still taking it back. Look at the status later")
+        time.sleep(5)
+    print(f"submission {state}, version {current_version()['attributes']['appVersionState']}")
+
+
 def status():
     for item in get(f"/v1/apps/{config['app_id']}/appStoreVersions", limit=10):
         print(item["attributes"]["platform"], item["attributes"]["versionString"], item["attributes"]["appVersionState"])
@@ -235,7 +250,7 @@ def status():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("status", "prepare", "submit"))
+    parser.add_argument("command", choices=("status", "prepare", "submit", "withdraw"))
     parser.add_argument("--build", type=int, help="prepare: the build number to attach")
     arguments = parser.parse_args()
     config.update(load_config())
@@ -244,6 +259,8 @@ def main():
             status()
         elif arguments.command == "submit":
             submit(current_version())
+        elif arguments.command == "withdraw":
+            withdraw()
         else:
             metadata = json.loads((STORE / "metadata.json").read_text())
             version = current_version(creates=True)

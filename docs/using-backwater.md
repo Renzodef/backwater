@@ -395,15 +395,24 @@ that name on another site, in your browser or in the app of the site if you have
 the sites you want in the settings. With one site the button goes straight there, and with
 none it goes away.
 
-| Site | Good for | At first |
-| --- | --- | --- |
-| [Rate Your Music](https://rateyourmusic.com) | Ratings, genres and what to hear next | On |
-| [Discogs](https://www.discogs.com) | Editions and who played on them | On |
-| [Last.fm](https://www.last.fm) | What people play most, and similar artists | On |
-| [MusicBrainz](https://musicbrainz.org) | The identifiers and names for your tags | Off |
-| [Metal Archives](https://www.metal-archives.com) | Metal bands, their members and records | Off |
-| [Bandcamp](https://bandcamp.com) | Buying music as files for your server | Off |
-| Apple Music, Spotify | Hearing what your server does not have | Off |
+| Site | Good for |
+| --- | --- |
+| [Rate Your Music](https://rateyourmusic.com) | Ratings, genres and what to hear next |
+| [Album of the Year](https://www.albumoftheyear.org) | Scores of critics and listeners |
+| [AllMusic](https://www.allmusic.com) | Reviews, biographies and credits |
+| [Discogs](https://www.discogs.com) | Editions and who played on them |
+| [Last.fm](https://www.last.fm) | What people play most, and similar artists |
+| [ListenBrainz](https://listenbrainz.org) | The same, from an open project |
+| [MusicBrainz](https://musicbrainz.org) | The identifiers and names for your tags |
+| [Metal Archives](https://www.metal-archives.com) | Metal bands, their members and records |
+| [Genius](https://genius.com) | Lyrics and what they mean |
+| [WhoSampled](https://www.whosampled.com) | Samples, covers and remixes, on the pages of artists |
+| [Wikipedia](https://www.wikipedia.org) | The story, in the language of your device |
+| [Setlist.fm](https://www.setlist.fm), [Songkick](https://www.songkick.com) | Past and coming concerts, on the pages of artists |
+| [Bandcamp](https://bandcamp.com), [Qobuz](https://www.qobuz.com) | Buying music as files for your server |
+| Apple Music, Spotify, TIDAL, Deezer, YouTube Music, YouTube, SoundCloud | Hearing what your server does not have |
+
+Rate Your Music, Discogs and Last.fm are on at first, all others are off.
 
 The sites share no identifiers with your server, so the button leads to a search and not
 always to one page. Remarks such as "(Deluxe Edition)" are left out of it.

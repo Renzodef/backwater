@@ -3531,6 +3531,36 @@
         }
       }
     },
+    "About the music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sulla musica"
+          }
+        }
+      }
+    },
+    "Concerts": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concerti"
+          }
+        }
+      }
+    },
+    "Buy and listen": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprare e ascoltare"
+          }
+        }
+      }
+    },
     "Links to other sites": {
       "localizations": {
         "it": {

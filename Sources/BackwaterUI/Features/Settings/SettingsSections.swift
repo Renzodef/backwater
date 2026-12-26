@@ -181,10 +181,14 @@ private struct SitesRow: View {
     var body: some View {
         LabeledContent {
             Menu {
-                ForEach(MusicSite.allCases, id: \.self) { site in
-                    Toggle(isOn: Binding { sites.contains(site) } set: { isOn in
-                        if isOn { sites.insert(site) } else { sites.remove(site) }
-                    }) { Text(verbatim: site.name) }
+                ForEach(MusicSite.Kind.allCases, id: \.self) { kind in
+                    Section(kind.title) {
+                        ForEach(kind.sites, id: \.self) { site in
+                            Toggle(isOn: Binding { sites.contains(site) } set: { isOn in
+                                if isOn { sites.insert(site) } else { sites.remove(site) }
+                            }) { Text(verbatim: site.name) }
+                        }
+                    }
                 }
             } label: {
                 HStack(spacing: Theme.Space.tight) {
@@ -203,6 +207,16 @@ private struct SitesRow: View {
         } label: {
             Text("Links to other sites")
             Text("On the pages of artists and albums")
+        }
+    }
+}
+
+private extension MusicSite.Kind {
+    var title: LocalizedStringKey {
+        switch self {
+        case .knowledge: "About the music"
+        case .concerts: "Concerts"
+        case .listening: "Buy and listen"
         }
     }
 }
