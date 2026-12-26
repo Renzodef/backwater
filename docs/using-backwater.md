@@ -60,6 +60,10 @@ In a long list a scale appears at the right edge when you scroll: letters for na
 years when the albums are sorted by year, and a dot for each month. Tap it or drag along
 it to jump. The letters below your finger grow, and the place shows beside it.
 
+While you scroll a long page, a button above the search field takes you all the way: to
+the end when you are going down, and back to the top when you are going up. It leaves
+when the page has rested for a moment.
+
 ### Filters
 
 **Downloaded**, **Never played** and **Not heard lately** are in the same menu, and
@@ -124,8 +128,8 @@ double-tap to look closer.
 
 ## The player
 
-The player shows the artwork, a scrubber and the transport controls. Tap the artist
-to go to their page, and the album name at the top to go to the album. Tap the cover
+The player shows the artwork, a scrubber and the transport controls. Below
+the title are the album and the artist. Tap one to go to its page. Tap the cover
 to see it whole and large. Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
@@ -272,7 +276,8 @@ password have to be typed.
 | Play history | Counts what you play and shows the rows made from it. See [above](#play-history). |
 | Quality on Wi-Fi, on mobile data | Fixed on **Original** when your server does not [convert music](#quality). |
 | Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
-| Even volume | On or off. See [below](#even-volume). |
+| Even volume | Brings songs to about the same loudness. See [below](#even-volume). |
+| Loud music in headphones | Where iPhone and iPad turn it down to protect your hearing. See [below](#loud-music-in-headphones). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Theme | Follow the system, or always light or dark. |
 | Albums | The [size of the covers](#cover-size), or a plain list. |
@@ -338,9 +343,9 @@ Songs without tags are lowered by 8 dB, which is what a typical modern recording
 needs. For an accurate result, add ReplayGain tags to your files. The app cannot
 make a quiet song louder than its file.
 
-### Safe volume in headphones
+### Loud music in headphones
 
-Backwater has no limit of its own, because an app cannot measure how loud your
+This protects your hearing and has nothing to do with even volume. Backwater has no limit of its own, because an app cannot measure how loud your
 headphones are. iPhone and iPad can, and they turn down what is playing: open the
 Settings app, **Sounds & Haptics** (**Sounds** on iPad), **Headphone Safety**, and turn on
 **Reduce Loud Audio**.

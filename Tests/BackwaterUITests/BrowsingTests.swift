@@ -429,6 +429,34 @@ private func date(_ year: Int, _ month: Int) -> Date {
     }
 }
 
+@Suite struct EndFinderTests {
+    /// Where the button leads after the page has been at each of these places, on a page of 5000 points in a view of 800.
+    private func end(after offsets: CGFloat..., page: CGFloat = 5000) -> EndFinder.End? {
+        var finder = EndFinder()
+        for offset in offsets { finder.move(to: offset, rest: page - 800 - offset, view: 800) }
+        return finder.end
+    }
+
+    @Test func leadsWhereTheFingerIsHeading() {
+        #expect(end(after: 600, 1200) == .bottom)
+        #expect(end(after: 600, 1200, 1100) == .top)
+        #expect(end(after: 600, 1200, 1100, 1300) == .bottom)
+        // A list that grows without moving changes nothing.
+        #expect(end(after: 1200, 1100, 1100) == .top)
+    }
+
+    @Test func turnsAroundAtTheEndAndLeavesAtTheTop() {
+        #expect(end(after: 3000, 4200) == .top)
+        #expect(end(after: 1200, 300) == nil)
+        #expect(end(after: 0, 200) == nil)
+    }
+
+    @Test func aShortPageNeedsNoButton() {
+        #expect(end(after: 0, 500, 900, page: 2300) == nil)
+        #expect(end(after: 0, 500, 900, page: 2600) == .bottom)
+    }
+}
+
 @Suite struct JumpScaleTests {
     @Test(arguments: [4, 12, 27, 180])
     func aMarkLeadsToItsOwnStop(count: Int) {

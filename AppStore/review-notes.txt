@@ -4,11 +4,18 @@ NO ACCOUNT IS NEEDED FOR REVIEW
 On the first screen tap "Try the public demo server". This signs in to the public demo that the Navidrome project runs for everyone. The demo is shared and reset regularly.
 
 WHAT TO TRY
-1. The main screen shows Albums, Artists and Playlists. Pinch, or use the menu under the titles, to change the size of the covers.
+1. The main screen shows Albums, Artists and Playlists. The line under the titles changes the order. Pinch to change the size of the covers.
 2. Open an album and tap Play. Tap the bar at the bottom to open the player, with Lyrics and Queue. In the queue, Edit lets you tick songs to move or remove them.
 3. Touch and hold a song or an album for Play next, Play last and Download.
 4. Search is at the bottom of the main screen. The microphone starts a voice search. It asks for microphone and speech recognition access the first time.
-5. The gear at the top opens the settings, with the privacy policy at the end and "Sign out" on the server page.
+5. The gear at the top opens the settings, with the equalizer, the privacy policy at the end and "Sign out" on the server page.
+6. Siri is optional: tap "Use with Siri" in the settings, then say for example "Play Ed Sheeran on Backwater" with the name of an artist that the demo server has.
+
+APPLE WATCH AND WIDGET
+The watch app installs with the iPhone app. Open Backwater on the iPhone and sign in to the demo server first, so that the watch receives the server. The first row controls the iPhone, and "Add music" downloads an album or a playlist to the watch. The widget shows the song that plays and has a play button.
+
+POPULAR SONGS
+The switch "Popular songs" in the settings is off by default. When the user turns it on, the app asks ListenBrainz and MusicBrainz, two public services of the MetaBrainz Foundation, how often the songs of an album are played. The app has no account there and sends no username, no identifier of the user or device and no listening history. The privacy policy describes this.
 
 CARPLAY
 The app has the CarPlay audio entitlement. In the car it shows the library, search, the queue and the Now Playing screen. It does not show lyrics in CarPlay.

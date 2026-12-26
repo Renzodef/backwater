@@ -116,6 +116,7 @@ struct LibraryView: View {
             .padding(.bottom, Theme.Space.section)
         }
         .scrollPosition($scroll)
+        .endButton($scroll)
         .task(id: hasListing) {
             if hasListing, router.startOffset > 0 { scroll.scrollTo(y: router.startOffset) }
         }

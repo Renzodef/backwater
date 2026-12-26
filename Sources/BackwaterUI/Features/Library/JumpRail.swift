@@ -79,14 +79,14 @@ struct JumpRail: View {
         #if os(macOS)
         switch style {
         case .dots: Measures(least: 24, ideal: 36, touchWidth: 32)
-        case .letters: Measures(least: 15, ideal: 24, touchWidth: 36)
+        case .letters: Measures(least: 15, ideal: 30, touchWidth: 40)
         case .years: Measures(least: 22, ideal: 34, touchWidth: 48)
         }
         #else
         switch style {
         case .dots: Measures(least: 24, ideal: 36, touchWidth: 44)
         // Close together on a small phone, so that none of the alphabet is left out.
-        case .letters: Measures(least: 15, ideal: 30, touchWidth: 56)
+        case .letters: Measures(least: 15, ideal: 36, touchWidth: 60)
         case .years: Measures(least: 26, ideal: 38, touchWidth: 60)
         }
         #endif
@@ -112,8 +112,8 @@ struct JumpRail: View {
             ForEach(marks) { mark in
                 let nearness = nearness(of: (CGFloat(mark.id) + 0.5) * slotHeight)
                 sign(mark, isCurrent: mark.id == nearest, height: slotHeight)
-                    .scaleEffect(1 + 0.7 * nearness, anchor: .trailing)
-                    .offset(x: -26 * nearness)
+                    .scaleEffect(1 + 0.8 * nearness, anchor: .trailing)
+                    .offset(x: -32 * nearness)
                     .frame(maxHeight: .infinity)
             }
         }
@@ -142,7 +142,7 @@ struct JumpRail: View {
         .overlay(alignment: .topTrailing) {
             if let dragged, stops.indices.contains(dragged) {
                 stops[dragged].title.text
-                    .font(Theme.Typeface.title)
+                    .font(Theme.Typeface.display)
                     .foregroundStyle(Theme.ink)
                     .fixedSize()
                     .padding(.horizontal, Theme.Space.large)
@@ -186,10 +186,11 @@ struct JumpRail: View {
                 .padding(.trailing, 2)
         case (_, let letter?):
             Text(verbatim: letter)
-                .font(.system(size: min(16, max(11, height * 0.7)), weight: .semibold))
-                .foregroundStyle(isCurrent ? Theme.accent : Theme.inkSoft)
+                .font(.system(size: min(21, max(13, height * 0.95)), weight: .semibold))
+                .foregroundStyle(isCurrent ? Theme.accent : Theme.ink)
                 .fixedSize()
-                .frame(width: Theme.Space.screen)
+                // The widest letters take a little more than the margin of the page.
+                .frame(minWidth: Theme.Space.screen)
         case (_, nil):
             Circle()
                 .fill(isCurrent ? Theme.accent : Theme.inkFaint)

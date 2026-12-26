@@ -108,6 +108,7 @@ struct ResultsView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @State private var finder = Finder()
+    @State private var scroll = ScrollPosition()
 
     private struct Request: Equatable {
         var text: String
@@ -139,6 +140,8 @@ struct ResultsView: View {
             .padding(.horizontal, Theme.Space.screen)
             .padding(.vertical, Theme.Space.small)
         }
+        .scrollPosition($scroll)
+        .endButton($scroll)
         .scrollDismissesKeyboard(.immediately)
         .swipeToQueueContainer()
         .background(Theme.background)

@@ -136,31 +136,36 @@ struct ListeningSection: View {
             EqualizerRows(isMoving: $isMovingBand)
             Toggle(isOn: $preferences.evenVolume) {
                 Text("Even volume")
-                Text("Turns loud music down to match the rest")
+                Text("Brings songs to about the same loudness")
             }
         } header: {
             Text("Listening")
-        } footer: {
-            HeadphoneNote()
         }
         .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
     }
 }
 
+#if os(iOS)
 /// An app cannot measure how loud headphones are, but the system does and turns them down, whatever is playing.
-struct HeadphoneNote: View {
+struct HeadphonesSection: View {
     var body: some View {
-        #if os(iOS)
         if !ProcessInfo.processInfo.isiOSAppOnMac {
-            if UIDevice.current.userInterfaceIdiom == .pad {
-                Text("To protect your hearing, iPad can turn down loud headphones: Settings, Sounds, Headphone Safety, Reduce Loud Audio.")
-            } else {
-                Text("To protect your hearing, iPhone can turn down loud headphones: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.")
+            Section {
+                LabeledContent {
+                    EmptyView()
+                } label: {
+                    Text("Loud music in headphones")
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        Text("iPad can turn it down, in every app: Settings, Sounds, Headphone Safety, Reduce Loud Audio.")
+                    } else {
+                        Text("iPhone can turn it down, in every app: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.")
+                    }
+                }
             }
         }
-        #endif
     }
 }
+#endif
 
 struct AppearanceSection: View {
     @Environment(AppModel.self) private var model

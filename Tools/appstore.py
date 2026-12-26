@@ -18,7 +18,7 @@ import urllib.request
 from testflight import API, ROOT, load_config, token
 
 STORE = ROOT / "AppStore"
-DISPLAY_TYPES = {"iphone": "APP_IPHONE_67", "ipad": "APP_IPAD_PRO_3GEN_129"}
+DISPLAY_TYPES = {"iphone": "APP_IPHONE_67", "ipad": "APP_IPAD_PRO_3GEN_129", "watch": "APP_WATCH_SERIES_10"}
 CONTACT = {"first_name": "contactFirstName", "last_name": "contactLastName", "phone": "contactPhone", "email": "contactEmail"}
 config = {}
 
@@ -86,11 +86,14 @@ def post(kind, attributes=None, **relationships):
     return call("POST", f"/v1/{kind}", resource(kind, attributes, **relationships))["data"]
 
 
-def current_version():
-    """The version that can still be edited."""
+def current_version(creates=False):
+    """The version that can still be edited. A new one starts with `prepare`, when the last one is on the store."""
     versions = get(f"/v1/apps/{config['app_id']}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 5})
     editable = [item for item in versions if item["attributes"]["appVersionState"] in
                 ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")]
+    if not editable and creates and all(item["attributes"]["appVersionState"] in ("READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION") for item in versions):
+        print(f"new version {marketing_version()}")
+        return post("appStoreVersions", {"platform": "IOS", "versionString": marketing_version()}, app=link("apps", config["app_id"]))
     if not editable:
         sys.exit("No version can be edited: " + ", ".join(f"{item['attributes']['versionString']} {item['attributes']['appVersionState']}" for item in versions))
     return editable[0]
@@ -243,7 +246,7 @@ def main():
             submit(current_version())
         else:
             metadata = json.loads((STORE / "metadata.json").read_text())
-            version = current_version()
+            version = current_version(creates=True)
             localizations = prepare_texts(metadata, version)
             prepare_app(metadata)
             prepare_price(metadata)

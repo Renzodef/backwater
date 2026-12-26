@@ -1,6 +1,7 @@
 import AppKit
 import BackwaterKit
 import BackwaterUI
+import BackwaterWatch
 import SwiftUI
 
 /// The pictures for the App Store page, in the sizes Apple asks for. See `Tools/store_screenshots.sh`.
@@ -56,6 +57,31 @@ extension Snapshots {
                 try? data.write(to: folder.appending(path: shot.name + ".png"))
                 print("wrote \(device.folder)/\(shot.name).png \(opaque.width)×\(opaque.height)")
             }
+        }
+    }
+
+    /// The watch app alone, as the store shows it: no caption and square corners. The size is that of a 46 mm watch.
+    static func storeWatch() async {
+        let folder = output.appending(path: "watch"), size = CGSize(width: 208, height: 248)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let model = watch(covers: await watchCovers(), arriving: 0)
+        let album = WatchItem.album(BackwaterPreview.albums[1])
+        let shots: [(name: String, top: CGFloat, view: AnyView)] = [
+            ("1-home", 30, AnyView(NavigationStack { WatchHome(model: model) })),
+            ("2-album", 30, AnyView(ItemPage(model: model, item: album) {})),
+            ("3-iphone", 0, AnyView(PhonePage(model: model))),
+        ]
+        for shot in shots {
+            let view = shot.view
+                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: shot.top) }
+                .frame(width: size.width, height: size.height)
+                .background(.black)
+                .environment(\.colorScheme, .dark)
+                .scrollIndicators(.never)
+            guard let picture = await draw(view, size: size, dark: true, scale: 2)?.cgImage, let image = opaque(picture),
+                  let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { continue }
+            try? data.write(to: folder.appending(path: shot.name + ".png"))
+            print("wrote watch/\(shot.name).png \(image.width)×\(image.height)")
         }
     }
 

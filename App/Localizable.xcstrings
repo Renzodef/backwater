@@ -597,6 +597,16 @@
         }
       }
     },
+    "Brings songs to about the same loudness": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porta le canzoni più o meno allo stesso volume"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "it": {
@@ -1047,6 +1057,26 @@
         }
       }
     },
+    "Go to the end": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai alla fine"
+          }
+        }
+      }
+    },
+    "Go to the top": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vai all’inizio"
+          }
+        }
+      }
+    },
     "High (320 kbps)": {
       "localizations": {
         "it": {
@@ -1099,6 +1129,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "A tempo"
+          }
+        }
+      }
+    },
+    "iPad can turn it down, in every app: Settings, Sounds, Headphone Safety, Reduce Loud Audio.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPad può abbassarla, in tutte le app: Impostazioni, Suoni, Salute dell’udito, Riduci audio intenso."
+          }
+        }
+      }
+    },
+    "iPhone can turn it down, in every app: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone può abbassarla, in tutte le app: Impostazioni, Suoni e feedback aptico, Salute dell’udito, Riduci audio intenso."
           }
         }
       }
@@ -1279,6 +1329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ferme da più tempo"
+          }
+        }
+      }
+    },
+    "Loud music in headphones": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musica alta in cuffia"
           }
         }
       }
@@ -1917,16 +1977,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riproduzione della canzone non riuscita."
-          }
-        }
-      }
-    },
-    "Playing from": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In riproduzione da"
           }
         }
       }
@@ -2939,26 +2989,6 @@
         }
       }
     },
-    "To protect your hearing, iPad can turn down loud headphones: Settings, Sounds, Headphone Safety, Reduce Loud Audio.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per proteggere l’udito, iPad può abbassare le cuffie troppo forti: Impostazioni, Suoni, Salute dell’udito, Riduci audio intenso."
-          }
-        }
-      }
-    },
-    "To protect your hearing, iPhone can turn down loud headphones: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per proteggere l’udito, iPhone può abbassare le cuffie troppo forti: Impostazioni, Suoni e feedback aptico, Salute dell’udito, Riduci audio intenso."
-          }
-        }
-      }
-    },
     "To the end": {
       "localizations": {
         "it": {
@@ -3005,16 +3035,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disattivata sul server, o ancora vuota"
-          }
-        }
-      }
-    },
-    "Turns loud music down to match the rest": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abbassa la musica troppo forte, per avere un volume simile"
           }
         }
       }

@@ -60,6 +60,7 @@ public struct SettingsView: View {
                 ServerSection()
                 ListeningSection(isMovingBand: $isMovingBand)
                 #if os(iOS)
+                HeadphonesSection()
                 SiriSection()
                 #endif
                 AppearanceSection()

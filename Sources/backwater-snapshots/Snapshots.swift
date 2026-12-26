@@ -22,6 +22,8 @@ enum Snapshots {
 
         if arguments.contains("--store") {
             await store()
+        } else if arguments.contains("--store-watch") {
+            await storeWatch()
         } else if arguments.contains("--live") {
             await live()
         } else {
@@ -82,6 +84,7 @@ enum Snapshots {
         await shot("25-scrolled", phone, dark: false, prepare: { $0.preferences.coverSize = .wall }) { $0.startOffset = 700 }
         await shot("26-typing", phone, dark: true, prepare: { $0.preferences.coverSize = .small }) { $0.requestSearch() }
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
+        await shot("13-now-playing-small", CGSize(width: 375, height: 667), dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("43-align-lyrics", phone, dark: false, prepare: { model in
             if let song = model.player.currentSong { model.setLyricsOffset(0.3, for: song) }
@@ -142,7 +145,7 @@ enum Snapshots {
         guard only.isEmpty || only.contains(where: name.hasPrefix) else { return }
         let view = screen(size, dark: dark, layout: layout, signedOut: signedOut, hasHistory: hasHistory, stars: stars, top: layout == .compact ? 50 : 0,
                           content: content, prepare: prepare, configure: configure)
-        await render(view, size: size, dark: dark, name: name, showsEnd: showsEnd)
+        await render(view.environment(\.keepsEndButton, true), size: size, dark: dark, name: name, showsEnd: showsEnd)
     }
 
     static func screen(_ size: CGSize, dark: Bool, layout: LayoutMode, signedOut: Bool = false, hasHistory: Bool = false, stars: PreviewStars = .ready, top: CGFloat,

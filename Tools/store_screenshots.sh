@@ -9,3 +9,8 @@ rm -rf AppStore/screenshots
 "$tool" AppStore/screenshots/en-US --store -AppleLanguages "(en)" &
 "$tool" AppStore/screenshots/it --store -AppleLanguages "(it)" &
 wait
+# The watch app has its own texts.
+xcrun xcstringstool compile Watch/Localizable.xcstrings --output-directory .build/debug
+"$tool" AppStore/screenshots/en-US --store-watch -AppleLanguages "(en)" &
+"$tool" AppStore/screenshots/it --store-watch -AppleLanguages "(it)" &
+wait

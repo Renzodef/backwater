@@ -99,31 +99,15 @@ public struct NowPlayingView: View {
                 .buttonStyle(IconButtonStyle())
                 .font(.body.weight(.semibold))
             Spacer()
-            Button { open(song.albumRoute) } label: {
-                VStack(spacing: 2) {
-                    Group {
-                        if model.player.sleepTimer == nil {
-                            Text("Playing from")
-                                .textCase(.uppercase)
-                                .tracking(1.4)
-                        } else {
-                            HStack(spacing: Theme.Space.tight) {
-                                Image(systemName: "moon.zzz.fill")
-                                    .accessibilityLabel("Sleep timer")
-                                SleepTimerStatus()
-                            }
-                        }
-                    }
-                    .font(.caption2.weight(.semibold))
-                    .opacity(model.player.sleepTimer == nil ? 0.55 : 0.85)
-                    LinkedName(name: song.album ?? "", isLink: song.albumRoute != nil)
-                        .font(.footnote.weight(.medium))
+            if model.player.sleepTimer != nil {
+                HStack(spacing: Theme.Space.tight) {
+                    Image(systemName: "moon.zzz.fill")
+                        .accessibilityLabel("Sleep timer")
+                    SleepTimerStatus()
                 }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                .font(.footnote.weight(.medium))
+                .opacity(0.85)
             }
-            .buttonStyle(PressableStyle(scale: 0.98))
-            .disabled(song.albumRoute == nil)
             Spacer()
             Menu {
                 Menu("Sleep timer", systemImage: "moon.zzz") { SleepTimerOptions() }
@@ -158,24 +142,33 @@ public struct NowPlayingView: View {
 
     private func titleRow(_ song: Song) -> some View {
         HStack(alignment: .center, spacing: Theme.Space.medium) {
-            VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(song.title)
                     .font(Theme.Typeface.heading)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
-                Button { open(song.artistRoute) } label: {
-                    LinkedName(name: song.artist ?? "", isLink: song.artistRoute != nil)
-                        .font(.body)
-                        .opacity(0.7)
-                        .padding(.vertical, Theme.Space.tight)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(PressableStyle(scale: 0.98))
-                .disabled(song.artistRoute == nil)
+                    .padding(.bottom, Theme.Space.tight)
+                link(song.album, to: song.albumRoute)
+                link(song.artist, to: song.artistRoute)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             FavoriteButton(song: song, size: 44)
                 .font(.title3)
+        }
+    }
+
+    @ViewBuilder private func link(_ name: String?, to route: Route?) -> some View {
+        if let name, !name.isEmpty {
+            Button { open(route) } label: {
+                LinkedName(name: name, isLink: route != nil)
+                    .font(.body)
+                    .opacity(0.7)
+                    // Room for a finger, as there are two of them.
+                    .padding(.vertical, 6)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(PressableStyle(scale: 0.98))
+            .disabled(route == nil)
         }
     }
 
@@ -199,7 +192,7 @@ private struct LinkedName: View {
         HStack(spacing: Theme.Space.tight) {
             Text(verbatim: name)
                 .lineLimit(1)
-            if isLink, !name.isEmpty {
+            if isLink {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
                     .opacity(0.6)

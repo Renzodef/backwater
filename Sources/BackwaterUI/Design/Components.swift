@@ -347,7 +347,13 @@ struct AlbumGrid: View {
 }
 
 struct ScreenScroll<Content: View>: View {
-    @ViewBuilder var content: Content
+    private let content: Content
+    @State private var scroll: ScrollPosition
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+        _scroll = State(initialValue: ScrollPosition())
+    }
 
     var body: some View {
         ScrollView {
@@ -355,6 +361,8 @@ struct ScreenScroll<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.bottom, Theme.Space.section)
         }
+        .scrollPosition($scroll)
+        .endButton($scroll)
         .swipeToQueueContainer()
         .background(Theme.background)
         .scrollContentBackground(.hidden)

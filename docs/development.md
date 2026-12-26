@@ -170,7 +170,9 @@ python3 Tools/appstore.py prepare --build 12   # texts, pictures, price, build
 python3 Tools/appstore.py submit               # sends it to App Review
 ```
 
-`prepare` can run as often as you like and shows nothing to the public.
+`prepare` can run as often as you like and shows nothing to the public. When the
+last version is already on the store, it starts the next one, with the version
+from `Tools/generate_project.py` and the `whatsNew` texts.
 `submit` needs one more key in the signing configuration, `review_contact`,
 with `first_name`, `last_name`, `phone` and `email` for Apple's reviewers. The
 App Privacy answers can only be given on the App Store Connect site. Check them
