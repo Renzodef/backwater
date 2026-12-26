@@ -9,7 +9,7 @@ WHAT TO TRY
 3. Touch and hold a song or an album for Play next, Play last and Download.
 4. Search is at the bottom of the main screen. The microphone starts a voice search. It asks for microphone and speech recognition access the first time.
 5. The gear at the top opens the settings, with the equalizer, the privacy policy at the end and "Sign out" on the server page.
-6. Siri is optional: tap "Use with Siri" in the settings, then say for example "Play Ed Sheeran on Backwater" with the name of an artist that the demo server has.
+6. Siri is optional: tap "Use with Siri" in the settings, then say "Play (name) on Backwater" with the name of any artist or album that you see in the library.
 
 APPLE WATCH AND WIDGET
 The watch app installs with the iPhone app. Open Backwater on the iPhone and sign in to the demo server first, so that the watch receives the server. The first row controls the iPhone, and "Add music" downloads an album or a playlist to the watch. The widget shows the song that plays and has a play button.
