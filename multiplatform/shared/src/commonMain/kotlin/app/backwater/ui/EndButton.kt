@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -28,23 +29,35 @@ import app.backwater.design.softShadow
 import app.backwater.resources.*
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 private enum class End { Top, Bottom }
 
-/** The end that the finger is heading for. None on a short page and on the first screen. */
+/** Three screens or more. The list only knows the lines in sight, so this is a guess from the one of middle height. */
+private fun LazyListState.looksLong(): Boolean {
+    val heights = layoutInfo.visibleItemsInfo.map { it.size }.sorted()
+    return heights.isNotEmpty() && heights[(heights.size - 1) / 2].toLong() * layoutInfo.totalItemsCount > layoutInfo.viewportSize.height * 3L
+}
+
+/** The end that the finger is heading for. None on the first screen. */
 private fun LazyListState.end(): End? {
-    val lines = layoutInfo.visibleItemsInfo
-    val isLong = layoutInfo.totalItemsCount > lines.size * 3
     // The first screen can be one tall line, like the top of the library, or many short ones.
     val isDeep = firstVisibleItemIndex > 1 || firstVisibleItemScrollOffset > layoutInfo.viewportSize.height / 2
-    return if (!isLong || !isDeep) null else if (!canScrollForward || lastScrolledBackward) End.Top else End.Bottom
+    return if (!isDeep) null else if (!canScrollForward || lastScrolledBackward) End.Top else End.Bottom
 }
 
 /** The way to the top or to the end of a long page in one tap. It comes with a scroll and leaves when the page has rested. */
 @Composable
 internal fun BoxScope.EndButton(list: LazyListState, bottom: Dp) {
-    val end by remember(list) { derivedStateOf { list.end() } }
+    val total by remember(list) { derivedStateOf { list.layoutInfo.totalItemsCount } }
+    // The guess changes with the lines in sight. A page that was long once stays long, or the button would go away below the finger.
+    var isLong by remember(list, total) { mutableStateOf(false) }
+    LaunchedEffect(list, total) {
+        snapshotFlow { list.looksLong() }.first { it }
+        isLong = true
+    }
+    val end by remember(list, total) { derivedStateOf { if (isLong) list.end() else null } }
     var isAwake by remember(list) { mutableStateOf(false) }
     // What it shows while it fades.
     var shown by remember(list) { mutableStateOf(End.Bottom) }

@@ -1,14 +1,19 @@
 package app.backwater
 
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
@@ -34,17 +39,21 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.dp
 import app.backwater.app.AppModel
 import app.backwater.app.DemoLibrary
 import app.backwater.app.DesktopPlatform
 import app.backwater.app.Platform
+import app.backwater.app.ThemeChoice
 import app.backwater.audio.AudioEngine
 import app.backwater.audio.SilentEngine
-import app.backwater.core.GroupTitle
-import app.backwater.core.SortChoice
 import app.backwater.core.AlbumSortKey
+import app.backwater.core.GroupTitle
 import app.backwater.core.LibraryKind
+import app.backwater.core.SortChoice
+import app.backwater.design.BackwaterTheme
 import app.backwater.ui.BackwaterApp
+import app.backwater.ui.EndButton
 import app.backwater.ui.JumpScale
 import app.backwater.ui.Page
 import app.backwater.ui.PlayerPanel
@@ -151,7 +160,7 @@ class UseTest {
         // The results were scrolled, so the cursor has left the field.
         text("Amber Rooms").performTouchInput {
             down(center)
-            repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, -20f)) }
+            repeat(8) { moveBy(Offset(0f, -20f)) }
             up()
         }
         until("the cursor leaves") { !router.isSearchFocused }
@@ -218,7 +227,7 @@ class UseTest {
         val marks = JumpScale(place.height.toDouble(), listing.stops.size, 24.0)
         for (slot in listOf(0, marks.slots / 2, marks.slots - 1, 1)) {
             // The left end of the area belongs to it as well.
-            onNodeWithTag("scale").performTouchInput { click(androidx.compose.ui.geometry.Offset(2f, ((slot + 0.5) * place.height / marks.slots).toFloat())) }
+            onNodeWithTag("scale").performTouchInput { click(Offset(2f, ((slot + 0.5) * place.height / marks.slots).toFloat())) }
             waitForIdle()
             val stop = listing.stops[marks.stopOfSlot(slot)]
             // The last lines of a list cannot come to the top.
@@ -231,7 +240,7 @@ class UseTest {
         // A finger that moves takes the list along and shows where it is.
         onNodeWithTag("scale").performTouchInput {
             down(topCenter)
-            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, height / 10f)) }
+            repeat(10) { moveBy(Offset(0f, height / 10f)) }
         }
         waitForIdle()
         assertTrue(first() > 12)
@@ -257,9 +266,9 @@ class UseTest {
     fun theScaleOfAPhone() = scale(390, 844, isPhone = true)
 
     /** Up and down with a finger, as far as three quarters of the screen. */
-    private fun ComposeUiTest.swipe(isDown: Boolean) = onNode(androidx.compose.ui.test.isRoot()).performTouchInput {
-        val low = androidx.compose.ui.geometry.Offset(centerX / 2, height * 0.7f)
-        val high = androidx.compose.ui.geometry.Offset(centerX / 2, height * 0.15f)
+    private fun ComposeUiTest.swipe(isDown: Boolean) = onRoot().performTouchInput {
+        val low = Offset(centerX / 2, height * 0.7f)
+        val high = Offset(centerX / 2, height * 0.15f)
         swipe(if (isDown) low else high, if (isDown) high else low, 120)
     }
 
@@ -305,6 +314,42 @@ class UseTest {
         openPlayer()
         name(song.artist!!).performClick()
         until("artist") { !router.isPlayerOpen && router.pages.lastOrNull() is Page.OfArtist }
+    }
+
+    /** A page of about three screens, where one line more or less in sight must not take the button away. */
+    @Test
+    fun theButtonStaysOnTheWholeWayDown() = runDesktopComposeUiTest(390, 844) {
+        val before = Locale.getDefault()
+        Locale.setDefault(Locale.ENGLISH)
+        try {
+            val list = LazyListState()
+            setContent {
+                BackwaterTheme(ThemeChoice.Light, isPhone = true) {
+                    Box(Modifier.fillMaxSize()) {
+                        LazyColumn(Modifier.fillMaxSize(), list) { items(20) { Box(Modifier.fillMaxWidth().height(150.dp)) } }
+                        EndButton(list, 0.dp)
+                    }
+                }
+            }
+            // Slowly, and with a rest at the end, so that the list does not run on by itself.
+            fun drag() = onRoot().performTouchInput {
+                down(Offset(centerX, 600f))
+                repeat(5) { moveBy(Offset(0f, -20f), 40) }
+                advanceEventTime(300)
+                moveBy(Offset.Zero)
+                up()
+            }
+            while (list.firstVisibleItemIndex <= 1) drag()
+            var steps = 0
+            while (list.canScrollForward) {
+                drag()
+                until("the button after step $steps, at line ${list.firstVisibleItemIndex}") { isThere("Go to the end") || isThere("Go to the top") }
+                check(++steps < 80) { "The end does not come" }
+            }
+            assertTrue(steps > 5, "$steps steps are too few to say anything")
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     @Test
@@ -355,7 +400,7 @@ class UseTest {
         val before = model.player.queue.upNext.map { it.song.title }
         onAllNodesWithContentDescription("Move songs", useUnmergedTree = true).onFirst().performTouchInput {
             down(center)
-            repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 12f)) }
+            repeat(12) { moveBy(Offset(0f, 12f)) }
             up()
         }
         until("moved") { model.player.queue.upNext.map { it.song.title } != before }
@@ -393,10 +438,10 @@ class UseTest {
         assertEquals(10, onAllNodes(hasContentDescription(" Hz", substring = true)).fetchSemanticsNodes().size)
         val band = onNode(hasContentDescription("1K Hz"))
         // A drag beside the knob belongs to the page.
-        band.performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.8f), androidx.compose.ui.geometry.Offset(centerX, height * 0.6f)) }
+        band.performTouchInput { swipe(Offset(centerX, height * 0.8f), Offset(centerX, height * 0.6f)) }
         waitForIdle()
         assertEquals(0.0, model.preferences.equalizer.gains[5])
-        band.performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX, height * 0.25f)) }
+        band.performTouchInput { swipe(center, Offset(centerX, height * 0.25f)) }
         until("own sound") { model.preferences.equalizer.gains[5] > 3 }
         keys { pressKey(Key.Escape) }
         until("closed") { router.settings.isEmpty() }
