@@ -73,11 +73,13 @@ struct ArtistDetailView: View {
                         .lineLimit(3)
                         .minimumScaleFactor(0.7)
                         .accessibilityAddTraits(.isHeader)
-                    if !albums.isEmpty {
-                        Text("\(albums.count) albums")
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(Theme.inkSoft)
-                    }
+                    // Keeps its line while the albums load, or everything below would move down when they come.
+                    let count = isLoaded ? albums.count : artist.albumCount ?? 0
+                    Text("\(count) albums")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(Theme.inkSoft)
+                        .opacity(count == 0 ? 0 : 1)
+                        .accessibilityHidden(count == 0)
                 }
                 Spacer(minLength: 0)
                 picture
