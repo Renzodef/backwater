@@ -87,6 +87,8 @@ jobs:
           tar -xzf packages/*.tar.gz -C portable
           xvfb-run -a -s "-screen 0 1400x1000x24" portable/*/bin/Backwater --check "$PWD/check-portable" "$songs/b.flac"
           cat check-portable/report.txt
+      - name: Start it often
+        run: sh tools/start-often.sh backwater "$RUNNER_TEMP/often" 40 "$PWD/shared/src/desktopTest/resources/audio/b.flac"
 
   windows:
     name: Windows

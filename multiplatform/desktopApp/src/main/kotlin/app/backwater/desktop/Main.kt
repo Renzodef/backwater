@@ -53,6 +53,7 @@ private class DemoPlatform(base: Platform, private val scope: CoroutineScope) : 
  */
 fun main(arguments: Array<String>) {
     val check = if (arguments.firstOrNull() == "--check") Check(File(arguments[1]), arguments.drop(2).map(::File)) else null
+    check?.guard()
     val isDemo = check != null || "--demo" in arguments
     val cache = check?.folder?.resolve("cache") ?: DesktopPlatform.defaultCache
     val data = check?.folder?.resolve("data") ?: DesktopPlatform.defaultData

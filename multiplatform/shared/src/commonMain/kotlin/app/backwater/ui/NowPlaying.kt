@@ -148,16 +148,11 @@ private fun TopBar(song: Song) = Row(Modifier.fillMaxWidth().padding(start = Spa
     val timer = LocalModel.current.player.sleepTimer
     val menu = rememberMenu()
     IconButton(Icons.ChevronDown, stringResource(Res.string.close), color = Theme.colors.ink) { router.isPlayerOpen = false }
-    Column(Modifier.weight(1f).heightIn(min = 44.dp).pressable(0.98f, isEnabled = song.albumId != null) { router.openAlbum(song) }, Arrangement.Center, Alignment.CenterHorizontally) {
-        if (timer == null) {
-            Eyebrow(stringResource(Res.string.playing_from), color = Theme.colors.inkFaint)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Moon, stringResource(Res.string.sleep_timer), Modifier.size(13.dp), Theme.colors.inkSoft)
-                Line(timerText(timer), Theme.letters.caption.copy(fontFeatureSettings = "tnum"), Theme.colors.inkSoft)
-            }
+    Row(Modifier.weight(1f), Arrangement.spacedBy(Space.tight, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (timer != null) {
+            Icon(Icons.Moon, stringResource(Res.string.sleep_timer), Modifier.size(14.dp), Theme.colors.inkSoft)
+            Line(timerText(timer), Theme.letters.footnote.copy(fontFeatureSettings = "tnum"), Theme.colors.inkSoft)
         }
-        LinkedName(song.album.orEmpty(), song.albumId != null, Theme.letters.footnote.copy(fontWeight = Theme.letters.name.fontWeight), Theme.colors.ink)
     }
     WithMenu(menu, {
         MoreItems(stringResource(Res.string.sleep_timer), Icons.Moon) { TimerItems(this@WithMenu) }
@@ -187,9 +182,14 @@ private fun timerText(timer: SleepTimer): String = when (timer) {
 
 /** A name with a small arrow when it leads to a page. */
 @Composable
-private fun LinkedName(name: String, isLink: Boolean, style: androidx.compose.ui.text.TextStyle, color: Color) = Row(horizontalArrangement = Arrangement.spacedBy(Space.tight), verticalAlignment = Alignment.CenterVertically) {
-    Line(name, style, color, Modifier.weight(1f, fill = false))
-    if (isLink && name.isNotEmpty()) Icon(Icons.ChevronRight, null, Modifier.size(12.dp), color.copy(alpha = color.alpha * 0.6f))
+private fun LinkedName(name: String?, isLink: Boolean, onClick: () -> Unit) {
+    if (name.isNullOrEmpty()) return
+    val color = Theme.colors.inkSoft
+    // Room for a finger, as there are two of them.
+    Row(Modifier.pressable(0.98f, isEnabled = isLink, onClick = onClick).padding(vertical = 6.dp), Arrangement.spacedBy(Space.tight), Alignment.CenterVertically) {
+        Line(name, Theme.letters.body, color, Modifier.weight(1f, fill = false))
+        if (isLink) Icon(Icons.ChevronRight, null, Modifier.size(12.dp), color.copy(alpha = color.alpha * 0.6f))
+    }
 }
 
 @Composable
@@ -241,9 +241,8 @@ private fun Controls(song: Song) = Column(verticalArrangement = Arrangement.spac
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(song.title, color = colors.ink, style = Theme.letters.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.pressable(0.98f, isEnabled = song.artistId != null) { router.openArtist(song) }.padding(vertical = Space.tight)) {
-                LinkedName(song.artist.orEmpty(), song.artistId != null, Theme.letters.body, colors.inkSoft)
-            }
+            LinkedName(song.album, song.albumId != null) { router.openAlbum(song) }
+            LinkedName(song.artist, song.artistId != null) { router.openArtist(song) }
         }
         HeartButton(song)
     }

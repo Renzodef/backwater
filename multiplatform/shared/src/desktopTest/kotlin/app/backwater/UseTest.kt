@@ -13,6 +13,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -27,9 +29,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import app.backwater.app.AppModel
@@ -253,6 +255,66 @@ class UseTest {
 
     @Test
     fun theScaleOfAPhone() = scale(390, 844, isPhone = true)
+
+    /** Up and down with a finger, as far as three quarters of the screen. */
+    private fun ComposeUiTest.swipe(isDown: Boolean) = onNode(androidx.compose.ui.test.isRoot()).performTouchInput {
+        val low = androidx.compose.ui.geometry.Offset(centerX / 2, height * 0.7f)
+        val high = androidx.compose.ui.geometry.Offset(centerX / 2, height * 0.15f)
+        swipe(if (isDown) low else high, if (isDown) high else low, 120)
+    }
+
+    @Test
+    fun aButtonLeadsToBothEnds() = use(390, 844, isPhone = true) { _, router ->
+        val list = router.library
+        until("library") { router.listing?.second?.stops.orEmpty().size > 3 }
+        assertFalse(isThere("Go to the end") || isThere("Go to the top"))
+        repeat(3) { swipe(isDown = true) }
+        until("the way down") { isThere("Go to the end") }
+        // It follows the finger.
+        swipe(isDown = false)
+        until("the way up") { isThere("Go to the top") && !isThere("Go to the end") }
+        swipe(isDown = true)
+        until("the way down again") { isThere("Go to the end") }
+        button("Go to the end").performClick()
+        until("the end") { !list.canScrollForward }
+        assertTrue(router.pages.isEmpty(), "The tap has opened what lies below")
+        // At the end there is only one way.
+        until("the way back") { isThere("Go to the top") }
+        button("Go to the top").performClick()
+        until("the top") { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0 }
+        until("nothing left to do") { !isThere("Go to the end") && !isThere("Go to the top") }
+    }
+
+    @Test
+    fun theNamesBelowTheTitleLeadToTheirPages() = use(390, 844, isPhone = true) { model, router ->
+        val album = model.library.albums.first { it.name == "Iron Meadow" }
+        runOnUiThread { model.play(album) }
+        until("song") { model.player.isPlaying }
+        val song = model.player.currentSong!!
+        // The player lies above everything else that shows these names.
+        fun name(text: String) = onAllNodes(hasText(text) and hasClickAction()).onLast()
+        fun openPlayer() {
+            runOnUiThread { router.isPlayerOpen = true }
+            until("player") { isThere("Close") }
+            waitForIdle()
+        }
+        openPlayer()
+        assertTrue(onAllNodesWithText("Playing from", ignoreCase = true).fetchSemanticsNodes().isEmpty())
+        name(song.album!!).performClick()
+        until("album") { !router.isPlayerOpen && (router.pages.lastOrNull() as? Page.OfAlbum)?.album?.id == song.albumId }
+        openPlayer()
+        name(song.artist!!).performClick()
+        until("artist") { !router.isPlayerOpen && router.pages.lastOrNull() is Page.OfArtist }
+    }
+
+    @Test
+    fun theButtonLeavesWhenTheListRests() = use(390, 844, isPhone = true) { _, router ->
+        until("library") { router.listing?.second?.stops.orEmpty().size > 3 }
+        repeat(3) { swipe(isDown = true) }
+        until("the button") { isThere("Go to the end") }
+        until("rest") { !isThere("Go to the end") }
+        assertTrue(router.library.firstVisibleItemIndex > 1)
+    }
 
     @Test
     fun theScaleSpellsOutYears() = use(390, 844, isPhone = true) { model, router ->

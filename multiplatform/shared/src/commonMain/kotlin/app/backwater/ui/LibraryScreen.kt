@@ -112,6 +112,7 @@ fun LibraryScreen(bottom: Dp) = BoxWithConstraints(Modifier.fillMaxSize()) {
     }
     if (listing != null) {
         ListingBar(listing, insets.calculateTopPadding())
+        EndButton(router.library, bottom)
         if (listing.stops.size > 3 && listing.count > 40 && router.kind == listing.kind) JumpRail(listing, insets.calculateTopPadding() + 60.dp, bottom)
     }
 }

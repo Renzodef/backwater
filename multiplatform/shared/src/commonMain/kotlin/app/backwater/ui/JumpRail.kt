@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
@@ -98,7 +99,7 @@ private enum class Marking {
     // Letters stand closer together, so that none of the alphabet is left out.
     fun measures(isPhone: Boolean): Measures = when (this) {
         Dots -> Measures(24.dp, 36.dp, if (isPhone) 44.dp else 32.dp)
-        Letters -> if (isPhone) Measures(15.dp, 30.dp, 56.dp) else Measures(15.dp, 24.dp, 36.dp)
+        Letters -> if (isPhone) Measures(15.dp, 36.dp, 60.dp) else Measures(15.dp, 30.dp, 40.dp)
         Years -> if (isPhone) Measures(26.dp, 38.dp, 60.dp) else Measures(22.dp, 34.dp, 48.dp)
     }
 
@@ -185,7 +186,7 @@ internal fun BoxScope.JumpRail(listing: Listing, top: Dp, bottom: Dp) {
                         IntOffset(-(width + Space.small).roundToPx(), (start + scale.position(held) - 24.dp.toPx()).roundToInt())
                     }.softShadow(CircleShape).background(Theme.colors.ink, CircleShape).heightIn(min = 48.dp).padding(horizontal = Space.screen),
                     Alignment.Center,
-                ) { Line(stops[held].title.text(), Theme.letters.subheading, Theme.colors.background) }
+                ) { Line(stops[held].title.text(), Theme.letters.title, Theme.colors.background) }
             }
         }
     }
@@ -200,7 +201,7 @@ private fun Marks(stops: List<Stop>, marking: Marking, scale: JumpScale, current
     val slotHeight = (scale.height / scale.slots).toFloat()
     // They do not follow the size of the text, because the room for them is fixed.
     val letters = with(LocalDensity.current) {
-        val size = if (marking == Marking.Years) 12.dp else (slotHeight.toDp() * 0.7f).coerceIn(11.dp, 16.dp)
+        val size = if (marking == Marking.Years) 12.dp else (slotHeight.toDp() * 0.95f).coerceIn(13.dp, 21.dp)
         Theme.letters.caption.copy(fontSize = size.toSp(), lineHeight = (size * 1.2f).toSp(), fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.End) {
@@ -211,9 +212,9 @@ private fun Marks(stops: List<Stop>, marking: Marking, scale: JumpScale, current
                 val distance = ((slot + 0.5f) * slotHeight - finger.floatValue) / 38.dp.toPx()
                 val nearness = touch.value * exp(-distance * distance)
                 transformOrigin = TransformOrigin(1f, 0.5f)
-                scaleX = 1 + 0.7f * nearness
+                scaleX = 1 + 0.8f * nearness
                 scaleY = scaleX
-                translationX = -26.dp.toPx() * nearness
+                translationX = -32.dp.toPx() * nearness
             }
             Box(Modifier.weight(1f).then(moves), Alignment.Center) {
                 val mark = stops[stop].title.mark
@@ -227,7 +228,8 @@ private fun Marks(stops: List<Stop>, marking: Marking, scale: JumpScale, current
                         Line(mark, letters, if (isCurrent) colors.accent else colors.ink)
                     }
                 } else {
-                    Box(Modifier.width(Space.screen), Alignment.Center) { Line(mark, letters, if (isCurrent) colors.accent else colors.inkSoft) }
+                    // The widest letters take a little more than the margin of the page.
+                    Box(Modifier.widthIn(min = Space.screen), Alignment.Center) { Line(mark, letters, if (isCurrent) colors.accent else colors.ink) }
                 }
             }
         }

@@ -180,7 +180,9 @@ emulators it also closes the app and lets a headset, the widget, an assistant an
 a car start it again. `Backwater --check <folder>
 <songs…>` is what it calls for that: the app opens with the invented library,
 takes two pictures of its window, decodes the songs, writes `report.txt` and
-leaves.
+leaves. When it gets stuck, it prints what each thread was doing. On Linux
+`tools/start-often.sh` does this 40 times in a row, to find what fails only now
+and then.
 
 ### Making a release
 

@@ -128,6 +128,8 @@ object Icons {
     val Pencil by icon("Pencil") { line("M5,19l0.9,-3.9L16,5c0.8,-0.8 2,-0.8 2.8,0l0.2,0.2c0.8,0.8 0.8,2 0,2.8L8.9,18.1z M14.2,6.8l3,3") }
 
     // State
+    val ToTop by icon("ToTop") { line("M5.4,4.6H18.6 M12,19.6V8.8 M6.8,13.6 L12,8.4 L17.2,13.6", 1.9f) }
+    val ToEnd by icon("ToEnd") { line("M5.4,19.4H18.6 M12,4.4V15.2 M6.8,10.4 L12,15.6 L17.2,10.4", 1.9f) }
     val Download by icon("Download") { line(circle(12f, 12f, 8.6f) + "M12,7.8v8 M8.8,12.8 L12,16 L15.2,12.8") }
     val Downloaded by icon("Downloaded") {
         // The arrow is a hole in the disc.

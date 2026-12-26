@@ -104,6 +104,7 @@ fun PageFrame(page: Page, title: String, bottom: Dp, cover: String? = null, hasB
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(top = top + if (hasBack) 52.dp else Space.small, bottom = bottom + Space.large)) {
         content(width)
     }
+    EndButton(list, bottom)
     val isDeep by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 } }
     val background = Theme.colors.background
     // Keeps the title, or at least the clock of a phone, readable over the rows that pass under it.

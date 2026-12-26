@@ -10,6 +10,7 @@ import java.awt.Robot
 import java.awt.Window
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.concurrent.thread
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -29,6 +30,15 @@ class Check(val folder: File, private val songs: List<File>) {
             "FAILED ${error.stackTraceToString()}"
         }
         report.appendLine("$name: $result")
+    }
+
+    /** A start that gets stuck says where, and fails, instead of waiting for ever. */
+    fun guard() = thread(isDaemon = true, name = "guard") {
+        Thread.sleep(60_000)
+        System.err.println("STUCK. So far:\n$report")
+        for ((thread, lines) in Thread.getAllStackTraces()) System.err.println("\"${thread.name}\" ${thread.state}\n" + lines.joinToString("") { "    at $it\n" })
+        System.err.flush()
+        Runtime.getRuntime().halt(2)
     }
 
     suspend fun run(window: Window, model: AppModel, router: Router, hasControls: Boolean, leave: () -> Unit) {

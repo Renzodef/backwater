@@ -70,7 +70,7 @@
     <string name="error_password">Nome utente o password errati.</string>
     <string name="error_unreachable">Il server non è raggiungibile. %1$s</string>
     <string name="even_volume">Volume uniforme</string>
-    <string name="even_volume_text">Abbassa la musica troppo forte, per avere un volume simile</string>
+    <string name="even_volume_text">Porta le canzoni più o meno allo stesso volume</string>
     <string name="extra_large">Molto grande</string>
     <string name="favorites">Preferiti</string>
     <string name="fewest_albums">prima chi ha meno album</string>
@@ -80,6 +80,8 @@
     <string name="first_arrivals">primi arrivi</string>
     <string name="go_to_album">Vai all'album</string>
     <string name="go_to_artist">Vai all'artista</string>
+    <string name="go_to_the_end">Vai alla fine</string>
+    <string name="go_to_the_top">Vai all'inizio</string>
     <string name="hit_album">Album, %1$s</string>
     <string name="hit_song">Canzone, %1$s</string>
     <string name="home_network">Rete domestica</string>
@@ -174,7 +176,6 @@
     <string name="play_name">Riproduci %1$s</string>
     <string name="play_next">Riproduci come prossimo</string>
     <string name="playback_failed">Riproduzione della canzone non riuscita.</string>
-    <string name="playing_from">In riproduzione da</string>
     <string name="playlist">Playlist</string>
     <string name="playlist_order">Ordine della playlist</string>
     <string name="playlist_order_reversed">Ordine della playlist, al contrario</string>
