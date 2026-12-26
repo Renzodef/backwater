@@ -411,6 +411,14 @@ private func date(_ year: Int, _ month: Int) -> Date {
             Issue.record("asked again")
             return nil
         }
+        // Another text that is taken back before the server answers leaves nothing behind.
+        let other = Task { await finder.find("nowhere") { _ in try? await Task.sleep(for: .seconds(60)); return nil } }
+        while finder.text != "nowhere" { await Task.yield() }
+        other.cancel()
+        await other.value
+        await finder.find("night") { _ in answer }
+        #expect(!finder.isAsking)
+        #expect(finder.hits.map(\.name) == ["Night drive", "Night Ferry", "Nightfall", "Good night"])
         // One letter more keeps what the server already said, even before it answers.
         await finder.find("nightf") { _ in
             #expect(finder.hits.map(\.name) == ["Nightfall"])

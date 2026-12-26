@@ -61,6 +61,8 @@ final class Finder {
             return
         }
         if let finished, finished == (text, revision) { return }
+        // The results on the screen are about to change, so going back to that text has to ask again.
+        finished = nil
         let revision = revision
         // Waiting for the index would hide results that the server could already give.
         isAsking = true
