@@ -146,7 +146,7 @@ struct AlbumDetailView: View {
     @ViewBuilder private var header: some View {
         if layoutMode == .compact {
             VStack(spacing: Theme.Space.large) {
-                ArtworkView(id: current.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
+                cover
                     .frame(maxWidth: 280)
                     .shadow(color: .black.opacity(0.22), radius: 28, y: 16)
                 titles(alignment: .center)
@@ -156,7 +156,7 @@ struct AlbumDetailView: View {
             .padding(.horizontal, Theme.Space.screen)
         } else {
             HStack(alignment: .bottom, spacing: Theme.Space.section) {
-                ArtworkView(id: current.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
+                cover
                     .frame(width: 260)
                     .shadow(color: .black.opacity(0.22), radius: 28, y: 16)
                 VStack(alignment: .leading, spacing: Theme.Space.large) {
@@ -166,6 +166,12 @@ struct AlbumDetailView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Theme.Space.screen)
+        }
+    }
+
+    private var cover: some View {
+        PictureButton(id: current.coverArt, name: current.name, cornerRadius: Theme.Radius.hero) {
+            ArtworkView(id: current.coverArt, size: .large, cornerRadius: Theme.Radius.hero)
         }
     }
 
@@ -223,6 +229,7 @@ struct AlbumDetailView: View {
             .disabled(model.playable(songs).isEmpty)
             HStack(spacing: Theme.Space.large) {
                 downloadControl
+                SiteLinks(subject: .album(current.name, artist: current.artist))
                 Menu {
                     AlbumMenuItems(album: current)
                     if model.preferences.popularSongs {

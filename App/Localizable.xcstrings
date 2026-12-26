@@ -1133,26 +1133,6 @@
         }
       }
     },
-    "iPad can turn it down, in every app: Settings, Sounds, Headphone Safety, Reduce Loud Audio.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPad può abbassarla, in tutte le app: Impostazioni, Suoni, Salute dell’udito, Riduci audio intenso."
-          }
-        }
-      }
-    },
-    "iPhone can turn it down, in every app: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iPhone può abbassarla, in tutte le app: Impostazioni, Suoni e feedback aptico, Salute dell’udito, Riduci audio intenso."
-          }
-        }
-      }
-    },
     "It is removed from your server and from every device.": {
       "localizations": {
         "it": {
@@ -1329,16 +1309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ferme da più tempo"
-          }
-        }
-      }
-    },
-    "Loud music in headphones": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Musica alta in cuffia"
           }
         }
       }
@@ -3557,6 +3527,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riprende la musica in Backwater, o la mette in pausa."
+          }
+        }
+      }
+    },
+    "Links to other sites": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collegamenti ad altri siti"
+          }
+        }
+      }
+    },
+    "On the pages of artists and albums": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nelle pagine di artisti e album"
+          }
+        }
+      }
+    },
+    "Open on %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri su %@"
+          }
+        }
+      }
+    },
+    "Open on other sites": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri su altri siti"
           }
         }
       }

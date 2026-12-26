@@ -14,10 +14,12 @@ import Testing
     private struct LongPage: View {
         let remote: Remote
         @State private var scroll: ScrollPosition
+        @State private var brake: ScrollBrake
 
         init(remote: Remote) {
             self.remote = remote
             _scroll = State(initialValue: ScrollPosition(idType: String.self))
+            _brake = State(initialValue: ScrollBrake())
         }
 
         var body: some View {
@@ -29,8 +31,13 @@ import Testing
                 .padding(.bottom, Theme.Space.section)
             }
             .scrollPosition($scroll)
-            .endButton($scroll)
-            .onChange(of: remote.end) { _, end in end?.move(&scroll) }
+            .endButton($scroll, brake: brake)
+            .onChange(of: remote.end) { _, end in
+                guard let end else { return }
+                // As if the page still ran on from a swipe.
+                brake.isRunning = true
+                brake.jump { end.move(&scroll) }
+            }
         }
     }
 
@@ -70,5 +77,29 @@ import Testing
         }
         remote.end = .top
         try await settle("The page is back at its top") { page.contentView.bounds.minY < 1 }
+
+        // The same way once more, after the page was moved by hand.
+        page.contentView.scroll(to: NSPoint(x: 0, y: 1500))
+        page.reflectScrolledClipView(page.contentView)
+        try await settle("The page has moved again") { page.contentView.bounds.minY > 1400 }
+        remote.end = nil
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        remote.end = .top
+        try await settle("The page is at its top again") { page.contentView.bounds.minY < 1 }
+    }
+
+    @Test func stopsThePageBeforeAJump() async throws {
+        let brake = ScrollBrake()
+        var jumps: [Int] = []
+        brake.jump { jumps.append(1) }
+        #expect(jumps == [1] && !brake.isOn, "A page at rest needs no brake")
+
+        brake.isRunning = true
+        for number in 2...9 { brake.jump { jumps.append(number) } }
+        #expect(jumps == [1] && brake.isOn)
+        for _ in 0..<100 where brake.isOn { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(jumps == [1, 9], "Only the last place counts")
+        #expect(!brake.isOn && !brake.isRunning)
     }
 }

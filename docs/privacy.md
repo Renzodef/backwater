@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 24 December 2026
+Last updated: 26 December 2026
 
 Backwater is a music player for a Navidrome server that you choose. The people
 who make Backwater do not receive any data from it. There is no analytics, no
@@ -19,7 +19,7 @@ of your library. Deleting the app removes its files as well.
 ## What goes to your server
 
 Backwater sends requests to the server you type in, and nowhere else unless you
-turn on [Popular songs](#popular-songs). They contain your username and the
+turn on [Popular songs](#popular-songs) or open a [link to another site](#links-to-other-sites). They contain your username and the
 token, and what the feature needs: what you play, search and download, your
 playlists and your hearts. Unless you turn off **Play history** in the settings,
 Backwater also reports the songs you play.
@@ -57,6 +57,13 @@ play, and Backwater sends no cookies. What they do with requests is in the
 The answers are kept on your device, with the copy of your library and with your
 downloads. After a month Backwater asks again when you open the album.
 Turn the switch off and the requests stop.
+
+## Links to other sites
+
+The pages of artists and albums have a button that opens a search on another site, such
+as Rate Your Music. Nothing is sent before you choose a site there. Then your browser, or
+the app of that site, gets the name of the artist or the album, and what happens there is
+up to the site. The button goes away when you turn off every site in the settings.
 
 ## Siri
 

@@ -7,15 +7,6 @@ public enum GroupTitle: Hashable, Sendable {
     case year(Int)
     case unknownDate
     case neverPlayed
-
-    /// What the scale on the right edge spells out. Months are only dots there, and show in full under the finger.
-    public var mark: String? {
-        switch self {
-        case .letter(let letter): letter
-        case .year(let year): String(year)
-        case .month, .unknownDate, .neverPlayed: nil
-        }
-    }
 }
 
 public struct LibraryGroup<Item: Sendable>: Sendable {

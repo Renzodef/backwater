@@ -145,28 +145,6 @@ struct ListeningSection: View {
     }
 }
 
-#if os(iOS)
-/// An app cannot measure how loud headphones are, but the system does and turns them down, whatever is playing.
-struct HeadphonesSection: View {
-    var body: some View {
-        if !ProcessInfo.processInfo.isiOSAppOnMac {
-            Section {
-                LabeledContent {
-                    EmptyView()
-                } label: {
-                    Text("Loud music in headphones")
-                    if UIDevice.current.userInterfaceIdiom == .pad {
-                        Text("iPad can turn it down, in every app: Settings, Sounds, Headphone Safety, Reduce Loud Audio.")
-                    } else {
-                        Text("iPhone can turn it down, in every app: Settings, Sounds & Haptics, Headphone Safety, Reduce Loud Audio.")
-                    }
-                }
-            }
-        }
-    }
-}
-#endif
-
 struct AppearanceSection: View {
     @Environment(AppModel.self) private var model
 
@@ -187,10 +165,44 @@ struct AppearanceSection: View {
                 Text("A star beside the most played songs of an album")
             }
             .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
+            SitesRow(sites: $preferences.sites)
         } header: {
             Text("Appearance")
         } footer: {
             Text("The stars come from ListenBrainz and MusicBrainz, which are asked without an account or a password. They see your IP address and the albums you open or download.")
+        }
+    }
+}
+
+/// The sites are ticked in a menu, so that they take one line and no page of their own.
+private struct SitesRow: View {
+    @Binding var sites: Set<MusicSite>
+
+    var body: some View {
+        LabeledContent {
+            Menu {
+                ForEach(MusicSite.allCases, id: \.self) { site in
+                    Toggle(isOn: Binding { sites.contains(site) } set: { isOn in
+                        if isOn { sites.insert(site) } else { sites.remove(site) }
+                    }) { Text(verbatim: site.name) }
+                }
+            } label: {
+                HStack(spacing: Theme.Space.tight) {
+                    if sites.isEmpty { Text("Off") } else { Text(sites.count, format: .number) }
+                    #if os(iOS)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    #endif
+                }
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(.rect)
+            }
+            #if os(iOS)
+            .menuActionDismissBehavior(.disabled)
+            #endif
+            .accessibilityLabel("Links to other sites")
+        } label: {
+            Text("Links to other sites")
+            Text("On the pages of artists and albums")
         }
     }
 }

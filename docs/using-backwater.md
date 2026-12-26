@@ -56,9 +56,9 @@ Your server keeps no date for artists, so **Date added** goes by the newest albu
 each one. **Favorites** always stays the first playlist. The menu for playlists is there
 once you have two others to put in order.
 
-In a long list a scale appears at the right edge when you scroll: letters for names,
-years when the albums are sorted by year, and a dot for each month. Tap it or drag along
-it to jump. The letters below your finger grow, and the place shows beside it.
+In a long list a row of dots appears at the right edge when you scroll. Each one stands
+for a letter, a year or a month, whatever the list is sorted by. Tap one or drag along
+them to jump. The dots below your finger grow, and the place shows beside it.
 
 While you scroll a long page, a button above the search field takes you all the way: to
 the end when you are going down, and back to the top when you are going up. It leaves
@@ -123,8 +123,8 @@ pauses while Backwater listens.
 ### Artists
 
 An artist's page has their albums, similar artists and a short biography when your
-server knows one. Tap the round picture to see it whole and large. Pinch or
-double-tap to look closer.
+server knows one. Tap the round picture to see it whole and large, or the cover on the
+page of an album. Pinch or double-tap to look closer.
 
 ## The player
 
@@ -277,12 +277,12 @@ password have to be typed.
 | Quality on Wi-Fi, on mobile data | Fixed on **Original** when your server does not [convert music](#quality). |
 | Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
 | Even volume | Brings songs to about the same loudness. See [below](#even-volume). |
-| Loud music in headphones | Where iPhone and iPad turn it down to protect your hearing. See [below](#loud-music-in-headphones). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Theme | Follow the system, or always light or dark. |
 | Albums | The [size of the covers](#cover-size), or a plain list. |
 | Size of the lyrics | How large the words are in the player. |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
+| Links to other sites | The sites that the pages of artists and albums lead to. See [below](#links-to-other-sites). |
 | Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
 | Covers and library data | A button to get every cover again, the space they may take, and a button to clear the cache, with its size. |
 
@@ -343,13 +343,6 @@ Songs without tags are lowered by 8 dB, which is what a typical modern recording
 needs. For an accurate result, add ReplayGain tags to your files. The app cannot
 make a quiet song louder than its file.
 
-### Loud music in headphones
-
-This protects your hearing and has nothing to do with even volume. Backwater has no limit of its own, because an app cannot measure how loud your
-headphones are. iPhone and iPad can, and they turn down what is playing: open the
-Settings app, **Sounds & Haptics** (**Sounds** on iPad), **Headphone Safety**, and turn on
-**Reduce Loud Audio**.
-
 ### Popular songs
 
 Turn this on and a small star appears beside the songs of an album that people play
@@ -394,6 +387,26 @@ edition. Songs that are still missing are searched for one by one. All this can 
 a few seconds the first time. When more than two songs in five stay unknown, the
 album gets no stars. MusicBrainz sometimes lists one song under several recordings,
 so now and then a well-known song is missing its star.
+
+### Links to other sites
+
+The page of an artist or an album has a round button with an arrow. It opens a search for
+that name on another site, in your browser or in the app of the site if you have it. Tick
+the sites you want in the settings. With one site the button goes straight there, and with
+none it goes away.
+
+| Site | Good for | At first |
+| --- | --- | --- |
+| [Rate Your Music](https://rateyourmusic.com) | Ratings, genres and what to hear next | On |
+| [Discogs](https://www.discogs.com) | Editions and who played on them | On |
+| [Last.fm](https://www.last.fm) | What people play most, and similar artists | On |
+| [MusicBrainz](https://musicbrainz.org) | The identifiers and names for your tags | Off |
+| [Metal Archives](https://www.metal-archives.com) | Metal bands, their members and records | Off |
+| [Bandcamp](https://bandcamp.com) | Buying music as files for your server | Off |
+| Apple Music, Spotify | Hearing what your server does not have | Off |
+
+The sites share no identifiers with your server, so the button leads to a search and not
+always to one page. Remarks such as "(Deluxe Edition)" are left out of it.
 
 ### Quality
 

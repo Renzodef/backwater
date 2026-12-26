@@ -69,6 +69,8 @@ key, made anew each time, so it does not install over a release.
 
 ## What is missing
 
+- The [links to other sites](using-backwater.md#links-to-other-sites). The scale at the
+  edge of a long list has letters and years here, where Apple devices have dots.
 - An app for watches. The buttons of a watch control the music on the phone.
 - Voice assistants and widgets on Windows and Linux.
 - Android Auto and the Google Assistant were tried with programs that ask the same

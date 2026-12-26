@@ -34,8 +34,8 @@ with no account, no analytics and no service in the middle.
 - **One screen, no tabs.** Your albums, artists and playlists, with search always
   at the bottom. When your server keeps a play history, what you play most sits on
   top. Pinch to go from a few large covers to a wall of them, divided by month.
-- **Quick to find your way.** Large letters, years or dots at the edge of a long list take
-  you there. Three filters, for what is downloaded, never played or not heard lately,
+- **Quick to find your way.** Dots at the edge of a long list take you to a letter, a year
+  or a month. Three filters, for what is downloaded, never played or not heard lately,
   work with search and with every order.
 - **Playback that keeps going.** Background audio, lock screen and Control
   Center controls, AirPlay, a queue you can edit, shuffle, repeat and a sleep

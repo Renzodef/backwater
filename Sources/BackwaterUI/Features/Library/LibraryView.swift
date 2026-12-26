@@ -50,6 +50,7 @@ struct LibraryView: View {
     @State private var hasListing = false
     @State private var isBuilding = false
     @State private var scroll = ScrollPosition(idType: String.self)
+    @State private var brake = ScrollBrake()
     @State private var size = CGSize.zero
     @State private var topHeight: CGFloat = 0
     @State private var isPastTop = false
@@ -116,7 +117,7 @@ struct LibraryView: View {
             .padding(.bottom, Theme.Space.section)
         }
         .scrollPosition($scroll)
-        .endButton($scroll)
+        .endButton($scroll, brake: brake)
         .task(id: hasListing) {
             if hasListing, router.startOffset > 0 { scroll.scrollTo(y: router.startOffset) }
         }
@@ -140,7 +141,7 @@ struct LibraryView: View {
         .overlay(alignment: .trailing) {
             if isPastTop, listing.stops.count > 3, listing.count > 40 {
                 JumpRail(stops: listing.stops, viewport: viewport) { stop in
-                    scroll.scrollTo(id: stop.row, anchor: UnitPoint(x: 0.5, y: barHeight / max(size.height, 1)))
+                    brake.jump { scroll.scrollTo(id: stop.row, anchor: UnitPoint(x: 0.5, y: barHeight / max(size.height, 1))) }
                 }
                 .padding(.top, barHeight + Theme.Space.standard)
                 .padding(.bottom, Theme.Space.large)

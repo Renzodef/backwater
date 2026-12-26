@@ -83,13 +83,17 @@ struct ArtistDetailView: View {
                 picture
             }
             HStack(spacing: Theme.Space.medium) {
-                Button("Play", systemImage: "play.fill") { Task { await model.play(artist: artist) } }
-                    .buttonStyle(CapsuleActionStyle(.filled))
-                Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
-                    .buttonStyle(CapsuleActionStyle(.outlined))
+                Group {
+                    Button("Play", systemImage: "play.fill") { Task { await model.play(artist: artist) } }
+                        .buttonStyle(CapsuleActionStyle(.filled))
+                    Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
+                        .buttonStyle(CapsuleActionStyle(.outlined))
+                }
+                .disabled(albums.isEmpty)
+                SiteLinks(subject: .artist(artist.name))
+                    .font(.title3)
             }
             .frame(maxWidth: 520)
-            .disabled(albums.isEmpty)
         }
         .padding(.horizontal, Theme.Space.screen)
     }

@@ -38,17 +38,17 @@ extension EnvironmentValues {
 /// The way to the top or to the end of a long page in one tap. It comes with a scroll and leaves when the page has rested.
 private struct EndButton: ViewModifier {
     @Binding var scroll: ScrollPosition
+    let brake: ScrollBrake
 
     @State private var finder: EndFinder
-    @State private var isMoving: Bool
     @State private var isAwake: Bool
     @Environment(\.keepsEndButton) private var stays
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
 
-    init(scroll: Binding<ScrollPosition>) {
+    init(scroll: Binding<ScrollPosition>, brake: ScrollBrake) {
         _scroll = scroll
+        self.brake = brake
         _finder = State(initialValue: EndFinder())
-        _isMoving = State(initialValue: false)
         _isAwake = State(initialValue: false)
     }
 
@@ -74,22 +74,23 @@ private struct EndButton: ViewModifier {
     func body(content: Content) -> some View {
         let end = isAwake || stays ? finder.end : nil
         content
+            .scrollDisabled(brake.isOn)
             .onScrollGeometryChange(for: Place.self, of: Place.init) { _, place in
                 finder.move(to: place.offset, rest: place.rest, view: place.view)
             }
             .onScrollPhaseChange { _, phase in
-                isMoving = phase != .idle
-                if isMoving { isAwake = true }
+                brake.isRunning = phase != .idle
+                if brake.isRunning { isAwake = true }
             }
-            .task(id: Rest(isMoving: isMoving, end: finder.end)) {
-                guard isAwake, !isMoving, !hasVoiceOver else { return }
+            .task(id: Rest(isMoving: brake.isRunning, end: finder.end)) {
+                guard isAwake, !brake.isRunning, !hasVoiceOver else { return }
                 try? await Task.sleep(for: .seconds(2.5))
                 if !Task.isCancelled { isAwake = false }
             }
             .overlay(alignment: .bottom) {
                 if let end {
                     Button {
-                        end.move(&scroll)
+                        brake.jump { end.move(&scroll) }
                     } label: {
                         Image(systemName: end == .top ? "arrow.up.to.line" : "arrow.down.to.line")
                             .font(.system(size: 18, weight: .semibold))
@@ -110,8 +111,8 @@ private struct EndButton: ViewModifier {
 }
 
 extension View {
-    /// Belongs right after `scrollPosition`, with the same position.
-    func endButton(_ scroll: Binding<ScrollPosition>) -> some View {
-        modifier(EndButton(scroll: scroll))
+    /// Belongs right after `scrollPosition`, with the same position. Other jumps on the page use the same brake.
+    func endButton(_ scroll: Binding<ScrollPosition>, brake: ScrollBrake) -> some View {
+        modifier(EndButton(scroll: scroll, brake: brake))
     }
 }
