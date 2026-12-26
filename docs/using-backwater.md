@@ -283,7 +283,7 @@ password have to be typed.
 | Albums | The [size of the covers](#cover-size), or a plain list. |
 | Size of the lyrics | How large the words are in the player. |
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
-| Links to other sites | The sites that the pages of artists and albums and the menu of the player lead to. See [below](#links-to-other-sites). |
+| Rate Your Music | A link on the pages of artists and albums, and in the menu of the player. See [below](#rate-your-music). |
 | Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
 | Covers and library data | A button to get every cover again, the space they may take, and a button to clear the cache, with its size. |
 
@@ -360,7 +360,7 @@ what its users listen to. You need no account there, and Backwater sends no pass
 It asks for the numbers when you open or download an
 album. It uses the answer for a month, and then asks again the next time you open
 the album. An album without any star is asked for again every time you open it. To
-ask at once, choose **Recalculate stars** in the menu of the album. Nothing else in the app talks to a service other than your server. The [privacy policy](privacy.md#popular-songs) says what is sent.
+ask at once, choose **Recalculate stars** in the menu of the album. Apart from this and the [link to Rate Your Music](#rate-your-music), the app talks only to your server. The [privacy policy](privacy.md#popular-songs) says what is sent.
 
 Without a connection you see the stars of the albums you have downloaded, and of
 those you have opened before. When you turn the switch on, albums that are already
@@ -389,43 +389,26 @@ a few seconds the first time. When more than two songs in five stay unknown, the
 album gets no stars. MusicBrainz sometimes lists one song under several recordings,
 so now and then a well-known song is missing its star.
 
-### Links to other sites
+### Rate Your Music
 
-The page of an artist or an album has the names of other sites below its buttons. Tap one
-to open the page of the artist or the album there, in your browser or in the app of the site
-if you have it. In the player the same sites are in the menu at the top right, under **Open on
-other sites**. Tick the sites you want in the settings. When there are many, swipe the names
-to the side. Without any, the line goes away.
+The page of an artist or an album has a link to [Rate Your Music](https://rateyourmusic.com)
+below its buttons, for the rating, the reviews and what to hear next. Tap it and the page
+opens over the app, so you are back as soon as you close it. In the player the link is in the
+menu at the top right, for the album and for the artist. Turn it off in the settings if you
+do not want it.
 
-| Site | Good for |
-| --- | --- |
-| [Rate Your Music](https://rateyourmusic.com) | Ratings, genres and what to hear next |
-| [Album of the Year](https://www.albumoftheyear.org) | Scores of critics and listeners |
-| [AllMusic](https://www.allmusic.com) | Reviews, biographies and credits |
-| [Discogs](https://www.discogs.com) | Editions and who played on them |
-| [Last.fm](https://www.last.fm) | What people play most, and similar artists |
-| [ListenBrainz](https://listenbrainz.org) | The same, from an open project |
-| [MusicBrainz](https://musicbrainz.org) | The identifiers and names for your tags |
-| [Metal Archives](https://www.metal-archives.com) | Metal bands, their members and records |
-| [Genius](https://genius.com) | Lyrics and what they mean |
-| [WhoSampled](https://www.whosampled.com) | Samples, covers and remixes, on the pages of artists |
-| [Wikipedia](https://www.wikipedia.org) | The story, in the language of your device |
-| [Setlist.fm](https://www.setlist.fm), [Songkick](https://www.songkick.com) | Past and coming concerts, on the pages of artists |
-| [Bandcamp](https://bandcamp.com), [Qobuz](https://www.qobuz.com) | Buying music as files for your server |
-| Apple Music, Spotify, TIDAL, Deezer, YouTube Music, YouTube, SoundCloud | Hearing what your server does not have |
+The rating itself is not shown in Backwater, because Rate Your Music does not offer it to
+other apps.
 
-Rate Your Music, Discogs and Last.fm are on at first, all others are off.
-
-The addresses come from [MusicBrainz](https://musicbrainz.org), which Backwater asks when
-you tap a link, without an account. It finds the most with the MusicBrainz identifiers in
-your files, which programs like MusicBrainz Picard write. Without them Backwater looks for
-the names. The first tap can take a few seconds. After that Backwater knows the answer for a
-month. See the [privacy policy](privacy.md#links-to-other-sites).
+The address comes from [MusicBrainz](https://musicbrainz.org), which Backwater asks when you
+tap the link, without an account. It finds the most with the MusicBrainz identifiers in your
+files, which programs like MusicBrainz Picard write. Without them Backwater looks for the
+names. The first tap can take a few seconds. After that Backwater knows the answer for a
+month. See the [privacy policy](privacy.md#rate-your-music).
 
 When MusicBrainz does not know the page, or is too busy to answer, the link opens a search
-on the site. Remarks such as "(Deluxe Edition)" are left out of it. WhoSampled, Setlist.fm and
-the albums on Last.fm are often missing there. If you know the right page, you can add it to
-MusicBrainz, and everybody gets the link.
+on the site. Remarks such as "(Deluxe Edition)" are left out of it. If you know the right
+page, you can add it to MusicBrainz, and everybody gets the link.
 
 ### Quality
 

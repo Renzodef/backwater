@@ -117,7 +117,7 @@ public struct NowPlayingView: View {
                 Divider()
                 SongMenuItems(song: song)
                 Divider()
-                SiteMenu(song: song)
+                RateYourMusicMenu(song: song)
             } label: {
                 Label("More", systemImage: "ellipsis")
             }

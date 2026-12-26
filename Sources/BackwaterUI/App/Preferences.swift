@@ -50,10 +50,10 @@ public final class Preferences {
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
     var equalizer: Equalizer { didSet { store(equalizer, "equalizer") } }
     public var evenVolume: Bool { didSet { defaults.set(evenVolume, forKey: "evenVolume") } }
-    /// Off until someone asks for it, because it is the only thing that talks to a service other than the server.
+    /// Off until someone asks for it, because opening an album is enough for it to talk to a service other than the server.
     public var popularSongs: Bool { didSet { defaults.set(popularSongs, forKey: "popularSongs") } }
-    /// The sites that the pages of artists and albums lead to.
-    public var sites: Set<MusicSite> { didSet { defaults.set(sites.map(\.rawValue).sorted(), forKey: "sites") } }
+    /// Whether the pages of artists and albums lead to that site.
+    public var rateYourMusic: Bool { didSet { defaults.set(rateYourMusic, forKey: "rateYourMusic") } }
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
     /// Seconds by song id, for songs whose words do not fit the recording. Positive values show the words earlier.
     private var lyricsOffsets: [String: Double] { didSet { defaults.set(lyricsOffsets, forKey: "lyricsOffsets") } }
@@ -90,7 +90,7 @@ public final class Preferences {
         evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
         equalizer = Self.load(defaults, "equalizer") ?? Equalizer()
         popularSongs = defaults.bool(forKey: "popularSongs")
-        sites = defaults.stringArray(forKey: "sites").map { Set($0.compactMap(MusicSite.init)) } ?? MusicSite.suggested
+        rateYourMusic = defaults.object(forKey: "rateYourMusic") as? Bool ?? true
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffsets = defaults.dictionary(forKey: "lyricsOffsets") as? [String: Double] ?? [:]
         coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard

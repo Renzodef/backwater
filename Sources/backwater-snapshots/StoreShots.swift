@@ -38,7 +38,8 @@ extension Snapshots {
              { $0.isNowPlayingPresented = true; $0.panel = .lyrics }),
             ("4-wall", ("Years of albums\nat a glance", "Anni di album\nin uno sguardo"), false, { $0.preferences.coverSize = .wall }, { $0.startOffset = 700 }),
             ("5-search", ("Search while\nyou type", "Cerca mentre\nscrivi"), false, { _ in }, { $0.requestSearch(); $0.browser.query = "ma" }),
-            ("6-album", ("Download it,\nlisten anywhere", "Scarica e ascolta\novunque"), true, { _ in }, { $0.path = [.album(album)] }),
+            // Without the link, so that the logo of another site is not on the store page.
+            ("6-album", ("Download it,\nlisten anywhere", "Scarica e ascolta\novunque"), true, { $0.preferences.rateYourMusic = false }, { $0.path = [.album(album)] }),
         ]
         for device in devices {
             let folder = output.appending(path: device.folder)

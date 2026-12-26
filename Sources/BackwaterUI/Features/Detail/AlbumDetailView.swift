@@ -227,11 +227,12 @@ struct AlbumDetailView: View {
                     .buttonStyle(CapsuleActionStyle(.outlined))
             }
             .disabled(model.playable(songs).isEmpty)
-            // The sites share this line, because the dock would cover one of their own.
+            // The link shares this line, because the dock would cover one of its own.
             HStack(spacing: Theme.Space.small) {
                 downloadControl
                     .font(.title3)
-                SiteLinks(subject: .album(current.name, artist: current.artist, id: current.musicBrainzId), fillsWidth: true)
+                RateYourMusicLink(subject: .album(current.name, artist: current.artist, id: current.musicBrainzId))
+                    .frame(maxWidth: .infinity)
                 Menu {
                     AlbumMenuItems(album: current)
                     if model.preferences.popularSongs {

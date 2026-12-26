@@ -124,8 +124,8 @@ enum Snapshots {
             BackwaterPreview.queuePlaylist(for: $0)
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
         }) { $0.isNowPlayingPresented = true; $0.panel = .queue }
-        await shot("51-all-sites-album", phone, dark: false, prepare: { $0.preferences.sites = Set(MusicSite.allCases) }) { $0.path = [.album(album)] }
-        await shot("51-all-sites-artist", phone, dark: true, prepare: { $0.preferences.sites = Set(MusicSite.allCases) }) { $0.path = [.artist(artist)] }
+        await shot("51-without-link-album", phone, dark: false, prepare: { $0.preferences.rateYourMusic = false }) { $0.path = [.album(album)] }
+        await shot("51-without-link-artist", phone, dark: true, prepare: { $0.preferences.rateYourMusic = false }) { $0.path = [.artist(artist)] }
         await shot("17-onboarding", phone, dark: false, signedOut: true) { _ in }
         await shot("18-onboarding-dark", phone, dark: true, signedOut: true) { _ in }
 

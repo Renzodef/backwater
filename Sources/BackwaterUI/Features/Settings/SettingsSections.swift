@@ -165,58 +165,14 @@ struct AppearanceSection: View {
                 Text("A star beside the most played songs of an album")
             }
             .onChange(of: preferences.popularSongs) { Task { await model.keepPopularSongs() } }
-            SitesRow(sites: $preferences.sites)
+            Toggle(isOn: $preferences.rateYourMusic) {
+                Text(verbatim: "Rate Your Music")
+                Text("A link on the pages of artists and albums, and in the menu of the player")
+            }
         } header: {
             Text("Appearance")
         } footer: {
             Text("The stars come from ListenBrainz and MusicBrainz, which are asked without an account or a password. They see your IP address and the albums you open or download.")
-        }
-    }
-}
-
-/// The sites are ticked in a menu, so that they take one line and no page of their own.
-private struct SitesRow: View {
-    @Binding var sites: Set<MusicSite>
-
-    var body: some View {
-        LabeledContent {
-            Menu {
-                ForEach(MusicSite.Kind.allCases, id: \.self) { kind in
-                    Section(kind.title) {
-                        ForEach(kind.sites, id: \.self) { site in
-                            Toggle(isOn: Binding { sites.contains(site) } set: { isOn in
-                                if isOn { sites.insert(site) } else { sites.remove(site) }
-                            }) { Text(verbatim: site.name) }
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: Theme.Space.tight) {
-                    if sites.isEmpty { Text("Off") } else { Text(sites.count, format: .number) }
-                    #if os(iOS)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                    #endif
-                }
-                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                .contentShape(.rect)
-            }
-            #if os(iOS)
-            .menuActionDismissBehavior(.disabled)
-            #endif
-            .accessibilityLabel("Links to other sites")
-        } label: {
-            Text("Links to other sites")
-            Text("On the pages of artists and albums, and in the menu of the player")
-        }
-    }
-}
-
-private extension MusicSite.Kind {
-    var title: LocalizedStringKey {
-        switch self {
-        case .knowledge: "About the music"
-        case .concerts: "Concerts"
-        case .listening: "Buy and listen"
         }
     }
 }
@@ -328,7 +284,7 @@ struct AboutLine: View {
             if let url = AppInfo.privacyURL {
                 Link("Privacy policy", destination: url)
             }
-            Text("Not affiliated with Navidrome.")
+            Text("Not affiliated with Navidrome or Rate Your Music.")
         }
         .font(.footnote)
         .frame(maxWidth: .infinity)

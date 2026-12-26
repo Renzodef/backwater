@@ -19,7 +19,7 @@ of your library. Deleting the app removes its files as well.
 ## What goes to your server
 
 Backwater sends requests to the server you type in, and nowhere else unless you
-turn on [Popular songs](#popular-songs) or open a [link to another site](#links-to-other-sites). They contain your username and the
+turn on [Popular songs](#popular-songs) or open a link to [Rate Your Music](#rate-your-music). They contain your username and the
 token, and what the feature needs: what you play, search and download, your
 playlists and your hearts. Unless you turn off **Play history** in the settings,
 Backwater also reports the songs you play.
@@ -58,23 +58,22 @@ The answers are kept on your device, with the copy of your library and with your
 downloads. After a month Backwater asks again when you open the album.
 Turn the switch off and the requests stop.
 
-## Links to other sites
+## Rate Your Music
 
-The pages of artists and albums, and the menu of the player, have links to other sites,
-such as Rate Your Music. Nothing is sent before you tap one.
+The pages of artists and albums, and the menu of the player, have a link to Rate Your
+Music. Nothing is sent before you tap it.
 
 When you do, Backwater asks [MusicBrainz](https://musicbrainz.org) for the address of the
 artist or the album on that site. The request contains the public MusicBrainz identifier
 from your files or, when there is none, the name of the artist and of the album, or of some
-albums of the artist. For Wikipedia, Backwater also asks
-[Wikidata](https://www.wikidata.org) which article belongs to them. Neither gets an
-account, your username or your server address, and Backwater sends no cookies. Like any
-website, they see your IP address, and the name and version of the app. Backwater keeps the
-answer on your device and uses it for a month.
+albums of the artist. MusicBrainz does not get an account, your username or your server
+address, and Backwater sends no cookies. Like any website, it sees your IP address, and the
+name and version of the app. Backwater keeps the answer on your device and uses it for a
+month.
 
-Then your browser, or the app of that site, opens the page. When MusicBrainz does not know
-the page, or does not answer in time, it opens a search with the name instead. What happens
-there is up to the site. The links go away when you turn off every site in the settings.
+Then the page opens in a browser. When MusicBrainz does not know it, or does not answer in
+time, a search with the name opens instead. What happens there is up to the site, and
+Backwater does not see it. The link goes away when you turn it off in the settings.
 
 ## Siri
 

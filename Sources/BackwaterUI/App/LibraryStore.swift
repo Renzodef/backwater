@@ -50,7 +50,7 @@ public final class LibraryStore {
     @ObservationIgnored private var starsDiscarded = false
     @ObservationIgnored private var flushTask: Task<Void, Never>?
     @ObservationIgnored private var keptGeneration = 0
-    @ObservationIgnored private var pageSearches: [String: Task<MusicPages?, Never>] = [:]
+    @ObservationIgnored private var pageSearches: [String: Task<URL?, Never>] = [:]
     @ObservationIgnored private var homeTask: Task<Bool, Never>?
     @ObservationIgnored private var libraryTask: Task<Bool, Never>?
 
@@ -312,19 +312,19 @@ public final class LibraryStore {
         return stored
     }
 
-    // MARK: Other sites
+    // MARK: Rate Your Music
 
-    /// Someone waits with a finger on the name.
+    /// Someone waits with a finger on the link.
     static let longestSearch: TimeInterval = 4
 
-    /// The page of the artist or album on this site, or a search there when nobody knows the page.
-    /// Asks MusicBrainz the first time, and only when a link is opened.
-    func address(of subject: MusicSite.Subject, on site: MusicSite) async -> URL? {
-        let search = site.address(of: subject)
+    /// The page of the artist or album, or a search on the site when nobody knows the page.
+    /// Asks MusicBrainz the first time, and only when the link is opened.
+    func rateYourMusicPage(of subject: RateYourMusic.Subject) async -> URL? {
+        let search = RateYourMusic.search(for: subject)
         guard !isOffline() else { return search }
         let (first, answer) = AsyncStream.makeStream(of: URL?.self)
         // Goes on when it takes too long, so that the next tap finds the page.
-        Task { answer.yield(await page(of: subject, on: site)) }
+        Task { answer.yield(await knownPage(of: subject)) }
         let limit = Task {
             try? await Task.sleep(for: .seconds(Self.longestSearch))
             answer.yield(nil)
@@ -334,33 +334,21 @@ public final class LibraryStore {
         return search
     }
 
-    private func page(of subject: MusicSite.Subject, on site: MusicSite) async -> URL? {
+    private func knownPage(of subject: RateYourMusic.Subject) async -> URL? {
         let key = switch subject {
-        case .artist(let name, let id, _): "pages.artist.\(id.flatMap { $0.isEmpty ? nil : $0 } ?? name)"
-        case .album(let name, let artist, let id): "pages.album.\(id.flatMap { $0.isEmpty ? nil : $0 } ?? "\(artist ?? "").\(name)")"
+        case .artist(let name, let id, _): "rateYourMusic.artist.\(id.flatMap { $0.isEmpty ? nil : $0 } ?? name)"
+        case .album(let name, let artist, let id): "rateYourMusic.album.\(id.flatMap { $0.isEmpty ? nil : $0 } ?? "\(artist ?? "").\(name)")"
         }
-        let earlier = pageSearches[key]
-        let search = Task { [cache, listenBrainz] in
-            // A second tap waits for the answer to the first, and then finds it in the cache.
-            _ = await earlier?.value
-            let stored = await cache.value(MusicPages.self, for: key).flatMap { $0.isFresh() ? $0 : nil }
-            var pages = stored
-            if pages == nil { pages = await listenBrainz.pages(of: subject) }
-            if let first = pages, !first.isComplete, site.page(of: subject, in: first) == nil {
-                pages = await listenBrainz.withAllEditions(first) ?? first
-            }
-            if let pages, pages != stored { await cache.store(pages, for: key) }
-            return pages
+        // A second tap waits for the answer to the first.
+        let search = pageSearches[key] ?? Task { [cache, listenBrainz] in
+            if let stored = await cache.value(RateYourMusic.Page.self, for: key), stored.isFresh() { return stored.url }
+            guard let page = await listenBrainz.page(of: subject) else { return nil }
+            await cache.store(page, for: key)
+            return page.url
         }
         pageSearches[key] = search
-        let pages = await search.value
-        if pageSearches[key] == search { pageSearches[key] = nil }
-        guard let pages else { return nil }
-        switch site.page(of: subject, in: pages) {
-        case .known(let url): return url
-        case .toCheck(let url): return await listenBrainz.destination(of: url).flatMap { site.owns($0) ? $0 : nil }
-        case nil: return nil
-        }
+        defer { pageSearches[key] = nil }
+        return await search.value
     }
 
     public func artistDetail(id: String) async throws -> ArtistDetail {

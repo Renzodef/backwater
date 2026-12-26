@@ -120,7 +120,7 @@ public enum PopularSongs {
 
 /// Asks ListenBrainz how often songs are played. It gets their identifiers, or their names when they have none,
 /// and nothing about the user or the server. MusicBrainz, its sister service, helps with albums it does not recognize,
-/// and knows the pages of artists and albums on other sites.
+/// and knows the pages of artists and albums on Rate Your Music.
 public actor ListenBrainz {
     static let batchSize = 200
     static let refusalPause: TimeInterval = 3600

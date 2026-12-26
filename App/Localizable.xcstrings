@@ -1549,12 +1549,12 @@
         }
       }
     },
-    "Not affiliated with Navidrome.": {
+    "Not affiliated with Navidrome or Rate Your Music.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non affiliata a Navidrome."
+            "value": "Non affiliata a Navidrome né a Rate Your Music."
           }
         }
       }
@@ -3525,72 +3525,22 @@
         }
       }
     },
-    "About the music": {
+    "A link on the pages of artists and albums, and in the menu of the player": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sulla musica"
+            "value": "Un collegamento nelle pagine di artisti e album e nel menu del player"
           }
         }
       }
     },
-    "Concerts": {
+    "Open on Rate Your Music": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Concerti"
-          }
-        }
-      }
-    },
-    "Buy and listen": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprare e ascoltare"
-          }
-        }
-      }
-    },
-    "Links to other sites": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Collegamenti ad altri siti"
-          }
-        }
-      }
-    },
-    "On the pages of artists and albums, and in the menu of the player": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nelle pagine di artisti e album e nel menu del player"
-          }
-        }
-      }
-    },
-    "Open on %@": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri su %@"
-          }
-        }
-      }
-    },
-    "Open on other sites": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri su altri siti"
+            "value": "Apri su Rate Your Music"
           }
         }
       }

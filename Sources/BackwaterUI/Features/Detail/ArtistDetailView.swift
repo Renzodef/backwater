@@ -97,7 +97,9 @@ struct ArtistDetailView: View {
                 .disabled(albums.isEmpty)
             }
             .frame(maxWidth: 520)
-            SiteLinks(subject: .artist(artist.name, id: musicBrainzId ?? artist.musicBrainzId, albums: albums.map(\.name)))
+            RateYourMusicLink(subject: .artist(artist.name, id: musicBrainzId ?? artist.musicBrainzId, albums: albums.map(\.name)))
+                // The room for a finger is part of the gap around it.
+                .padding(.vertical, -Theme.Space.small)
         }
         .padding(.horizontal, Theme.Space.screen)
     }
