@@ -10,7 +10,7 @@ This is still a test version. It has been tested by programs more than by people
 
 ## Getting it
 
-Take the package for your system from the [test version 1.1.0](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.1.0).
+Take the package for your system from the [test version 1.2.0](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.2.0).
 There is no store page yet.
 
 | System | Package | How |

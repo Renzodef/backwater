@@ -102,7 +102,7 @@ No server at hand? Tap **Try the public demo server** on the first screen.
 There is also a Backwater for Android phones, Windows and Linux, made from one
 Kotlin project in the folder [`multiplatform`](multiplatform). It has the same
 screens, songs without gaps, the equalizer, lyrics and downloads. Get the
-[test version](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.1.0),
+[test version](https://github.com/Renzodef/backwater/releases/tag/multiplatform-v1.2.0),
 and read [this page](docs/multiplatform.md) for what is missing and how to build it.
 
 ## Documentation
