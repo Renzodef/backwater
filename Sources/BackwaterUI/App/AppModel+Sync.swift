@@ -157,32 +157,4 @@ extension AppModel {
         favoriteDownloads = updated
         Task { try? await favoritesStore.save(updated) }
     }
-
-    // MARK: Account
-
-    /// Moves to a new address or password without signing out, so downloads stay. An empty password keeps the current one.
-    public func updateAccount(remote: String, local: String, password: String) async throws {
-        guard let profile, let credentials else { throw SubsonicError.wrongCredentials }
-        let updated = try newProfile(id: profile.id, remote: remote, local: local, username: profile.username)
-        let newCredentials = password.isEmpty ? credentials : SubsonicCredentials(username: profile.username, password: password)
-        let reached = try await reach(updated, credentials: newCredentials)
-        guard self.profile?.id == profile.id else { return }
-        try await profileStore.save(updated)
-        if !password.isEmpty, let data = try? JSONEncoder().encode(newCredentials) {
-            secrets.write(data, account: updated.id.uuidString)
-        }
-        if updated.remoteURL != profile.remoteURL || updated.localURL != profile.localURL {
-            favoriteDownloads.releaseAll()
-            try? await favoritesStore.save(favoriteDownloads)
-        }
-        probeGeneration += 1
-        self.profile = updated
-        self.credentials = newCredentials
-        preferences.forgetConversion()
-        await activate(url: reached, credentials: newCredentials)
-        isReachable = true
-        isSignInRefused = false
-        downloads.restart()
-        Task { await syncAgain() }
-    }
 }

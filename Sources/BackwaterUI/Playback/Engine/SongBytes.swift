@@ -52,7 +52,7 @@ final class StreamedSong: NSObject, SongBytes, URLSessionDataDelegate, @unchecke
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpMaximumConnectionsPerHost = 4
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: RedirectGuard(), delegateQueue: nil)
     }()
 
     /// Bytes to wait for on the open connection before asking for a later part directly.
@@ -144,7 +144,7 @@ final class StreamedSong: NSObject, SongBytes, URLSessionDataDelegate, @unchecke
     }
 
     private func connect(at position: Int64) {
-        var request = URLRequest(url: url)
+        var request = ServerGate.request(for: url)
         if position > 0 { request.setValue("bytes=\(position)-", forHTTPHeaderField: "Range") }
         place = position
         hasFailed = false

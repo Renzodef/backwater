@@ -67,9 +67,9 @@ public final class DownloadManager {
         return fresh
     }
 
-    @ObservationIgnored private let paths: AppPaths
-    @ObservationIgnored private let indexStore: JSONFileStore<DownloadIndex>
-    @ObservationIgnored private let jobStore: JSONFileStore<[String: DownloadJob]>
+    @ObservationIgnored private var paths: AppPaths
+    @ObservationIgnored private var indexStore: JSONFileStore<DownloadIndex>
+    @ObservationIgnored private var jobStore: JSONFileStore<[String: DownloadJob]>
     @ObservationIgnored private var jobs: [String: DownloadJob] = [:]
     @ObservationIgnored private var tasks: [String: URLSessionDownloadTask] = [:]
     @ObservationIgnored private var session: URLSession?
@@ -97,6 +97,26 @@ public final class DownloadManager {
         for id in jobs.keys where tasks[id] == nil && !index.contains(id) {
             failed.insert(id)
         }
+    }
+
+    /// Moves to the music of another server. What is still on its way starts again when its own server comes back.
+    func open(_ place: AppPaths) async {
+        if place != paths {
+            let running = tasks.values
+            tasks = [:]
+            progress = [:]
+            running.forEach { $0.cancel() }
+        }
+        await saveTask?.value
+        await saveJobsTask?.value
+        if place != paths {
+            jobs = [:]
+            failed = []
+            paths = place
+            indexStore = JSONFileStore(url: place.downloadIndex)
+            jobStore = JSONFileStore(url: place.downloadJobs)
+        }
+        await load()
     }
 
     private func makeSession() -> URLSession {
@@ -173,7 +193,7 @@ public final class DownloadManager {
             }
             failed.remove(song.id)
             jobs[song.id] = DownloadJob(song: song, fileExtension: request.fileExtension, isConverted: request.isConverted)
-            var urlRequest = URLRequest(url: request.url)
+            var urlRequest = ServerGate.request(for: request.url)
             urlRequest.allowsCellularAccess = allowsCellular
             let task = session.downloadTask(with: urlRequest)
             task.taskDescription = song.id
@@ -364,6 +384,11 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
 
     init(manager: DownloadManager) {
         self.manager = manager
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        ServerGate.redirected(request, from: response.url)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,

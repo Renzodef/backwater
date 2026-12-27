@@ -91,14 +91,15 @@ public struct LoadedArtwork: @unchecked Sendable {
 public actor ArtworkLoader {
     public typealias URLProvider = @Sendable (String, Int) -> URL?
 
-    private let cacheDirectory: URL
-    private let pinnedDirectory: URL
+    private var cacheDirectory: URL
+    private var pinnedDirectory: URL
     private let session: URLSession
     private var urlProvider: URLProvider?
     private nonisolated(unsafe) let memory = NSCache<NSString, Box>()
     private var inFlight: [String: Task<LoadedArtwork?, Never>] = [:]
     private var epoch = 0
-    private var limit: Int64?
+    /// Covers of downloaded music are kept apart and do not count.
+    private static let limit: Int64 = 500_000_000
     private var writtenSinceTrim: Int64 = 0
     /// Covers whose downloads were removed, so a request that is still running does not write them again.
     private var unpinned: Set<String> = []
@@ -127,28 +128,33 @@ public actor ArtworkLoader {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         // A server that does not answer must not hold up the other covers for long.
         configuration.timeoutIntervalForRequest = 15
-        return URLSession(configuration: configuration)
+        return URLSession(configuration: configuration, delegate: RedirectGuard(), delegateQueue: nil)
+    }
+
+    /// Two servers can use the same name for different covers, so each has its own folders.
+    func open(cache: URL, pinned: URL) {
+        guard cache != cacheDirectory || pinned != pinnedDirectory else { return }
+        epoch += 1
+        inFlight.removeAll()
+        memory.removeAllObjects()
+        unpinned.removeAll()
+        cacheDirectory = cache
+        pinnedDirectory = pinned
     }
 
     public func setURLProvider(_ provider: URLProvider?) {
         urlProvider = provider
     }
 
-    /// Nil means no limit. Covers of downloaded music are kept apart and do not count.
-    public func setLimit(_ limit: Int64?) {
-        self.limit = limit
-        trim()
-    }
-
-    private func trim() {
+    /// Deletes the covers that were not seen for the longest time when there are too many.
+    public func trim() {
         writtenSinceTrim = 0
-        guard let limit else { return }
-        CacheTrimmer.trim(cacheDirectory, limit: limit)
+        CacheTrimmer.trim(cacheDirectory, limit: Self.limit)
     }
 
     private func wrote(_ bytes: Int64) {
         writtenSinceTrim += bytes
-        if let limit, writtenSinceTrim > limit / 20 { trim() }
+        if writtenSinceTrim > Self.limit / 20 { trim() }
     }
 
     /// Nil when there is no such cover or no connection.
@@ -164,7 +170,7 @@ public actor ArtworkLoader {
         }
         for pause in [0, 1, 2, 4] {
             if pause > 0 { try? await Task.sleep(for: .seconds(pause)) }
-            guard let url = urlProvider?(id, size.rawValue), let (data, response) = try? await session.data(from: url),
+            guard let url = urlProvider?(id, size.rawValue), let (data, response) = try? await session.data(for: ServerGate.request(for: url)),
                   let status = (response as? HTTPURLResponse)?.statusCode else { return nil }
             if status == 200 { return data }
             guard Self.busyStatuses.contains(status) else { return nil }
@@ -257,11 +263,12 @@ public actor ArtworkLoader {
     }
 
     private func fetchPinned(_ id: String) async -> Bool {
+        let folder = pinnedDirectory
         guard let data = await fetch(id, .large),
               Self.decode(data: data, maxPixel: ArtworkSize.thumbnail.rawValue) != nil else { return false }
-        guard !unpinned.contains(id) else { return true }
-        try? FileManager.default.createDirectory(at: pinnedDirectory, withIntermediateDirectories: true)
-        return (try? data.write(to: pinnedDirectory.appending(path: Self.fileName(id, .large)), options: .atomic)) != nil
+        guard !unpinned.contains(id), folder == pinnedDirectory else { return true }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return (try? data.write(to: folder.appending(path: Self.fileName(id, .large)), options: .atomic)) != nil
     }
 
     private static func markUsed(_ file: URL) {

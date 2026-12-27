@@ -17,6 +17,9 @@ public final class WatchPlayer {
 
     @ObservationIgnored var file: (Song) -> URL? = { _ in nil }
     @ObservationIgnored var cover: (Song) async -> CGImage? = { _ in nil }
+    /// A song was heard, at least for the most part.
+    @ObservationIgnored var played: (Song) -> Void = { _ in }
+    @ObservationIgnored private var counted: UUID?
     @ObservationIgnored private let engine = AVQueuePlayer()
     /// The songs handed to the engine: the current one, then the next one so that there is no gap between them.
     @ObservationIgnored private var loaded: [(item: AVPlayerItem, id: UUID)] = []
@@ -39,6 +42,7 @@ public final class WatchPlayer {
     public func play(_ songs: [Song], startAt index: Int = 0, shuffled: Bool = false) {
         let ready = songs.filter { file($0) != nil }
         guard !ready.isEmpty else { return }
+        countIfHeard()
         let first = songs.indices.contains(index) ? ready.firstIndex { $0.id == songs[index].id } ?? 0 : 0
         queue.replace(with: ready, startAt: shuffled ? Int.random(in: ready.indices) : first, shuffled: shuffled)
         load()
@@ -56,17 +60,20 @@ public final class WatchPlayer {
     }
 
     public func pause() {
+        countIfHeard()
         starting?.cancel()
         engine.pause()
     }
 
     public func next() {
+        countIfHeard()
         guard queue.advance() != nil else { return }
         load()
         start()
     }
 
     public func previous() {
+        countIfHeard()
         if time < 3 { queue.goBack() }
         load()
         start()
@@ -79,6 +86,7 @@ public final class WatchPlayer {
     }
 
     func stop() {
+        countIfHeard()
         starting?.cancel()
         engine.pause()
         engine.removeAllItems()
@@ -92,9 +100,24 @@ public final class WatchPlayer {
         if let current, file(current) == nil { stop() }
     }
 
+    // MARK: Plays
+
+    /// The same rule as on the iPhone: half of the song, or four minutes of a long one.
+    private func countIfHeard() {
+        guard let entry = queue.current, loaded.first?.id == entry.id, engine.currentItem != nil else { return }
+        if time >= min(240, max(Double(entry.song.duration ?? 0) / 2, 15)) { count(entry) }
+    }
+
+    private func count(_ entry: QueueItem?) {
+        guard let entry, counted != entry.id else { return }
+        counted = entry.id
+        played(entry.song)
+    }
+
     // MARK: Engine
 
     private func load() {
+        counted = nil
         engine.pause()
         engine.removeAllItems()
         loaded = []
@@ -112,6 +135,8 @@ public final class WatchPlayer {
     /// The engine went on to the next song by itself, or it has none left.
     private func itemChanged() {
         guard let playing = engine.currentItem else {
+            if let last = loaded.first, last.id == queue.current?.id { count(queue.current) }
+            counted = nil
             loaded = []
             engine.pause()
             isPlaying = false
@@ -119,6 +144,8 @@ public final class WatchPlayer {
             return
         }
         guard let index = loaded.firstIndex(where: { $0.item === playing }), index > 0 else { return describe() }
+        count(queue.current)
+        counted = nil
         loaded.removeFirst(index)
         queue.jump(to: loaded[0].id)
         append(queue.nextAutomatic)

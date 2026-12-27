@@ -44,9 +44,19 @@ final class FakeServer: @unchecked Sendable {
         /// How many of the next cover requests are refused.
         var coversToRefuse = 0
         var openCovers = 0
+        /// Like a gate that only lets through who knows this header. Everyone else gets a page to sign in.
+        var gate: (name: String, value: String)?
+        /// Sends everything on to another server.
+        var movedTo: String?
+        /// The headers of the last request, in small letters.
+        var lastHeaders: [String: String] = [:]
         /// Endpoints that drop the connection.
         var broken: Set<String> = []
         var requests: [String: Int] = [:]
+        /// What goes with every song. Like a server without such an answer when nil.
+        var similarSongs: [String]? = []
+        /// What was asked for, by endpoint.
+        var questions: [String: [[String: String]]] = [:]
         /// The queue that some device saved last.
         var savedQueue: (ids: [String], current: String, position: Int, client: String)?
     }
@@ -84,6 +94,9 @@ final class FakeServer: @unchecked Sendable {
     func update(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
     var savedPosition: Int { lock.withLock { state.savedQueue?.position ?? -1 } }
     var savedClient: String { lock.withLock { state.savedQueue?.client ?? "" } }
+    /// The value of one parameter in every request so far.
+    func asked(_ endpoint: String, _ name: String = "id") -> [String] { lock.withLock { (state.questions[endpoint] ?? []).compactMap { $0[name] } } }
+    var lastHeaders: [String: String] { lock.withLock { state.lastHeaders } }
     func count(_ endpoint: String) -> Int { lock.withLock { state.requests[endpoint] ?? 0 } }
 
     private func serve(_ connection: NWConnection) {
@@ -96,8 +109,14 @@ final class FakeServer: @unchecked Sendable {
             let ids = (parts.queryItems ?? []).filter { $0.name == "id" }.compactMap(\.value)
             let endpoint = parts.path.replacingOccurrences(of: "/rest/", with: "")
             let isCover = endpoint == "getCoverArt"
+            let headers = Dictionary(lines.dropFirst().compactMap { line -> (String, String)? in
+                let parts = line.split(separator: ":", maxSplits: 1)
+                return parts.count == 2 ? (parts[0].lowercased(), parts[1].trimmingCharacters(in: .whitespaces)) : nil
+            }) { first, _ in first }
             let (snapshot, isRefused) = lock.withLock {
                 self.state.requests[endpoint, default: 0] += 1
+                self.state.questions[endpoint, default: []].append(query)
+                self.state.lastHeaders = headers
                 guard isCover else { return (self.state, false) }
                 self.state.openCovers += 1
                 let isRefused = self.state.openCovers > self.state.coverLimit || self.state.coversToRefuse > 0
@@ -110,6 +129,8 @@ final class FakeServer: @unchecked Sendable {
             }
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
+            if let gate = snapshot.gate, headers[gate.name.lowercased()] != gate.value { (type, body) = ("text/html", Data("<html>Sign in</html>".utf8)) }
+            if let place = snapshot.movedTo { status = "302 Found\r\nLocation: \(place)\(target)" }
             if isRefused || (snapshot.isBusyConverting && endpoint == "stream" && query["format"] == "mp3") { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
             let isPlain = endpoint == "stream" && snapshot.sendsWhileConverting
             if !isPlain, let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
@@ -173,6 +194,7 @@ final class FakeServer: @unchecked Sendable {
             var artist: [String: Any] = ["id": "ar1", "name": "Artist", "albumCount": 2]
             artist["coverArt"] = state.artistCover
             return json(["artists": ["index": [["name": "A", "artist": [artist]]]]])
+        case "getArtist": return json(["artist": ["id": "ar1", "name": "Artist", "album": state.albums.map(album)]])
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
         case "getAlbum": return json(["album": album(id).merging(["song": (1...state.songsPerAlbum).map { number in
                 song(id + "\(number)", seconds: state.songSeconds)
@@ -187,6 +209,9 @@ final class FakeServer: @unchecked Sendable {
             let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
             return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
         case "getRandomSongs": return json(["randomSongs": ["song": [song("a11")]]])
+        case "getSimilarSongs":
+            guard let songs = state.similarSongs else { return json(["status": "failed", "error": ["code": 0, "message": "Not implemented"]]) }
+            return json(["similarSongs": ["song": songs.map { song($0, seconds: state.songSeconds) }]])
         case "getPlayQueue":
             guard let saved = state.savedQueue else { return json([:]) }
             return json(["playQueue": ["entry": saved.ids.map { song($0, seconds: state.songSeconds) }, "current": saved.current, "position": saved.position,

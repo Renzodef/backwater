@@ -30,7 +30,8 @@ with no account, no analytics and no service in the middle.
 
 - **Your server, two ways in.** Connect over HTTPS from anywhere and add a
   second address for your home network. Backwater tries the home address first,
-  so playback stays on your own network when you are there.
+  so playback stays on your own network when you are there. Several servers, and
+  servers behind Cloudflare Access, work too.
 - **One screen, no tabs.** Your albums, artists and playlists, with search always
   at the bottom. When your server keeps a play history, what you play most sits on
   top. Pinch to go from a few large covers to a wall of them, divided by month.
@@ -39,7 +40,8 @@ with no account, no analytics and no service in the middle.
   work with search and with every order.
 - **Playback that keeps going.** Background audio, lock screen and Control
   Center controls, AirPlay, a queue you can edit, shuffle, repeat and a sleep
-  timer. The next songs are fetched ahead, so a tunnel does not stop the music.
+  timer. The next songs are fetched ahead, so a tunnel does not stop the music. When
+  the queue ends, similar music follows, or start a radio from any song.
 - **No gaps, and your sound.** One song runs into the next at the exact sample, so a
   live album stays in one piece. A ten-band equalizer and even volume are there if
   you want them.
@@ -47,8 +49,8 @@ with no account, no analytics and no service in the middle.
   from the same second. The queue travels through your own server.
 - **Siri, a widget and Apple Watch.** Ask Siri for an artist, start the music from
   the Home Screen, or leave the iPhone at home with an album on your wrist.
-- **Lyrics that follow the song.** Synced lyrics scroll line by line when your
-  server has timings. Tap a line to jump to it, and adjust the timing if your
+- **Lyrics that follow the song.** Synced lyrics scroll line by line, or fill word by
+  word, when your server has timings. Tap a line to jump to it, and adjust the timing if your
   headphones or your car run late.
 - **Stars for popular songs.** If you like, a small star marks the songs of an
   album that people play most, with open data from ListenBrainz.

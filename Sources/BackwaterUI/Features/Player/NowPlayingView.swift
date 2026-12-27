@@ -448,12 +448,16 @@ struct LyricLineView: View {
     }
 
     private var text: some View {
-        Text(verbatim: line.text)
+        words
             .font(.system(style, design: .serif, weight: .medium))
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(opacity)
             .animation(Theme.Motion.settle, value: phase)
             .contentShape(.rect)
+    }
+
+    @ViewBuilder private var words: some View {
+        if phase == .current, line.words != nil { SungLine(line: line) } else { Text(verbatim: line.text) }
     }
 }

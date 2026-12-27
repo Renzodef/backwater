@@ -351,6 +351,26 @@
         }
       }
     },
+    "Add a proxy header": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi un’intestazione per il proxy"
+          }
+        }
+      }
+    },
+    "Add another server": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi un altro server"
+          }
+        }
+      }
+    },
     "Add music to your Navidrome server and it will appear here.": {
       "localizations": {
         "it": {
@@ -483,6 +503,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Consenti a Backwater il microfono e il riconoscimento vocale nelle impostazioni dell’iPhone."
+          }
+        }
+      }
+    },
+    "Another server": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un altro server"
           }
         }
       }
@@ -937,12 +967,12 @@
         }
       }
     },
-    "Downloads on this device are removed. Nothing changes on your server.": {
+    "Each server keeps its own downloads and its own queue.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I download su questo dispositivo vengono rimossi. Sul server non cambia nulla."
+            "value": "Ogni server ha i suoi download e la sua coda."
           }
         }
       }
@@ -1077,6 +1107,16 @@
         }
       }
     },
+    "Header": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intestazione"
+          }
+        }
+      }
+    },
     "High (320 kbps)": {
       "localizations": {
         "it": {
@@ -1149,6 +1189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vai a"
+          }
+        }
+      }
+    },
+    "Keep playing similar music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua con musica simile"
           }
         }
       }
@@ -1233,12 +1283,12 @@
         }
       }
     },
-    "Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.": {
+    "Leave the password empty to keep the current one. Your downloads stay.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lascia vuota la password per tenere quella attuale. I download restano. Per un altro utente o un altro server, esci prima."
+            "value": "Lascia vuota la password per tenere quella attuale. I download restano."
           }
         }
       }
@@ -1503,16 +1553,6 @@
         }
       }
     },
-    "No limit": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun limite"
-          }
-        }
-      }
-    },
     "No lyrics": {
       "localizations": {
         "it": {
@@ -1761,6 +1801,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uno"
+          }
+        }
+      }
+    },
+    "Only for a server behind Cloudflare Access or a similar gate. Headers go to the server address, never to the home network address.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo per un server dietro Cloudflare Access o un filtro simile. Le intestazioni vanno all’indirizzo del server, mai a quello della rete di casa."
           }
         }
       }
@@ -2291,6 +2341,16 @@
         }
       }
     },
+    "Remove header": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi intestazione"
+          }
+        }
+      }
+    },
     "Removes this filter": {
       "localizations": {
         "it": {
@@ -2563,6 +2623,26 @@
         }
       }
     },
+    "Similar music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musica simile"
+          }
+        }
+      }
+    },
+    "Similar music follows": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segue musica simile"
+          }
+        }
+      }
+    },
     "Size of the lyrics": {
       "localizations": {
         "it": {
@@ -2703,16 +2783,6 @@
         }
       }
     },
-    "Space for covers": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spazio per le copertine"
-          }
-        }
-      }
-    },
     "Standard": {
       "localizations": {
         "it": {
@@ -2773,6 +2843,16 @@
         }
       }
     },
+    "Start radio": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avvia radio"
+          }
+        }
+      }
+    },
     "Stop listening": {
       "localizations": {
         "en": {
@@ -2785,6 +2865,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Smetti di ascoltare"
+          }
+        }
+      }
+    },
+    "Switch to %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passa a %@"
           }
         }
       }
@@ -2815,6 +2905,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tocca il cuore di una canzone e la trovi qui."
+          }
+        }
+      }
+    },
+    "The downloads from this server are removed from the device. Nothing changes on the server.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I download di questo server vengono rimossi dal dispositivo. Sul server non cambia nulla."
           }
         }
       }
@@ -2939,12 +3039,12 @@
         }
       }
     },
-    "This address does not answer like a Navidrome server.": {
+    "This address does not answer like a Navidrome server. If a sign-in page stands in front of it, add a proxy header.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo indirizzo non risponde come un server Navidrome."
+            "value": "Questo indirizzo non risponde come un server Navidrome. Se davanti c’è una pagina di accesso, aggiungi un’intestazione per il proxy."
           }
         }
       }
@@ -3095,6 +3195,16 @@
         }
       }
     },
+    "Value": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valore"
+          }
+        }
+      }
+    },
     "Voice": {
       "localizations": {
         "it": {
@@ -3197,6 +3307,16 @@
         }
       }
     },
+    "When the queue ends, similar songs follow": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando la coda finisce, seguono canzoni simili"
+          }
+        }
+      }
+    },
     "Wrong username or password.": {
       "localizations": {
         "it": {
@@ -3213,6 +3333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anno"
+          }
+        }
+      }
+    },
+    "You are already signed in to this server.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai già effettuato l’accesso a questo server."
           }
         }
       }

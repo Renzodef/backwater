@@ -175,6 +175,7 @@ struct ArtistMenuItems: View {
         Button("Play", systemImage: "play") { Task { await model.play(artist: artist) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
         QueueButtons { await model.songs(of: artist) }
+        RadioButton { await model.startRadio(from: artist) }
     }
 }
 

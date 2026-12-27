@@ -86,10 +86,13 @@ enum Snapshots {
         await shot("13-now-playing", phone, dark: false) { $0.isNowPlayingPresented = true }
         await shot("13-now-playing-small", CGSize(width: 375, height: 667), dark: false) { $0.isNowPlayingPresented = true }
         await shot("14-lyrics", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
+        await shot("14-lyrics-words", phone, dark: false, prepare: BackwaterPreview.timeWords) { $0.isNowPlayingPresented = true; $0.panel = .lyrics }
         await shot("43-align-lyrics", phone, dark: false, prepare: { model in
             if let song = model.player.currentSong { model.setLyricsOffset(0.3, for: song) }
         }) { $0.isNowPlayingPresented = true; $0.panel = .lyrics; $0.isAligningLyrics = true }
         await shot("15-queue", phone, dark: false) { $0.isNowPlayingPresented = true; $0.panel = .queue }
+        await shot("15-queue-similar", phone, dark: false, prepare: BackwaterPreview.suggestMusic) { $0.isNowPlayingPresented = true; $0.panel = .queue }
+        await shot("15-queue-radio", phone, dark: true, prepare: BackwaterPreview.startRadio) { $0.isNowPlayingPresented = true; $0.panel = .queue }
         await shot("24-queue-edit", phone, dark: false, prepare: { model = $0 }) {
             $0.isNowPlayingPresented = true
             $0.panel = .queue
@@ -115,6 +118,9 @@ enum Snapshots {
         await shot("46-end-results", phone, dark: false, showsEnd: true) { $0.requestSearch(); $0.browser.query = "a" }
         await shot("16-settings-original", CGSize(width: 460, height: 1000), dark: false, content: .settings, prepare: { $0.preferences.serverConverts = false }) { _ in }
         await shot("19-account", phone, dark: true, content: .account) { _ in }
+        await shot("19-account-gate", CGSize(width: 460, height: 1000), dark: false, content: .account, prepare: BackwaterPreview.addServer) { _ in }
+        await shot("16-settings-servers", CGSize(width: 460, height: 1560), dark: false, content: .settings, prepare: BackwaterPreview.addServer) { _ in }
+        await shot("17-onboarding-another", phone, dark: false, content: .addServer) { _ in }
         await shot("20-sleep-timer", phone, dark: false, prepare: {
             $0.player.setSleepTimer(.at(Date(timeIntervalSinceNow: 1500)))
             $0.preferences.lyricsSize = .extraLarge
@@ -144,6 +150,7 @@ enum Snapshots {
         case root
         case settings
         case account
+        case addServer
         case picture(id: String, name: String)
     }
 
@@ -170,6 +177,8 @@ enum Snapshots {
             view = AnyView(SettingsView().environment(model).environment(router).tint(Theme.accent))
         case .account:
             view = AnyView(NavigationStack { AccountEditor() }.environment(model).environment(router).tint(Theme.accent))
+        case .addServer:
+            view = AnyView(BackwaterPreview.onboardingForAnotherServer.environment(model).tint(Theme.accent))
         case .picture(let id, let name):
             view = AnyView(PictureViewer(id: id, name: name).environment(model))
         }

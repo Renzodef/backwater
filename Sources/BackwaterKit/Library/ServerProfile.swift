@@ -5,6 +5,8 @@ public struct ServerProfile: Codable, Hashable, Sendable, Identifiable {
     public var remoteURL: URL?
     public var localURL: URL?
     public var username: String
+    /// Where its music and its queue are kept on this device. The first server has no folder of its own.
+    public var folder: String?
 
     public init(id: UUID = UUID(), remoteURL: URL?, localURL: URL?, username: String) {
         self.id = id

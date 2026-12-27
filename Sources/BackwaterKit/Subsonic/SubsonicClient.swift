@@ -56,7 +56,7 @@ public struct SubsonicClient: Sendable {
     private let transport: any HTTPTransport
 
     public init(baseURL: URL, credentials: SubsonicCredentials,
-                clientName: String = "Backwater", transport: any HTTPTransport = URLSession.shared) {
+                clientName: String = "Backwater", transport: any HTTPTransport = URLSession.server) {
         self.baseURL = baseURL
         self.credentials = credentials
         self.clientName = clientName
@@ -94,7 +94,7 @@ public struct SubsonicClient: Sendable {
     func send<Body: Decodable>(_ endpoint: String, _ query: [URLQueryItem] = [],
                               as type: Body.Type = EmptyBody.self,
                               timeout: TimeInterval = 30) async throws -> Envelope<Body>.Response {
-        var request = URLRequest(url: url(endpoint, query))
+        var request = ServerGate.request(for: url(endpoint, query))
         request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let data: Data
@@ -122,7 +122,7 @@ public struct SubsonicClient: Sendable {
         return envelope.response
     }
 
-    private func body<Body: Decodable>(_ endpoint: String, _ query: [URLQueryItem] = [], as type: Body.Type) async throws -> Body {
+    func body<Body: Decodable>(_ endpoint: String, _ query: [URLQueryItem] = [], as type: Body.Type) async throws -> Body {
         guard let body = try await send(endpoint, query, as: type).body else { throw SubsonicError.notSubsonic }
         return body
     }
@@ -178,8 +178,9 @@ public struct SubsonicClient: Sendable {
         return result
     }
 
-    public func randomSongs(count: Int = 50) async throws -> [Song] {
-        try await body("getRandomSongs", [URLQueryItem(name: "size", value: String(count))], as: RandomSongsBody.self).randomSongs.song
+    public func randomSongs(count: Int = 50, genre: String? = nil) async throws -> [Song] {
+        let query = [URLQueryItem(name: "size", value: String(count))] + (genre.map { [URLQueryItem(name: "genre", value: $0)] } ?? [])
+        return try await body("getRandomSongs", query, as: RandomSongsBody.self).randomSongs.song
     }
 
     public func search(_ text: String, artistCount: Int = 8, albumCount: Int = 12, songCount: Int = 30) async throws -> SearchResults {
@@ -241,8 +242,9 @@ public struct SubsonicClient: Sendable {
     // MARK: Lyrics
 
     public func lyrics(songID: String) async throws -> Lyrics? {
-        let list = try await send("getLyricsBySongId", [URLQueryItem(name: "id", value: songID)], as: LyricsBody.self)
-            .body?.lyricsList?.structuredLyrics ?? []
+        // Older servers do not know "enhanced" and answer without the times of the words.
+        let list = try await send("getLyricsBySongId", [URLQueryItem(name: "id", value: songID), URLQueryItem(name: "enhanced", value: "true")], as: LyricsBody.self)
+            .body?.lyricsList?.structuredLyrics.filter { $0.kind == nil || $0.kind == "main" } ?? []
         let chosen = list.first(where: { $0.synced == true && !$0.line.isEmpty }) ?? list.first(where: { !$0.line.isEmpty })
         guard let chosen else { return nil }
         return Lyrics(structured: chosen)

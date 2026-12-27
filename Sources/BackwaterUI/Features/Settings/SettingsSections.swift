@@ -60,6 +60,19 @@ struct ServerSection: View {
                 }
                 .lineLimit(1)
             }
+            ForEach(model.otherServers) { server in
+                Button {
+                    Task { await model.use(server) }
+                } label: {
+                    VStack(alignment: .leading, spacing: Theme.Space.hair) {
+                        Text("Switch to \(server.displayHost)")
+                        Text(verbatim: server.username)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.inkSoft)
+                    }
+                    .lineLimit(1)
+                }
+            }
             HStack {
                 Button("Sync now") { Task { await model.syncNow() } }
                     .disabled(model.isSyncing || preferences.offlineMode)
@@ -134,6 +147,10 @@ struct ListeningSection: View {
                 }
             }
             EqualizerRows(isMoving: $isMovingBand)
+            Toggle(isOn: $preferences.keepsPlaying) {
+                Text("Keep playing similar music")
+                Text("When the queue ends, similar songs follow")
+            }
             Toggle(isOn: $preferences.evenVolume) {
                 Text("Even volume")
                 Text("Brings songs to about the same loudness")
@@ -142,6 +159,7 @@ struct ListeningSection: View {
             Text("Listening")
         }
         .onChange(of: preferences.evenVolume) { model.player.applyVolume() }
+        .onChange(of: preferences.keepsPlaying) { model.player.keepsPlayingChanged() }
     }
 }
 
@@ -223,23 +241,7 @@ struct CacheSection: View {
         self.measure = measure
     }
 
-    private var limits: some View {
-        ForEach(CoverCacheLimit.allCases, id: \.self) { limit in
-            if let bytes = limit.bytes {
-                Text(bytes, format: .byteCount(style: .file)).tag(limit)
-            } else {
-                Text("No limit").tag(limit)
-            }
-        }
-    }
-
     var body: some View {
-        let limit = Binding { model.preferences.coverLimit } set: { value in
-            Task {
-                await model.setCoverLimit(value)
-                await measure()
-            }
-        }
         Section {
             SettingsAction(title: "Refresh covers", isBusy: model.isRefreshingCovers) {
                 Task {
@@ -248,7 +250,6 @@ struct CacheSection: View {
                 }
             }
             .disabled(model.isOffline)
-            Picker("Space for covers", selection: limit) { limits }
             SettingsAction(title: "Clear cache", isBusy: isClearing, bytes: storage.map { $0.covers + $0.library }) {
                 isClearing = true
                 Task {

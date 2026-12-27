@@ -221,3 +221,76 @@ private func ids(_ queue: PlayQueue) -> [String] {
         #expect(known == ["s0": "p", "s1": "p", "s2": "p", "x": nil, "y": "q"])
     }
 }
+
+@Suite struct SuggestionTests {
+    private func queue(_ count: Int, playing index: Int = 0, suggested: Int) -> PlayQueue {
+        var queue = PlayQueue()
+        queue.replace(with: songs(count), startAt: index)
+        queue.suggest((0..<suggested).map { Song(id: "m\($0)", title: "More \($0)") })
+        return queue
+    }
+
+    @Test func whatIsAddedComesBeforeSuggestions() {
+        var queue = queue(2, suggested: 2)
+        #expect(queue.items.map(\.isSuggested) == [false, false, true, true])
+        queue.append([Song(id: "last", title: "Last")])
+        queue.playNext([Song(id: "next", title: "Next")])
+        #expect(ids(queue) == ["s0", "next", "s1", "last", "m0", "m1"])
+        queue.setShuffled(true)
+        #expect(ids(queue).suffix(2) == ["m0", "m1"])
+        #expect(ids(queue).first == "s0")
+        queue.setShuffled(false)
+        #expect(ids(queue) == ["s0", "next", "s1", "last", "m0", "m1"])
+        queue.removeSuggestions()
+        #expect(ids(queue) == ["s0", "next", "s1", "last"])
+    }
+
+    @Test func aSuggestionThatIsMovedUpIsWanted() {
+        var queue = queue(2, suggested: 3)
+        queue.moveUpNext(ids: [queue.items[4].id], toEnd: false)
+        #expect(ids(queue) == ["s0", "m2", "s1", "m0", "m1"])
+        #expect(queue.items.map(\.isSuggested) == [false, false, false, true, true])
+        // The end of what was chosen, not behind the suggestions.
+        queue.moveUpNext(ids: [queue.items[1].id], toEnd: true)
+        #expect(ids(queue) == ["s0", "s1", "m2", "m0", "m1"])
+        queue.moveUpNext(ids: [queue.items[3].id], toEnd: true)
+        #expect(ids(queue) == ["s0", "s1", "m2", "m1", "m0"])
+        #expect(queue.items.map(\.isSuggested) == [false, false, false, true, true])
+    }
+
+    @Test func shufflingDoesNotRepeatSuggestionsThatWereHeard() {
+        var queue = queue(1, suggested: 4)
+        queue.advance()
+        queue.advance()
+        queue.setShuffled(true)
+        #expect(queue.current?.song.id == "m1")
+        #expect(queue.history.map(\.song.id) == ["m0"])
+        #expect(queue.upNext.map(\.song.id) == ["s0", "m2", "m3"])
+    }
+
+    @Test func radioKeepsTheSongThatPlays() {
+        var queue = queue(3, playing: 1, suggested: 0)
+        queue.repeatMode = .all
+        let playing = queue.current?.id
+        queue.startRadio(with: songs(2)[1], like: "s1")
+        #expect(queue.current?.id == playing)
+        #expect(ids(queue) == ["s1"])
+        #expect(queue.repeatMode == .off)
+        #expect(queue.radioID == "s1")
+        queue.startRadio(with: songs(1)[0], like: "artist")
+        #expect(ids(queue) == ["s0"])
+        #expect(queue.radioID == "artist")
+        queue.replace(with: songs(2))
+        #expect(queue.radioID == nil)
+    }
+
+    @Test func readsQueuesOfOlderVersions() throws {
+        let old = #"{"items":[{"id":"6B0E4F0C-7A6E-4C7C-9E57-0C1C5B9B5C01","song":{"id":"s1","title":"Song"}}],"currentIndex":0,"isShuffled":false,"repeatMode":"off","originalOrder":["6B0E4F0C-7A6E-4C7C-9E57-0C1C5B9B5C01"]}"#
+        var queue = try JSONDecoder().decode(PlayQueue.self, from: Data(old.utf8))
+        #expect(queue.current?.isSuggested == false)
+        queue.suggest(songs(1))
+        let again = try JSONDecoder().decode(PlayQueue.self, from: JSONEncoder().encode(queue))
+        #expect(again == queue)
+        #expect(again.items.map(\.isSuggested) == [false, true])
+    }
+}

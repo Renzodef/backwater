@@ -135,7 +135,9 @@ the cover to see it whole and large. Two buttons at the bottom switch the panel:
 
 - **Lyrics** shows the words of the song. If your server has timed lyrics, the
   current line is highlighted and the list scrolls with the music. Tap any line
-  to jump there. Lyrics without timings are shown as plain text. If the words come
+  to jump there. When the server also knows the time of every word, the current line
+  fills up as it is sung. That needs lyrics with word timings and a server that passes
+  them on. Lyrics without timings are shown as plain text. If the words come
   too soon or too late, tap the metronome and then **Earlier** or **Later**. Each tap
   moves them by a tenth of a second, up to ten seconds. This applies to that song
   only, also on CarPlay, and stays on the device. Tap the number to go back to the
@@ -149,6 +151,17 @@ the cover to see it whole and large. Two buttons at the bottom switch the panel:
 **Play next** puts music right after the current song, and **Play last** after
 everything else in the queue. Both are in the menu of every song, album, artist
 and playlist. In lists you can also swipe a song to the right.
+
+When the queue ends, similar music follows. The next songs then stand under **Similar
+music** in the queue, and you can remove or move them like any other. Your server
+chooses them, with the help of services such as ListenBrainz or Deezer if Navidrome is
+set up to ask them, as it is at first. When it knows no similar songs, others of the
+same genre come instead. To have silence after the
+last song, turn off **Keep playing similar music** in Settings. With repeat on, only
+your own queue repeats. Without a connection nothing follows.
+
+**Start radio**, in the menu of a song, an album or an artist, plays that and then
+goes on with similar music for as long as you listen.
 
 Shuffle and repeat sit beside the transport controls. Repeat cycles through
 off, all and one. The AirPlay button picks a speaker.
@@ -261,8 +274,13 @@ Tap an album or a playlist to play it, then choose your headphones. Playlists an
 favorites follow the changes you make elsewhere. **Remove from this watch**
 frees the space.
 
-Songs played from the watch are not counted in your play history. When you sign out
-on the iPhone, the watch deletes its music too.
+Songs played from the watch count in your [play history](#play-history), unless you turned
+it off on the iPhone. Away from the server, the watch remembers what you played and
+reports it the next time you open its app with a connection.
+
+The watch uses the server that is in use on the iPhone. With [more than one](#more-than-one-server),
+the music of each stays on the watch. When you sign out on the iPhone, the watch
+deletes the music of that server too.
 
 ## Settings
 
@@ -271,12 +289,14 @@ password have to be typed.
 
 | Row | What it does |
 | --- | --- |
-| Your server | Shows the address in use, and whether it is the home or the remote one. Tap it to change the addresses or the password without signing out, so your downloads stay. **Sign out** is there too. |
+| Your server | Shows the address in use, and whether it is the home or the remote one. Tap it to change the addresses or the password without signing out, so your downloads stay. **Add another server** and **Sign out** are there too. |
+| Switch to … | Changes to another server that you are signed in to. See [below](#more-than-one-server). |
 | Sync now | Reads the library again, and says when that last happened. |
 | Offline mode | Shows and plays only what is on the device. |
 | Play history | Counts what you play and shows the rows made from it. See [above](#play-history). |
 | Quality on Wi-Fi, on mobile data | Fixed on **Original** when your server does not [convert music](#quality). |
 | Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
+| Keep playing similar music | What happens when the [queue](#the-player) ends. |
 | Even volume | Brings songs to about the same loudness. See [below](#even-volume). |
 | Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
 | Theme | Follow the system, or always light or dark. |
@@ -285,10 +305,21 @@ password have to be typed.
 | Popular songs | Stars on the songs of an album that people play most. Off at first. See [below](#popular-songs). |
 | Rate Your Music | A link on the pages of artists and albums, and in the menu of the player. See [below](#rate-your-music). |
 | Downloads | Their quality, **Download favorites**, downloads on mobile data, and a button to remove every download. |
-| Covers and library data | A button to get every cover again, the space they may take, and a button to clear the cache, with its size. |
+| Covers and library data | A button to get every cover again, and one to clear the cache, with its size. |
 
 The order of albums, artists and playlists is not here, because you set it where you see
 it: in the [line below the titles](#order) or above the songs of a playlist.
+
+### More than one server
+
+Tap your server in Settings, then **Add another server**. The new one opens at once, and
+the others are in Settings, below the one in use. Tap **Switch to** to change.
+
+Each server keeps its own downloads, queue, favorites on the device and timing of the lyrics. What
+you did offline is sent when you use that server again, and downloads that were under
+way go on then. Quality, theme and the other settings are the same for all.
+
+**Sign out** removes only the server in use, with its downloads, and the next one opens.
 
 ### Sync
 
@@ -308,8 +339,9 @@ cover cannot be fetched, a download keeps the one it has.
 An artist without a picture on the server shows the cover of one of their albums.
 
 **Clear cache** only frees space. It removes the covers and the saved library data, which
-come back from your server, and leaves your downloads alone. When the covers reach their
-limit, those you have not seen for the longest time are removed.
+come back from your server, and leaves your downloads alone. You do not need it to save
+space: covers never take more than 500 MB, and those you have not seen for the longest
+time go first.
 
 ### Equalizer
 

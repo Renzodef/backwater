@@ -36,6 +36,23 @@ from home you do not have to change anything.
 
 If you only have one address, fill in the first field and leave the second empty.
 
+### A server behind a sign-in page
+
+Some people put a gate in front of their server, such as Cloudflare Access. An app
+cannot fill in its sign-in page, but the gate can let it through when it sends the
+right headers.
+
+1. In Cloudflare, create a service token and add a policy with the action **Service
+   Auth** for it to the application that protects Navidrome.
+2. Tap **Connect** in Backwater. The gate answers instead of your server, and **Add a
+   proxy header** appears. Tap it twice.
+3. Type `CF-Access-Client-Id` and `CF-Access-Client-Secret`, each with its value, and
+   connect again.
+
+Other gates work the same way with headers of their own. Later you find the headers in
+Settings, when you tap your server. Backwater keeps them in the system keychain and
+sends them to the server address only, not to the home network address.
+
 ### Plain HTTP
 
 iOS and macOS allow plain HTTP only for addresses on the local network. A
@@ -60,4 +77,5 @@ keychain. Signing out deletes it.
 ## Signing out
 
 Open **Settings**, tap your server and choose **Sign out**. Downloads on the device are removed.
-Nothing changes on your server.
+Nothing changes on your server. You do not have to sign out to use a second server: see
+[More than one server](using-backwater.md#more-than-one-server).

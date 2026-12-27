@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 Backwater is a music player for a Navidrome server that you choose. The people
 who make Backwater do not receive any data from it. There is no analytics, no
@@ -10,6 +10,8 @@ advertising, no tracking and no Backwater account.
 
 - The addresses of your server, your username and a salted token made from your
   password. The token is in the system keychain. The password is not stored.
+- Headers for a gate in front of your server, if you add any. They are in the keychain
+  too.
 - Copies of your library, covers and lyrics, the music you download, the queue
   and your settings.
 
@@ -22,7 +24,12 @@ Backwater sends requests to the server you type in, and nowhere else unless you
 turn on [Popular songs](#popular-songs) or open a link to [Rate Your Music](#rate-your-music). They contain your username and the
 token, and what the feature needs: what you play, search and download, your
 playlists and your hearts. Unless you turn off **Play history** in the settings,
-Backwater also reports the songs you play.
+Backwater also reports the songs you play. If you use more than one server, each gets only
+what you do while you use it.
+
+When the queue ends, Backwater asks your server for similar songs. To find them, the server
+may ask a service such as ListenBrainz or Deezer, as it is set up to. You can turn this off with
+**Keep playing similar music**.
 
 Backwater saves your queue there too, so that you can go on with it on another device.
 With the queue goes the kind of device, such as "iPhone", and four random characters
@@ -87,7 +94,7 @@ Signing out removes the names. You can withdraw the permission in the system set
 The widget shows the title, the artist and the cover of the last song. The app hands
 them over through the keychain of the device.
 
-The watch app gets the addresses of your server, your username and the token from
+The watch app gets the addresses of your server, your username, the token and any headers from
 your iPhone, directly from one device to the other, and keeps them in its own
 keychain. After that it asks your server by itself. The music you put on the watch
 stays there until you remove it or sign out on the iPhone.

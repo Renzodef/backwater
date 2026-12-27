@@ -11,6 +11,8 @@ struct QueuePanel: View {
         // A song that started playing in the meantime is no longer up for a choice.
         let chosen = (router.queueSelection ?? []).intersection(upNext.map(\.id))
         let isEditing = router.queueSelection != nil && !upNext.isEmpty
+        let wanted = upNext.prefix { !$0.isSuggested }
+        let suggested = upNext.dropFirst(wanted.count)
         VStack(spacing: 0) {
             List(selection: nativeSelection) {
                 if let current = player.current {
@@ -22,7 +24,7 @@ struct QueuePanel: View {
                         .selectionDisabled()
                 }
                 HStack(spacing: Theme.Space.standard) {
-                    header(isEditing && !chosen.isEmpty ? Text("\(chosen.count) selected") : Text("Up next"))
+                    header(isEditing && !chosen.isEmpty ? Text("\(chosen.count) selected") : wanted.isEmpty && !suggested.isEmpty ? Text("Similar music") : Text("Up next"))
                     Spacer()
                     if isEditing {
                         Button(chosen.count == upNext.count ? "Deselect all" : "Select all") {
@@ -40,21 +42,15 @@ struct QueuePanel: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
-                ForEach(upNext) { item in
-                    QueueRow(item: item, isCurrent: false, choice: isEditing ? chosen.contains(item.id) : nil) {
-                        if isEditing { router.queueSelection = chosen.symmetricDifference([item.id]) } else { player.jump(to: item.id) }
-                    }
-                    .contextMenu {
-                        ForEach(QueuePlace.allCases, id: \.self) { place in
-                            Button(place.moveTitle, systemImage: place.moveSymbol) { move([item.id], to: place) }
-                        }
-                        Divider()
-                        Button("Remove", systemImage: "trash", role: .destructive) { remove([item.id]) }
-                    }
-                    .deleteDisabled(isEditing)
+                rows(wanted, chosen: chosen, isEditing: isEditing)
+                if !wanted.isEmpty, !suggested.isEmpty {
+                    header(Text("Similar music"))
+                        .frame(minHeight: 44)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
                 }
-                .onMove { player.moveUpNext(fromOffsets: $0, toOffset: $1) }
-                .onDelete { offsets in player.remove(Set(offsets.map { upNext[$0].id })) }
+                rows(suggested, chosen: chosen, isEditing: isEditing)
                 if upNext.isEmpty {
                     Text("Nothing queued. Use “Play next” or “Play last” on any song.")
                         .font(.subheadline)
@@ -78,6 +74,26 @@ struct QueuePanel: View {
             if isEmpty { setEditing(false) }
         }
         .onDisappear { router.queueSelection = nil }
+    }
+
+    private func rows(_ items: ArraySlice<QueueItem>, chosen: Set<UUID>, isEditing: Bool) -> some View {
+        ForEach(items) { item in
+            QueueRow(item: item, isCurrent: false, choice: isEditing ? chosen.contains(item.id) : nil) {
+                if isEditing { router.queueSelection = chosen.symmetricDifference([item.id]) } else { model.player.jump(to: item.id) }
+            }
+            .contextMenu {
+                ForEach(QueuePlace.allCases, id: \.self) { place in
+                    Button(place.moveTitle, systemImage: place.moveSymbol) { move([item.id], to: place) }
+                }
+                Divider()
+                Button("Remove", systemImage: "trash", role: .destructive) { remove([item.id]) }
+            }
+            .deleteDisabled(isEditing)
+        }
+        .onMove { source, destination in
+            model.player.moveUpNext(fromOffsets: IndexSet(source.map { $0 + items.startIndex }), toOffset: destination + items.startIndex)
+        }
+        .onDelete { offsets in model.player.remove(Set(offsets.map { items[$0 + items.startIndex].id })) }
     }
 
     /// iOS has its own ticks for this. On a Mac the rows draw them.

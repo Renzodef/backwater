@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import BackwaterKit
 
 @MainActor
@@ -18,6 +19,46 @@ public enum BackwaterPreview {
     public static func queuePlaylist(for model: AppModel) {
         var queue = PlayQueue()
         queue.replace(with: DemoLibrary.songs(for: albums[2]), startAt: 1, playlistID: playlists[0].id)
+        model.player.stop()
+        model.player.restore(PlayerSnapshot(queue: queue, position: 74))
+    }
+
+    /// Lyrics from a server that knows the time of every word.
+    public static func timeWords(for model: AppModel) {
+        model.player.hooks.lyrics = { _ in .just(DemoLibrary.timedLyrics) }
+        let snapshot = PlayerSnapshot(queue: model.player.queue, position: 46.2)
+        model.player.stop()
+        model.player.restore(snapshot)
+    }
+
+    /// A queue that similar music follows.
+    public static func suggestMusic(for model: AppModel) {
+        var queue = PlayQueue()
+        queue.replace(with: Array(DemoLibrary.songs(for: albums[0]).prefix(4)), startAt: 1)
+        queue.suggest(similar)
+        show(queue, on: model)
+    }
+
+    public static func startRadio(for model: AppModel) {
+        var queue = PlayQueue()
+        queue.startRadio(with: DemoLibrary.songs(for: albums[0])[1], like: albums[0].id)
+        queue.suggest(similar)
+        show(queue, on: model)
+    }
+
+    /// Signed in to two servers, the first one behind a gate.
+    public static func addServer(to model: AppModel) {
+        guard let profile = model.profile else { return }
+        model.servers = [profile, ServerProfile(remoteURL: URL(string: "https://records.example.net"), localURL: nil, username: "guest")]
+        let headers = [ServerHeader(name: "CF-Access-Client-Id", value: "preview"), ServerHeader(name: "CF-Access-Client-Secret", value: "preview")]
+        if let data = try? JSONEncoder().encode(headers) { model.secrets.write(data, account: profile.id.uuidString + ".headers") }
+    }
+
+    public static var onboardingForAnotherServer: some View { OnboardingView(isAdding: true) }
+
+    private static var similar: [Song] { albums[2...].prefix(9).compactMap { DemoLibrary.songs(for: $0).last } }
+
+    private static func show(_ queue: PlayQueue, on model: AppModel) {
         model.player.stop()
         model.player.restore(PlayerSnapshot(queue: queue, position: 74))
     }

@@ -1,7 +1,7 @@
 import Foundation
 import BackwaterKit
 
-public struct AppPaths: Sendable {
+public struct AppPaths: Equatable, Sendable {
     public var support: URL
     public var caches: URL
 
@@ -24,6 +24,13 @@ public struct AppPaths: Sendable {
         return AppPaths(support: root.appending(path: "support"), caches: root.appending(path: "caches"))
     }
 
+    /// Where a server keeps what is its own. The first one has no folder.
+    func inside(_ folder: String?) -> AppPaths {
+        guard let folder else { return self }
+        return AppPaths(support: support.appending(path: folder), caches: caches.appending(path: folder))
+    }
+
+    var servers: URL { support.appending(path: "servers.json") }
     var profile: URL { support.appending(path: "profile.json") }
     var queue: URL { support.appending(path: "queue.json") }
     var pendingActions: URL { support.appending(path: "pending-actions.json") }

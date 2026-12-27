@@ -50,9 +50,9 @@ public final class WatchMusic {
     public private(set) var missing: [Song] = []
 
     @ObservationIgnored var source: (Song) -> URL? = { _ in nil }
-    @ObservationIgnored private let folder: URL
-    @ObservationIgnored private let indexStore: JSONFileStore<DownloadIndex>
-    @ObservationIgnored private let missingStore: JSONFileStore<[Song]>
+    @ObservationIgnored private var folder: URL
+    @ObservationIgnored private var indexStore: JSONFileStore<DownloadIndex>
+    @ObservationIgnored private var missingStore: JSONFileStore<[Song]>
     @ObservationIgnored private var transfers: Transfers!
     @ObservationIgnored private var running: Set<String> = []
     @ObservationIgnored private var failures: [String: Int] = [:]
@@ -71,6 +71,20 @@ public final class WatchMusic {
         index = await indexStore.load() ?? DownloadIndex()
         missing = await missingStore.load() ?? []
         running = await transfers.running()
+        resume()
+    }
+
+    /// Moves to the music of another server. What was still on its way starts again when that one is used again.
+    func open(_ folder: URL) async {
+        await saved()
+        transfers.cancelAll()
+        self.folder = folder
+        indexStore = JSONFileStore(url: folder.appending(path: "index.json"))
+        missingStore = JSONFileStore(url: folder.appending(path: "missing.json"))
+        index = await indexStore.load() ?? DownloadIndex()
+        missing = await missingStore.load() ?? []
+        running = []
+        failures = [:]
         resume()
     }
 
@@ -248,7 +262,7 @@ private final class Transfers: NSObject, URLSessionDownloadDelegate, @unchecked 
     }
 
     func start(_ url: URL, id: String) {
-        let task = session.downloadTask(with: url)
+        let task = session.downloadTask(with: ServerGate.request(for: url))
         task.taskDescription = id
         task.resume()
     }
@@ -282,6 +296,11 @@ private final class Transfers: NSObject, URLSessionDownloadDelegate, @unchecked 
             waiting.forEach { $0.resume() }
             waiting = []
         }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        ServerGate.redirected(request, from: response.url)
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {

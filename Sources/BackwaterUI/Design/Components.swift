@@ -38,6 +38,15 @@ struct AlbumCard: View {
     }
 }
 
+/// Music like a song, an album or an artist, without an end.
+struct RadioButton: View {
+    let start: () async -> Void
+
+    var body: some View {
+        Button("Start radio", systemImage: "dot.radiowaves.left.and.right") { Task { await start() } }
+    }
+}
+
 /// "Play next" and "Play last", for anything with songs.
 struct QueueButtons: View {
     var playlist: Playlist?
@@ -90,6 +99,7 @@ struct AlbumMenuItems: View {
         Button("Play", systemImage: "play") { Task { await model.play(album: album) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(album: album, shuffled: true) } }
         QueueButtons { await model.songs(of: album) }
+        RadioButton { await model.startRadio(from: album) }
         Divider()
         Button("Add to playlist…", systemImage: "text.badge.plus") {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
@@ -117,8 +127,11 @@ struct SongMenuItems: View {
     @Environment(Router.self) private var router
 
     var body: some View {
-        QueueButtons { [song] }
-            .disabled(!model.isPlayable(song))
+        Group {
+            QueueButtons { [song] }
+            RadioButton { model.startRadio(from: song) }
+        }
+        .disabled(!model.isPlayable(song))
         Divider()
         Button(model.library.starredSongs.contains(song.id) ? "Remove from favorites" : "Add to favorites",
                systemImage: model.library.starredSongs.contains(song.id) ? "heart.slash" : "heart") {

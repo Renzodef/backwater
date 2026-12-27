@@ -35,7 +35,7 @@ extension SubsonicError: LocalizedError {
         case .http(let status):
             String(localized: "The server answered with HTTP \(status).")
         case .notSubsonic:
-            String(localized: "This address does not answer like a Navidrome server.")
+            String(localized: "This address does not answer like a Navidrome server. If a sign-in page stands in front of it, add a proxy header.")
         case .wrongCredentials:
             String(localized: "Wrong username or password.")
         case .notAuthorized:

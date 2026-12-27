@@ -33,11 +33,11 @@ public final class LibraryStore {
     @ObservationIgnored var onSongChanged: (Song) -> Void = { _ in }
     @ObservationIgnored var offlinePlaylist: (String) -> PlaylistDetail? = { _ in nil }
     /// What stays on the device with the downloads: lyrics and listen counts.
-    @ObservationIgnored private let kept: DiskCache
+    @ObservationIgnored private var kept: DiskCache
     /// The words of a song came back with other times, so a correction made for the old ones no longer fits.
     @ObservationIgnored var onNewTimings: ((Song) -> Void)?
     @ObservationIgnored private var pending = PendingActions()
-    @ObservationIgnored private let pendingStore: JSONFileStore<PendingActions>
+    @ObservationIgnored private var pendingStore: JSONFileStore<PendingActions>
     @ObservationIgnored private var detailCache: [String: AlbumDetail] = [:]
     @ObservationIgnored private var seeded: [String: Any] = [:]
     @ObservationIgnored var onStarsChanged: () -> Void = {}
@@ -64,6 +64,22 @@ public final class LibraryStore {
         pendingStore = JSONFileStore(url: paths.pendingActions)
     }
 
+    /// Moves to what is kept for another server.
+    func open(_ place: AppPaths) async {
+        keptGeneration += 1
+        kept = DiskCache(directory: place.pinnedLyrics)
+        pendingStore = JSONFileStore(url: place.pendingActions)
+        await loadPending()
+        await reset(cache: DiskCache(directory: place.apiCache))
+    }
+
+    /// Writes down what the server does not know yet, so it can be sent when this server is used again.
+    func putAside() async {
+        cancelLoading()
+        await flushTask?.value
+        try? await pendingStore.save(pending)
+    }
+
     func reset(cache: DiskCache) async {
         self.cache = cache
         artists = []
@@ -76,6 +92,7 @@ public final class LibraryStore {
         hasLoadedHome = false
         detailCache = [:]
         shownKeys = []
+        pageSearches = [:]
     }
 
     // MARK: Loading
@@ -519,11 +536,12 @@ public final class LibraryStore {
             if submission { enqueue(.scrobble(songID: song.id, at: Date())) }
             return
         }
+        let generation = keptGeneration
         Task {
             do {
                 try await client.scrobble(songID: song.id, submission: submission)
             } catch let error as SubsonicError where error.isConnectivity {
-                if submission { enqueue(.scrobble(songID: song.id, at: Date())) }
+                if submission, generation == keptGeneration { enqueue(.scrobble(songID: song.id, at: Date())) }
             } catch {}
         }
     }
@@ -531,7 +549,8 @@ public final class LibraryStore {
     private func enqueue(_ action: PendingAction) {
         pending.add(action)
         let snapshot = pending
-        Task { try? await pendingStore.save(snapshot) }
+        let store = pendingStore
+        Task { try? await store.save(snapshot) }
     }
 
     private func send(_ action: PendingAction) async {
@@ -539,10 +558,12 @@ public final class LibraryStore {
             enqueue(action)
             return
         }
+        let generation = keptGeneration
         do {
             try await perform(action, client)
         } catch let error as SubsonicError where error.isConnectivity {
-            enqueue(action)
+            // Another server would not know what this is about.
+            if generation == keptGeneration { enqueue(action) }
         } catch {
             notice = error.localizedDescription
         }

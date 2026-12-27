@@ -40,10 +40,19 @@ public struct WristAccount: Codable, Equatable, Sendable {
     public var addresses: [URL]
     /// The credentials as the iPhone keeps them.
     public var credentials: Data
+    /// Whether the server hears about what was played. Older versions on the iPhone do not say.
+    public var countsPlays: Bool?
+    /// The headers for the gate in front of the server, as the iPhone keeps them, and the address they are for.
+    public var headers: Data?
+    public var guarded: URL?
+    /// Where the music of this server is kept, and the places of all servers that are signed in to.
+    public var folder: String?
+    public var folders: [String]?
 
-    public init(id: UUID, addresses: [URL], credentials: Data) {
+    public init(id: UUID, addresses: [URL], credentials: Data, countsPlays: Bool? = nil) {
         self.id = id
         self.addresses = addresses
         self.credentials = credentials
+        self.countsPlays = countsPlays
     }
 }

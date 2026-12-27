@@ -66,6 +66,44 @@ extension AppModel {
         return library.playlists.first { $0.id == id } ?? downloads.index.pinnedPlaylists[id]
     }
 
+    // MARK: Similar music
+
+    /// What follows at the end of the queue or in a radio. Nil when the server did not answer.
+    func music(after song: Song) async -> [Song]? {
+        let queue = player.queue
+        let queued = queue.items.map(\.song)
+        guard !isOffline, let client = library.client else { return SimilarMusic.onDevice(downloads.index.allSongs, like: song, besides: queued) }
+        // A radio stays with what it was started from for as long as there is something new.
+        return try? await client.musicLike(([queue.radioID, song.id].compactMap { $0 }), after: song, besides: queued)
+    }
+
+    public func startRadio(from song: Song) {
+        guard isPlayable(song) else { return library.notice = String(localized: "Nothing to play here") }
+        let goesOn = player.currentSong?.id == song.id && player.intendsToPlay
+        player.startRadio(with: song, like: song.id)
+        // The music does not change, so nothing else would show that the radio has begun.
+        if goesOn { library.notice = String(localized: "Similar music follows") }
+    }
+
+    public func startRadio(from album: Album) async {
+        startRadio(with: await songs(of: album), like: album.id)
+    }
+
+    /// Any song of the artist to begin with. One album is enough for that, and comes sooner than all of them.
+    public func startRadio(from artist: Artist) async {
+        let albums = isOffline ? [] : (try? await library.artistDetail(id: artist.id))?.albums ?? []
+        if let album = albums.randomElement() {
+            startRadio(with: await songs(of: album).filter { $0.artistId == artist.id || $0.artistId == nil }, like: artist.id)
+        } else {
+            startRadio(with: await songs(of: artist), like: artist.id)
+        }
+    }
+
+    private func startRadio(with songs: [Song], like id: String) {
+        guard let song = playable(songs).randomElement() else { return library.notice = String(localized: "Nothing to play here") }
+        player.startRadio(with: song, like: id)
+    }
+
     /// Adds songs to the queue and says so. Without anything playing they start at once. Returns whether there was anything to add.
     @discardableResult
     public func enqueue(_ songs: [Song], _ place: QueuePlace, from playlist: Playlist? = nil) -> Bool {

@@ -116,4 +116,50 @@ import Testing
         #expect(model.music.index.count == 0)
         #expect(model.music.items.isEmpty)
     }
+
+    @Test func countsWhatWasPlayed() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let secrets = MemorySecretStore()
+        let account = try account(server)
+        let model = await watch(account, secrets: secrets)
+        #expect(await model.keep(album))
+        #expect(await eventually { model.music.missing.isEmpty })
+        await model.music.saved()
+        model.player.play(model.music.songs(of: album))
+        #expect(await eventually { server.asked("scrobble") == ["a11", "a12"] })
+        #expect(server.asked("scrobble", "submission") == ["true", "true"])
+
+        // Without the server the plays wait, also when the app is closed in between.
+        server.update { $0.isDown = true }
+        let asked = server.count("scrobble")
+        model.player.play(model.music.songs(of: album), startAt: 1)
+        try await Task.sleep(for: .seconds(2.6))
+        let later = WatchModel(folder: folder, secrets: secrets, backgroundIdentifier: nil)
+        await later.start()
+        server.update { $0.isDown = false }
+        await later.opened()
+        #expect(await eventually { server.count("scrobble") > asked && server.asked("scrobble").last == "a12" })
+
+        // A song that was only touched does not count.
+        let before = server.count("scrobble")
+        later.player.play(later.music.songs(of: album))
+        #expect(await eventually { later.player.isPlaying })
+        later.player.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(server.count("scrobble") == before)
+    }
+
+    @Test func countsNothingWhenThePlayHistoryIsOff() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        var account = try account(server)
+        account.countsPlays = false
+        let model = await watch(account)
+        #expect(await model.keep(album))
+        #expect(await eventually { model.music.missing.isEmpty })
+        model.player.play(model.music.songs(of: album), startAt: 1)
+        try await Task.sleep(for: .seconds(2.6))
+        #expect(server.count("scrobble") == 0)
+    }
 }

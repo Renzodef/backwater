@@ -22,6 +22,15 @@ free. The Mac app is not there: you build it from source. See the
 Navidrome. Backwater uses the Subsonic API with the OpenSubsonic extensions.
 Other servers that implement them may work, but only Navidrome is tested.
 
+### Can I use more than one server?
+
+Yes. See [More than one server](using-backwater.md#more-than-one-server).
+
+### My server is behind Cloudflare Access. Can Backwater reach it?
+
+Yes, with a service token. See
+[A server behind a sign-in page](getting-started.md#a-server-behind-a-sign-in-page).
+
 ### Which system versions do I need?
 
 iOS 26, iPadOS 26, macOS 26 or watchOS 26.
@@ -52,6 +61,11 @@ Yes, for the music you downloaded. See
 Not at once. The next ten songs are already on the device while you listen. See
 [When the connection drops](using-backwater.md#when-the-connection-drops).
 
+### Why does music go on after my album?
+
+Similar music follows when the queue ends. Turn off **Keep playing similar music** in
+Settings if you prefer silence.
+
 ### Siri does not find an artist. Why?
 
 Siri needs some time to learn the names after you allow it, and unusual names can
@@ -66,8 +80,8 @@ with the watch on its charger, on Wi-Fi, and the app open.
 ### Why are some lyrics not synced?
 
 Lyrics scroll with the song only when your server has timings for them.
-Backwater shows what Navidrome returns: timed lyrics line by line, plain lyrics
-as text, and nothing when the server has none.
+Backwater shows what Navidrome returns: timed lyrics line by line, or word by word when
+the server has those times too, plain lyrics as text, and nothing when it has none.
 
 ### The lyrics are timed, but too early or too late. Can I fix that?
 

@@ -32,7 +32,12 @@ public final class WristLink: NSObject, WCSessionDelegate {
 
     @MainActor private var account: WristAccount? {
         guard model.phase == .ready, let profile = model.profile, let credentials = model.credentials, let data = try? JSONEncoder().encode(credentials) else { return nil }
-        return WristAccount(id: profile.id, addresses: profile.candidates, credentials: data)
+        var account = WristAccount(id: profile.id, addresses: profile.candidates, credentials: data, countsPlays: model.preferences.scrobble)
+        let headers = model.headers(of: profile)
+        if !headers.isEmpty { (account.headers, account.guarded) = (try? JSONEncoder().encode(headers), profile.remoteURL) }
+        account.folder = profile.folder
+        account.folders = model.servers.compactMap(\.folder)
+        return account
     }
 
     @MainActor private func update() {

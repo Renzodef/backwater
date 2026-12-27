@@ -117,6 +117,22 @@ enum DemoLibrary {
         "They only moved where rivers go",
     ].enumerated().map { LyricLine(id: $0.offset, start: 18 + Double($0.offset) * 4.4, text: $0.element) }, isSynced: true, language: "eng")
 
+    /// The same words with a time for each.
+    static let timedLyrics: Lyrics = {
+        var timed = lyrics
+        for (index, line) in timed.lines.enumerated() {
+            guard let start = line.start, !line.text.isEmpty else { continue }
+            var place = 0
+            let parts = line.text.split(separator: " ")
+            timed.lines[index].words = parts.enumerated().map { number, word in
+                defer { place += word.count + 1 }
+                let step = 3.6 / Double(parts.count)
+                return LyricWord(start: start + Double(number) * step, end: start + Double(number + 1) * step, range: place..<(place + word.count))
+            }
+        }
+        return timed
+    }()
+
     @MainActor
     static func install(in library: LibraryStore, hasStars: Bool = true) {
         library.artists = artists.sorted(by: SortChoice(key: .name, ascending: true))

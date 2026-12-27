@@ -1,6 +1,7 @@
 import BackwaterKit
 import SwiftUI
 
+/// The way to a server: the first one, or one more in a sheet of its own.
 struct OnboardingView: View {
     private enum Field: Hashable {
         case server
@@ -9,17 +10,25 @@ struct OnboardingView: View {
         case password
     }
 
+    private let isAdding: Bool
+
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var server = ""
     @State private var local = ""
     @State private var username = ""
     @State private var password = ""
     @State private var showsLocal = false
+    /// Few servers need these, so they are offered once something else than the server has answered.
+    @State private var headers: [HeaderDraft] = []
+    @State private var offersHeaders = false
     @State private var isConnecting = false
     @State private var failure: String?
     @FocusState private var focus: Field?
 
-    init() {}
+    init(isAdding: Bool = false) {
+        self.isAdding = isAdding
+    }
 
     private var canConnect: Bool {
         !(server.isEmpty && local.isEmpty) && !username.isEmpty && !password.isEmpty && !isConnecting
@@ -29,16 +38,25 @@ struct OnboardingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.section) {
                 VStack(alignment: .leading, spacing: Theme.Space.standard) {
-                    BrandMark(size: 56)
-                    Text(verbatim: "Backwater")
-                        .font(.system(.largeTitle, design: .serif, weight: .regular))
-                        .foregroundStyle(Theme.ink)
-                    Text("Your Navidrome library, on every screen you own.")
+                    if isAdding {
+                        HStack(alignment: .firstTextBaseline) {
+                            title(Text("Another server"))
+                            Spacer()
+                            Button("Cancel") { dismiss() }
+                                .foregroundStyle(Theme.accent)
+                                .frame(minHeight: 44)
+                                .buttonStyle(.plain)
+                        }
+                    } else {
+                        BrandMark(size: 56)
+                        title(Text(verbatim: "Backwater"))
+                    }
+                    Text(isAdding ? "Each server keeps its own downloads and its own queue." : "Your Navidrome library, on every screen you own.")
                         .font(.title3)
                         .foregroundStyle(Theme.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.top, 48)
+                .padding(.top, isAdding ? 28 : 48)
 
                 VStack(alignment: .leading, spacing: Theme.Space.large) {
                     LineField(title: "Server address", prompt: "https://music.example.org", text: $server)
@@ -59,15 +77,20 @@ struct OnboardingView: View {
                         #endif
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     } else {
-                        Button {
-                            withAnimation(Theme.Motion.settle) { showsLocal = true }
-                        } label: {
-                            Label("Add a home network address", systemImage: "plus")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.accent)
-                                .frame(minHeight: 44)
-                        }
-                        .buttonStyle(.plain)
+                        addButton("Add a home network address") { showsLocal = true }
+                    }
+                    ForEach($headers) { $draft in
+                        LineField(title: "Header", prompt: "CF-Access-Client-Id", text: $draft.name)
+                        LineField(title: "Value", prompt: "", text: $draft.value, isSecure: true)
+                    }
+                    if !headers.isEmpty {
+                        Text("Only for a server behind Cloudflare Access or a similar gate. Headers go to the server address, never to the home network address.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.inkFaint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if offersHeaders {
+                        addButton("Add a proxy header") { headers.append(HeaderDraft()) }
                     }
                     LineField(title: "Username", prompt: "", text: $username)
                         .focused($focus, equals: .username)
@@ -131,6 +154,28 @@ struct OnboardingView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.background)
+        #if os(macOS)
+        .frame(minWidth: isAdding ? 460 : nil, minHeight: isAdding ? 560 : nil)
+        #endif
+    }
+
+    private func title(_ text: Text) -> some View {
+        text
+            .font(.system(.largeTitle, design: .serif, weight: .regular))
+            .foregroundStyle(Theme.ink)
+    }
+
+    private func addButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(Theme.Motion.settle, action)
+        } label: {
+            Label(title, systemImage: "plus")
+                .font(.subheadline)
+                .foregroundStyle(Theme.accent)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func connect() {
@@ -140,9 +185,14 @@ struct OnboardingView: View {
         failure = nil
         Task {
             do {
-                try await model.signIn(remote: server, local: local, username: username, password: password)
+                try await model.signIn(remote: server, local: local, username: username, password: password, headers: headers.headers)
+                if isAdding { dismiss() }
             } catch {
                 withAnimation(Theme.Motion.quick) {
+                    switch error as? SubsonicError {
+                    case .notSubsonic, .http: offersHeaders = true
+                    default: break
+                    }
                     failure = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 }
             }

@@ -1,7 +1,7 @@
 import BackwaterKit
 import SwiftUI
 
-/// The current server: its address and password, which can change without signing out, and the way out.
+/// The current server: its address and password, which can change without signing out, the way to another one, and the way out.
 public struct AccountEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -9,6 +9,8 @@ public struct AccountEditor: View {
     @State private var remote = ""
     @State private var local = ""
     @State private var password = ""
+    @State private var headers: [HeaderDraft] = []
+    @State private var isAdding = false
     @State private var isSaving = false
     @State private var failure: String?
     @State private var isFilled = false
@@ -18,7 +20,10 @@ public struct AccountEditor: View {
 
     private var hasChanges: Bool {
         remote != model.profile?.remoteURL?.absoluteString ?? "" || local != model.profile?.localURL?.absoluteString ?? "" || !password.isEmpty
+            || headers.headers != savedHeaders
     }
+
+    private var savedHeaders: [ServerHeader] { model.profile.map(model.headers(of:)) ?? [] }
 
     private var canSave: Bool {
         hasChanges && !isSaving && !(remote.isEmpty && local.isEmpty)
@@ -44,8 +49,16 @@ public struct AccountEditor: View {
                         Text(verbatim: failure)
                             .foregroundStyle(.red)
                     }
-                    Text("Leave the password empty to keep the current one. Your downloads stay. For another user or another server, sign out first.")
+                    Text("Leave the password empty to keep the current one. Your downloads stay.")
                 }
+            }
+            Section {
+                ForEach($headers) { $draft in
+                    HeaderRow(draft: $draft) { headers.removeAll { $0.id == draft.id } }
+                }
+                Button("Add a proxy header") { headers.append(HeaderDraft()) }
+            } footer: {
+                Text("Only for a server behind Cloudflare Access or a similar gate. Headers go to the server address, never to the home network address.")
             }
             Section {
                 SettingsAction(title: "Save", isBusy: isSaving, action: save)
@@ -57,6 +70,7 @@ public struct AccountEditor: View {
                         Text(verbatim: [info.type?.capitalized, info.serverVersion].compactMap { $0 }.joined(separator: " "))
                     }
                 }
+                Button("Add another server") { isAdding = true }
                 Button("Sign out", role: .destructive) { confirmsSignOut = true }
                     .confirmationDialog("Sign out of this server?", isPresented: $confirmsSignOut, titleVisibility: .visible) {
                         Button("Sign out", role: .destructive) {
@@ -64,16 +78,21 @@ public struct AccountEditor: View {
                             Task { await model.signOut() }
                         }
                     } message: {
-                        Text("Downloads on this device are removed. Nothing changes on your server.")
+                        Text("The downloads from this server are removed from the device. Nothing changes on the server.")
                     }
             }
         }
         .settingsForm(title: "Server")
+        .sheet(isPresented: $isAdding) {
+            OnboardingView(isAdding: true)
+                .environment(model)
+        }
         .onAppear {
             guard !isFilled else { return }
             isFilled = true
             remote = model.profile?.remoteURL?.absoluteString ?? ""
             local = model.profile?.localURL?.absoluteString ?? ""
+            headers = savedHeaders.map { HeaderDraft($0) }
         }
     }
 
@@ -98,7 +117,7 @@ public struct AccountEditor: View {
         failure = nil
         Task {
             do {
-                try await model.updateAccount(remote: remote, local: local, password: password)
+                try await model.updateAccount(remote: remote, local: local, password: password, headers: headers.headers)
                 dismiss()
             } catch {
                 failure = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription

@@ -8,8 +8,8 @@ public struct StorageUse: Equatable, Sendable {
 
 extension AppModel {
     public func storageUse() async -> StorageUse {
-        async let covers = DiskCache(directory: paths.artworkCache).size()
-        async let library = DiskCache(directory: paths.apiCache).size()
+        async let covers = DiskCache(directory: place.artworkCache).size()
+        async let library = DiskCache(directory: place.apiCache).size()
         return await StorageUse(covers: covers, library: library)
     }
 
@@ -31,11 +31,6 @@ extension AppModel {
         coverRefreshFailed = failures > 0 || !isLibraryFresh
     }
 
-    public func setCoverLimit(_ limit: CoverCacheLimit) async {
-        preferences.coverLimit = limit
-        await artwork.setLimit(limit.bytes)
-    }
-
     /// Everything that comes back from the server by itself.
     public func clearCache() async {
         await clearCovers()
@@ -43,7 +38,7 @@ extension AppModel {
     }
 
     public func clearLibraryData() async {
-        await DiskCache(directory: paths.apiCache).removeAll()
+        await DiskCache(directory: place.apiCache).removeAll()
         await sync(.automatic)
     }
 

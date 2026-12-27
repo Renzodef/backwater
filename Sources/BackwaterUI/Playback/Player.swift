@@ -69,6 +69,10 @@ public final class Player {
         public var volume: (Song) -> Float = { _ in 1 }
         /// How much earlier the words of a song are wanted.
         public var lyricsOffset: (Song) -> TimeInterval = { _ in 0 }
+        /// Whether similar music follows when the queue ends.
+        public var keepsPlaying: () -> Bool = { false }
+        /// Music that goes on after this song. Empty when there is none, nil when nobody could say.
+        public var more: (Song) async -> [Song]? = { _ in [] }
 
         public init() {}
     }
@@ -106,6 +110,12 @@ public final class Player {
     @ObservationIgnored private var lastFetchAhead = Date.distantPast
     @ObservationIgnored private var lastPersist = Date.distantPast
     @ObservationIgnored private var pendingSeek: TimeInterval?
+    @ObservationIgnored private var search: Task<Void, Never>?
+    /// The song that nothing follows, because there is nothing like it or because the user wants it so.
+    @ObservationIgnored private var lastWanted: UUID?
+    @ObservationIgnored private var nextSearch = Date.distantPast
+    /// The song is over, and what follows is still on its way.
+    @ObservationIgnored private var isAwaitingMore = false
     @ObservationIgnored private static let fadeDuration: TimeInterval = 8
     @ObservationIgnored private static let tickInterval: TimeInterval = 0.25
     /// A line comes up a little early, so it is there when it is sung.
@@ -170,6 +180,20 @@ public final class Player {
         startByCommand(at: position)
     }
 
+    /// Plays this song and then music like `id`, which can also be its album or its artist.
+    public func startRadio(with song: Song, like id: String) {
+        let goesOn = currentSong?.id == song.id
+        queue.startRadio(with: song, like: id)
+        stopSearching()
+        lastWanted = nil
+        guard goesOn else { return startByCommand() }
+        refreshUpcoming()
+        nowPlaying.refreshModes()
+        persist(force: true)
+        if !intendsToPlay { resume() }
+        searchForMore()
+    }
+
     public func playNext(_ songs: [Song], playlistID: String? = nil) {
         let wasEmpty = queue.isEmpty
         queue.playNext(songs, playlistID: playlistID)
@@ -192,8 +216,17 @@ public final class Player {
     public func remove(_ ids: Set<UUID>) {
         let losesCurrent = queue.current.map { ids.contains($0.id) } ?? false
         queue.remove(ids: ids)
-        if losesCurrent { startCurrent(play: wantsToPlay) } else { refreshUpcoming() }
+        if losesCurrent { startCurrent(play: wantsToPlay) } else { stopIfNothingFollows() }
         persist(force: true)
+    }
+
+    /// Whoever takes away everything that was to follow wants silence after this song.
+    private func stopIfNothingFollows() {
+        if queue.upNext.isEmpty {
+            stopSearching()
+            lastWanted = queue.current?.id
+        }
+        refreshUpcoming()
     }
 
     public func moveUpNext(_ ids: Set<UUID>, to place: QueuePlace) {
@@ -210,6 +243,16 @@ public final class Player {
 
     public func clearUpNext() {
         queue.clearUpNext()
+        stopIfNothingFollows()
+        persist(force: true)
+    }
+
+    /// The setting for similar music was changed.
+    func keepsPlayingChanged() {
+        lastWanted = nil
+        guard !hooks.keepsPlaying(), queue.radioID == nil else { return }
+        stopSearching()
+        queue.removeSuggestions()
         refreshUpcoming()
         persist(force: true)
     }
@@ -232,6 +275,11 @@ public final class Player {
 
     public func setRepeat(_ mode: RepeatMode) {
         queue.repeatMode = mode
+        // What repeats is the music that was chosen.
+        if mode != .off {
+            stopSearching()
+            queue.removeSuggestions()
+        }
         refreshUpcoming()
         nowPlaying.refreshModes()
         persist(force: true)
@@ -272,6 +320,7 @@ public final class Player {
     }
 
     public func pause() {
+        if isAwaitingMore { return finishQueue() }
         wantsToPlay = false
         stopWaiting()
         engine.pause()
@@ -312,6 +361,7 @@ public final class Player {
 
     public func stop() {
         wantsToPlay = false
+        stopSearching()
         stopWaiting()
         setSleepTimer(nil)
         engine.pause()
@@ -327,6 +377,8 @@ public final class Player {
         nowPlaying.clear()
         hooks.persist(PlayerSnapshot(queue: queue, position: 0))
     }
+
+    var snapshot: PlayerSnapshot { PlayerSnapshot(queue: queue, position: clock.time) }
 
     public func restore(_ snapshot: PlayerSnapshot) {
         guard queue.isEmpty, !snapshot.queue.isEmpty else { return }
@@ -437,6 +489,7 @@ public final class Player {
     }
 
     private func startCurrent(play: Bool, at position: TimeInterval = 0) {
+        stopSearching()
         stopWaiting()
         startCount += 1
         pendingSeek = nil
@@ -498,14 +551,10 @@ public final class Player {
             engine.pause()
         }
         guard queue.advance(automatic: true) != nil else {
-            wantsToPlay = false
-            engine.pause()
-            clock.time = 0
-            pendingSeek = 0
-            engine.replace(with: nil)
-            isPlaying = false
-            nowPlaying.refresh()
-            persist(force: true)
+            guard !stopsHere, search != nil else { return finishQueue() }
+            isAwaitingMore = true
+            isBuffering = true
+            AudioSessionBridge.holdBackgroundTime()
             return
         }
         if stopsHere {
@@ -521,6 +570,55 @@ public final class Player {
         }
         refreshUpcoming()
         trackChanged()
+    }
+
+    private func finishQueue() {
+        stopSearching()
+        wantsToPlay = false
+        engine.pause()
+        clock.time = 0
+        pendingSeek = 0
+        engine.replace(with: nil)
+        isPlaying = false
+        isBuffering = false
+        nowPlaying.refresh()
+        persist(force: true)
+    }
+
+    // MARK: Similar music
+
+    /// During the last song of the queue, looks for music that can go on after it.
+    private func searchForMore() {
+        guard search == nil, let current = queue.current, queue.upNext.isEmpty, queue.repeatMode == .off, sleepTimer != .endOfSong,
+              lastWanted != current.id, Date() >= nextSearch, queue.radioID != nil || hooks.keepsPlaying() else { return }
+        let more = hooks.more
+        search = Task { [weak self] in
+            let songs = await more(current.song)
+            guard let self, !Task.isCancelled else { return }
+            search = nil
+            nextSearch = songs == nil ? Date(timeIntervalSinceNow: 20) : .distantPast
+            // Something else may have joined the queue in the meantime.
+            guard queue.current?.id == current.id, queue.upNext.isEmpty else { return goOnAfterSearch() }
+            if let songs, songs.isEmpty { lastWanted = current.id }
+            queue.suggest(songs ?? [])
+            if !isAwaitingMore { refreshUpcoming() }
+            if songs?.isEmpty == false { persist(force: true) }
+            goOnAfterSearch()
+        }
+    }
+
+    private func goOnAfterSearch() {
+        guard isAwaitingMore else { return }
+        if queue.advance(automatic: true) != nil { startCurrent(play: true) } else { finishQueue() }
+    }
+
+    private func stopSearching() {
+        search?.cancel()
+        search = nil
+        nextSearch = .distantPast
+        guard isAwaitingMore else { return }
+        isAwaitingMore = false
+        AudioSessionBridge.releaseBackgroundTime()
     }
 
     /// A next song that fails is tried once more when it is its turn.
@@ -643,6 +741,7 @@ public final class Player {
         awaitNextLine()
         submitIfNeeded(force: false)
         persist(force: false)
+        searchForMore()
         // Not at once, so looking for something to hear does not fetch ten songs each time.
         if seconds > Self.fetchAheadDelay, Date().timeIntervalSince(lastFetchAhead) > Self.fetchAheadDelay, isWellBuffered {
             lastFetchAhead = Date()
@@ -718,7 +817,7 @@ public final class Player {
         guard force || Date().timeIntervalSince(lastPersist) > 10 else { return }
         lastPersist = Date()
         if force { hooks.queueChanged() }
-        hooks.persist(PlayerSnapshot(queue: queue, position: clock.time))
+        hooks.persist(snapshot)
     }
 }
 

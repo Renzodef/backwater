@@ -27,7 +27,7 @@ final class SongsAhead {
         configuration.urlCache = nil
         // Low Data Mode is a wish to spend less, and these songs may never be played.
         configuration.allowsConstrainedNetworkAccess = false
-        session = URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration, delegate: RedirectGuard(), delegateQueue: nil)
         let found = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         files = Dictionary(found.map { ($0.deletingPathExtension().lastPathComponent, $0) }) { first, _ in first }
     }
@@ -88,7 +88,7 @@ final class SongsAhead {
     }
 
     private func fetch(_ song: Song, from source: DownloadSource) async {
-        let result = try? await session.download(from: source.url)
+        let result = try? await session.download(for: ServerGate.request(for: source.url))
         guard !Task.isCancelled else {
             if let result { try? FileManager.default.removeItem(at: result.0) }
             return

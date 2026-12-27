@@ -14,11 +14,13 @@ public final class AppModel {
 
     public static let shared = AppModel()
 
-    public private(set) var phase: Phase = .launching {
+    public internal(set) var phase: Phase = .launching {
         didSet { player.glance.onChange() }
     }
     public internal(set) var profile: ServerProfile?
-    public private(set) var activeURL: URL?
+    /// Every server that is signed in to, with the one in use.
+    public internal(set) var servers: [ServerProfile] = []
+    public internal(set) var activeURL: URL?
     public internal(set) var isReachable = true
     /// The server answered, but it no longer accepts the saved password.
     public internal(set) var isSignInRefused = false
@@ -34,7 +36,7 @@ public final class AppModel {
     @ObservationIgnored var shareTask: Task<Void, Never>?
     @ObservationIgnored var lastQueueCheck = Date.distantPast
     @ObservationIgnored var probeGeneration = 0
-    public private(set) var serverInfo: ServerInfo?
+    public internal(set) var serverInfo: ServerInfo?
     public private(set) var isOnExpensiveNetwork = false
 
     public let preferences: Preferences
@@ -45,13 +47,19 @@ public final class AppModel {
     @ObservationIgnored let songsAhead: SongsAhead
 
     @ObservationIgnored let paths: AppPaths
+    /// The part of `paths` that belongs to the server in use.
+    @ObservationIgnored var folder: String?
+    var place: AppPaths { paths.inside(folder) }
+    /// While one server makes room for another, what stops is not what the user wants to find again.
+    @ObservationIgnored var isChangingServer = false
     @ObservationIgnored let secrets: any SecretStore
     @ObservationIgnored let profileStore: JSONFileStore<ServerProfile>
-    @ObservationIgnored private let queueStore: JSONFileStore<PlayerSnapshot>
-    @ObservationIgnored let favoritesStore: JSONFileStore<FavoriteDownloads>
+    @ObservationIgnored let serverStore: JSONFileStore<[ServerProfile]>
+    @ObservationIgnored var queueStore: JSONFileStore<PlayerSnapshot>
+    @ObservationIgnored var favoritesStore: JSONFileStore<FavoriteDownloads>
     @ObservationIgnored var favoriteDownloads = FavoriteDownloads()
     @ObservationIgnored var credentials: SubsonicCredentials?
-    @ObservationIgnored private var client: SubsonicClient?
+    @ObservationIgnored var client: SubsonicClient?
     @ObservationIgnored var syncTask: Task<Bool, Never>?
     @ObservationIgnored var syncLoop: Task<Void, Never>?
     @ObservationIgnored var needsAnotherSync = false
@@ -63,7 +71,7 @@ public final class AppModel {
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var connectionTask: Task<Void, Never>?
-    @ObservationIgnored private var probeTask: Task<Void, Never>?
+    @ObservationIgnored var probeTask: Task<Void, Never>?
     @ObservationIgnored private(set) var isPreview = false
 
     public init(paths: AppPaths = .standard, secrets: any SecretStore = KeychainSecretStore(),
@@ -77,6 +85,7 @@ public final class AppModel {
         artwork = ArtworkLoader(cacheDirectory: paths.artworkCache, pinnedDirectory: paths.pinnedArtwork)
         songsAhead = SongsAhead(folder: paths.songsAhead)
         profileStore = JSONFileStore(url: paths.profile)
+        serverStore = JSONFileStore(url: paths.servers)
         queueStore = JSONFileStore(url: paths.queue)
         favoritesStore = JSONFileStore(url: paths.favoriteDownloads)
         wire()
@@ -125,6 +134,8 @@ public final class AppModel {
             guard let self else { return false }
             return downloads.localURL(for: song) != nil || songsAhead.file(for: song) != nil
         }
+        player.hooks.keepsPlaying = { [weak self] in self?.preferences.keepsPlaying ?? false }
+        player.hooks.more = { [weak self] in await self?.music(after: $0) }
         player.hooks.fetchAhead = { [weak self] in
             guard let self else { return }
             let queue = player.queue
@@ -147,8 +158,9 @@ public final class AppModel {
             guard let self, preferences.scrobble else { return }
             library.report(song: song, submission: submission)
         }
-        player.hooks.persist = { [queueStore] snapshot in
-            Task { try? await queueStore.save(snapshot) }
+        player.hooks.persist = { [weak self] snapshot in
+            guard let self, !isChangingServer else { return }
+            Task { [queueStore] in try? await queueStore.save(snapshot) }
         }
         player.hooks.queueChanged = { [weak self] in self?.queueChanged() }
         player.hooks.isStarred = { [weak self] in self?.library.starredSongs.contains($0.id) ?? false }
@@ -196,10 +208,11 @@ public final class AppModel {
     /// Asks for a converted song and reads only the start of the answer. A server that is busy or out of reach proves nothing.
     private func checkConversion(with song: Song, quality: StreamQuality, isWaiting: Bool = false) async {
         guard let client, !isOffline else { return }
-        let request = URLRequest(url: client.streamURL(for: song, quality: quality), timeoutInterval: 8)
+        var request = ServerGate.request(for: client.streamURL(for: song, quality: quality))
+        request.timeoutInterval = 8
         let works: Bool
         do {
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            let (bytes, response) = try await URLSession.server.bytes(for: request)
             defer { bytes.task.cancel() }
             switch (response as? HTTPURLResponse)?.statusCode {
             case nil, 401, 403, 404: return
@@ -226,26 +239,23 @@ public final class AppModel {
         started = true
         player.activateRemoteControls()
         downloads.allowsCellular = preferences.downloadOverCellular
-        await downloads.load()
-        await library.loadPending()
-        favoriteDownloads = await favoritesStore.load() ?? FavoriteDownloads()
-        await artwork.setLimit(preferences.coverLimit.bytes)
-        guard let profile = await profileStore.load(),
-              let data = secrets.read(account: profile.id.uuidString),
-              let credentials = try? JSONDecoder().decode(SubsonicCredentials.self, from: data),
-              let first = profile.remoteURL ?? profile.localURL else {
+        let last = await loadServers()
+        guard let last, let credentials = credentials(of: last) else {
+            await open(last?.folder)
             phase = .signedOut
             return
         }
-        self.profile = profile
-        self.credentials = credentials
-        await activate(url: first, credentials: credentials)
-        if let snapshot = await queueStore.load() { player.restore(snapshot) }
-        phase = .ready
-        startMonitoring()
-        startSyncLoop()
+        // A password that is gone, for example on a new device, makes a server of no use.
+        servers.removeAll { $0.id != last.id && self.credentials(of: $0) == nil }
+        await enter(last, credentials: credentials)
+        await artwork.trim()
+        await catchUp()
+    }
+
+    /// After a start, or when another server is used.
+    func catchUp() async {
         async let connection: Void = refreshConnection()
-        async let firstSync: Bool = sync(.launch)
+        async let firstSync: Void = syncAgain(.launch)
         _ = await (connection, firstSync)
         if !isOffline { downloads.retryFailed() }
         await lookForQueueElsewhere()
@@ -260,7 +270,7 @@ public final class AppModel {
         player.sourcesChanged()
     }
 
-    private func startMonitoring() {
+    func startMonitoring() {
         guard monitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
@@ -341,106 +351,6 @@ public final class AppModel {
 
     public func appEnteredBackground() {
         isInBackground = true
-    }
-
-    // MARK: Account
-
-    public func signIn(remote: String, local: String, username: String, password: String) async throws {
-        let name = username.trimmingCharacters(in: .whitespaces)
-        let profile = try newProfile(remote: remote, local: local, username: name)
-        let credentials = SubsonicCredentials(username: name, password: password)
-        let reached = try await reach(profile, credentials: credentials)
-        try await profileStore.save(profile)
-        if let data = try? JSONEncoder().encode(credentials) {
-            secrets.write(data, account: profile.id.uuidString)
-        }
-        self.profile = profile
-        self.credentials = credentials
-        preferences.forgetConversion()
-        await library.reset(cache: DiskCache(directory: paths.apiCache))
-        await activate(url: reached, credentials: credentials)
-        isReachable = true
-        isSignInRefused = false
-        phase = .ready
-        startMonitoring()
-        startSyncLoop()
-        Task { await syncAgain(.launch) }
-    }
-
-    func newProfile(id: UUID = UUID(), remote: String, local: String, username: String) throws -> ServerProfile {
-        func url(_ text: String, scheme: String) throws -> URL? {
-            let text = text.trimmingCharacters(in: .whitespaces)
-            guard !text.isEmpty else { return nil }
-            guard let url = SubsonicClient.normalizedBaseURL(from: text.contains("://") ? text : scheme + text) else {
-                throw SubsonicError.invalidServerURL
-            }
-            return url
-        }
-        let profile = try ServerProfile(id: id, remoteURL: url(remote, scheme: "https://"), localURL: url(local, scheme: "http://"), username: username)
-        guard !profile.candidates.isEmpty else { throw SubsonicError.invalidServerURL }
-        return profile
-    }
-
-    /// The first address that answers and accepts the credentials.
-    func reach(_ profile: ServerProfile, credentials: SubsonicCredentials) async throws -> URL {
-        var failure: Error = SubsonicError.invalidServerURL
-        for candidate in profile.candidates {
-            do {
-                serverInfo = try await SubsonicClient(baseURL: candidate, credentials: credentials)
-                    .ping(timeout: candidate == profile.localURL && profile.remoteURL != nil ? 4 : 15)
-                return candidate
-            } catch SubsonicError.wrongCredentials {
-                throw SubsonicError.wrongCredentials
-            } catch {
-                failure = error
-            }
-        }
-        throw failure
-    }
-
-    public func signOut() async {
-        player.stop()
-        shareTask?.cancel()
-        hasQueueToShare = false
-        queueElsewhere = nil
-        preferences.dismissedQueue = nil
-        songsAhead.removeAll()
-        player.glance.clear()
-        #if os(iOS)
-        SiriAccess.forget()
-        #endif
-        library.cancelLoading()
-        preferences.downloadFavorites = false
-        favoriteDownloads = FavoriteDownloads()
-        await favoritesStore.delete()
-        await removeAllDownloads()
-        if let profile {
-            secrets.delete(account: profile.id.uuidString)
-            preferences.signedOutAccount = profile.id
-        }
-        await profileStore.delete()
-        await queueStore.delete()
-        await DiskCache(directory: paths.apiCache).removeAll()
-        await artwork.clearCache()
-        await artwork.setURLProvider(nil)
-        await library.reset(cache: DiskCache(directory: paths.apiCache))
-        await library.forgetPending()
-        // A check that is still running must not bring the old account back.
-        probeTask?.cancel()
-        probeGeneration += 1
-        library.client = nil
-        client = nil
-        credentials = nil
-        profile = nil
-        activeURL = nil
-        serverInfo = nil
-        preferences.offlineMode = false
-        preferences.lastSync = nil
-        preferences.forgetChoices()
-        lastSyncFailed = false
-        syncFailures = 0
-        isSignInRefused = false
-        phase = .signedOut
     }
 
     // MARK: Playback shortcuts

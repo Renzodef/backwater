@@ -15,16 +15,6 @@ public enum LyricsSize: String, CaseIterable, Sendable {
     case extraLarge
 }
 
-public enum CoverCacheLimit: Int, CaseIterable, Sendable {
-    case small = 100
-    case medium = 250
-    case standard = 500
-    case large = 1000
-    case unlimited = 0
-
-    public var bytes: Int64? { self == .unlimited ? nil : Int64(rawValue) * 1_000_000 }
-}
-
 @MainActor
 @Observable
 public final class Preferences {
@@ -50,6 +40,8 @@ public final class Preferences {
     public var downloadFavorites: Bool { didSet { defaults.set(downloadFavorites, forKey: "downloadFavorites") } }
     var equalizer: Equalizer { didSet { store(equalizer, "equalizer") } }
     public var evenVolume: Bool { didSet { defaults.set(evenVolume, forKey: "evenVolume") } }
+    /// Whether similar music follows when the queue ends.
+    public var keepsPlaying: Bool { didSet { defaults.set(keepsPlaying, forKey: "keepsPlaying") } }
     /// Off until someone asks for it, because opening an album is enough for it to talk to a service other than the server.
     public var popularSongs: Bool { didSet { defaults.set(popularSongs, forKey: "popularSongs") } }
     /// Whether the pages of artists and albums lead to that site.
@@ -57,7 +49,6 @@ public final class Preferences {
     public var lyricsSize: LyricsSize { didSet { defaults.set(lyricsSize.rawValue, forKey: "lyricsSize") } }
     /// Seconds by song id, for songs whose words do not fit the recording. Positive values show the words earlier.
     private var lyricsOffsets: [String: Double] { didSet { defaults.set(lyricsOffsets, forKey: "lyricsOffsets") } }
-    public var coverLimit: CoverCacheLimit { didSet { defaults.set(coverLimit.rawValue, forKey: "coverLimit") } }
     /// Whether the server can convert music. Nil until it has been asked.
     public var serverConverts: Bool? { didSet { defaults.set(serverConverts, forKey: "serverConverts") } }
     public var conversionChecked: Date? { didSet { defaults.set(conversionChecked, forKey: "conversionChecked") } }
@@ -88,12 +79,12 @@ public final class Preferences {
         downloadFavorites = defaults.bool(forKey: "downloadFavorites")
         // Before build 7 there was a choice between songs and albums.
         evenVolume = defaults.object(forKey: "evenVolume") as? Bool ?? ["song", "album"].contains(defaults.string(forKey: "leveling"))
+        keepsPlaying = defaults.object(forKey: "keepsPlaying") as? Bool ?? true
         equalizer = Self.load(defaults, "equalizer") ?? Equalizer()
         popularSongs = defaults.bool(forKey: "popularSongs")
         rateYourMusic = defaults.object(forKey: "rateYourMusic") as? Bool ?? true
         lyricsSize = LyricsSize(rawValue: defaults.string(forKey: "lyricsSize") ?? "") ?? .standard
         lyricsOffsets = defaults.dictionary(forKey: "lyricsOffsets") as? [String: Double] ?? [:]
-        coverLimit = (defaults.object(forKey: "coverLimit") as? Int).flatMap(CoverCacheLimit.init) ?? .standard
         // Before build 8 only a refusal was kept.
         serverConverts = defaults.object(forKey: "serverConverts") as? Bool ?? (defaults.object(forKey: "conversionRefused") == nil ? nil : false)
         conversionChecked = defaults.object(forKey: "conversionChecked") as? Date
@@ -104,6 +95,8 @@ public final class Preferences {
         defaults.set(deviceTag, forKey: "deviceTag")
         // Until build 7 the rows above the library were arranged by hand.
         defaults.removeObject(forKey: "homeLayout")
+        // Until build 47 the space for covers was a choice.
+        defaults.removeObject(forKey: "coverLimit")
         // Until build 25 one correction moved the words of every song.
         defaults.removeObject(forKey: "lyricsOffset")
     }
@@ -127,6 +120,37 @@ public final class Preferences {
     func forgetChoices() {
         lyricsOffsets = [:]
         playlistOrders = [:]
+    }
+
+    /// What holds for one server and means nothing to another.
+    private struct ServerChoices: Codable {
+        var lyricsOffsets: [String: Double] = [:]
+        var playlistOrders: [String: SortChoice<SongSortKey>] = [:]
+        var downloadFavorites = false
+        var lastSync: Date?
+        var serverConverts: Bool?
+        var conversionChecked: Date?
+        var dismissedQueue: Date?
+    }
+
+    private static func key(for server: UUID) -> String { "server.\(server.uuidString)" }
+
+    func putAside(for server: UUID) {
+        store(ServerChoices(lyricsOffsets: lyricsOffsets, playlistOrders: playlistOrders, downloadFavorites: downloadFavorites, lastSync: lastSync,
+                            serverConverts: serverConverts, conversionChecked: conversionChecked, dismissedQueue: dismissedQueue), Self.key(for: server))
+    }
+
+    /// Brings back what was put aside for this server, or starts from nothing.
+    func takeBack(for server: UUID) {
+        let choices = Self.load(defaults, Self.key(for: server)) ?? ServerChoices()
+        lyricsOffsets = choices.lyricsOffsets
+        playlistOrders = choices.playlistOrders
+        downloadFavorites = choices.downloadFavorites
+        lastSync = choices.lastSync
+        serverConverts = choices.serverConverts
+        conversionChecked = choices.conversionChecked
+        dismissedQueue = choices.dismissedQueue
+        defaults.removeObject(forKey: Self.key(for: server))
     }
 
     /// Another server may do what the last one could not.

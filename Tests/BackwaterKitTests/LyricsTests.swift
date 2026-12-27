@@ -41,7 +41,7 @@ import Testing
 
     @Test func unsyncedServerLyricsWithEmbeddedTimestampsBecomeSynced() {
         let structured = LyricsBody.Structured(lang: "ita", offset: nil, synced: false,
-                                               line: Lenient(wrappedValue: [.init(start: nil, value: "[00:01.00]uno"), .init(start: nil, value: "[00:02.00]due")]))
+                                               line: Lenient(wrappedValue: [.init(start: nil, value: "[00:01.00]uno"), .init(start: nil, value: "[00:02.00]due")]), cueLine: Lenient())
         let lyrics = Lyrics(structured: structured)
         #expect(lyrics.isSynced)
         #expect(lyrics.language == "ita")

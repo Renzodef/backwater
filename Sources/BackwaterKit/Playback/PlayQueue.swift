@@ -19,11 +19,20 @@ public struct QueueItem: Codable, Identifiable, Hashable, Sendable {
     public var song: Song
     /// The playlist it was started from. A song that joins the queue from somewhere else has none.
     public var playlistID: String?
+    /// Missing in queues that an older version saved.
+    private var suggested: Bool?
 
-    public init(id: UUID = UUID(), song: Song, playlistID: String? = nil) {
+    public init(id: UUID = UUID(), song: Song, playlistID: String? = nil, isSuggested: Bool = false) {
         self.id = id
         self.song = song
         self.playlistID = playlistID
+        self.isSuggested = isSuggested
+    }
+
+    /// The app added it because it goes with the music before it. Nobody chose it.
+    public internal(set) var isSuggested: Bool {
+        get { suggested ?? false }
+        set { suggested = newValue ? true : nil }
     }
 }
 
@@ -33,6 +42,8 @@ public struct PlayQueue: Codable, Equatable, Sendable {
     public private(set) var isShuffled = false
     public var repeatMode: RepeatMode = .off
     private var originalOrder: [UUID] = []
+    /// What a radio plays music like: a song, an album or an artist.
+    public private(set) var radioID: String?
 
     public init() {}
 
@@ -45,8 +56,8 @@ public struct PlayQueue: Codable, Equatable, Sendable {
 
     /// True when the song before or after belongs to the same album, so an album is playing in its own order.
     public var isPlayingAlbum: Bool {
-        guard !isShuffled, let index = currentIndex, let album = items[index].song.albumId else { return false }
-        return [index - 1, index + 1].contains { items.indices.contains($0) && items[$0].song.albumId == album }
+        guard !isShuffled, let index = currentIndex, !items[index].isSuggested, let album = items[index].song.albumId else { return false }
+        return [index - 1, index + 1].contains { items.indices.contains($0) && items[$0].song.albumId == album && !items[$0].isSuggested }
     }
 
     public var upNext: [QueueItem] {
@@ -93,6 +104,7 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         items = songs.map { QueueItem(song: $0, playlistID: playlistID) }
         originalOrder = items.map(\.id)
         isShuffled = false
+        radioID = nil
         let first = index ?? (shuffled ? items.indices.randomElement(using: &generator) : nil) ?? 0
         currentIndex = items.isEmpty ? nil : min(max(first, 0), items.count - 1)
         if shuffled { setShuffled(true, using: &generator) }
@@ -143,11 +155,38 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         originalOrder.insert(contentsOf: new.map(\.id), at: anchor)
     }
 
+    /// After everything that was chosen. Music that the app suggested comes later.
     public mutating func append(_ songs: [Song], playlistID: String? = nil) {
         let new = songs.map { QueueItem(song: $0, playlistID: playlistID) }
+        let suggestion = upNext.first(where: \.isSuggested)?.id
+        items.insert(contentsOf: new, at: items.firstIndex { $0.id == suggestion } ?? items.count)
+        originalOrder.insert(contentsOf: new.map(\.id), at: originalOrder.firstIndex { $0 == suggestion } ?? originalOrder.count)
+        if currentIndex == nil, !items.isEmpty { currentIndex = 0 }
+    }
+
+    // MARK: Similar music
+
+    /// Adds music that goes with the queue behind everything else.
+    public mutating func suggest(_ songs: [Song]) {
+        guard currentIndex != nil else { return }
+        let new = songs.map { QueueItem(song: $0, isSuggested: true) }
         items += new
         originalOrder += new.map(\.id)
-        if currentIndex == nil, !items.isEmpty { currentIndex = 0 }
+    }
+
+    public mutating func removeSuggestions() {
+        remove(ids: Set(upNext.filter(\.isSuggested).map(\.id)))
+    }
+
+    /// Only this song is left, and music like `id` follows it. A song that is playing already goes on.
+    public mutating func startRadio(with song: Song, like id: String) {
+        let playing = current.flatMap { $0.song.id == song.id ? $0 : nil }
+        items = [playing ?? QueueItem(song: song)]
+        originalOrder = items.map(\.id)
+        currentIndex = 0
+        isShuffled = false
+        repeatMode = .off
+        radioID = id
     }
 
     public mutating func remove(id: UUID) {
@@ -172,6 +211,10 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         let shift = moving.filter { $0 < destination }.count
         for index in moving.reversed() { tail.remove(at: index) }
         tail.insert(contentsOf: moved, at: min(max(destination - shift, 0), tail.count))
+        // A suggestion that was put before chosen music is wanted.
+        if let last = tail.lastIndex(where: { !$0.isSuggested }) {
+            for index in tail.indices.prefix(last) { tail[index].isSuggested = false }
+        }
         items.replaceSubrange(base..., with: tail)
         if !isShuffled { originalOrder = items.map(\.id) }
     }
@@ -179,7 +222,9 @@ public struct PlayQueue: Codable, Equatable, Sendable {
     /// Brings upcoming songs to the front of what plays next, or behind everything else. They keep their order.
     public mutating func moveUpNext(ids: Set<UUID>, toEnd: Bool) {
         let upNext = upNext
-        moveUpNext(fromOffsets: IndexSet(upNext.indices.filter { ids.contains(upNext[$0].id) }), toOffset: toEnd ? upNext.count : 0)
+        let moving = upNext.indices.filter { ids.contains(upNext[$0].id) }
+        let end = moving.contains { upNext[$0].isSuggested } ? nil : upNext.firstIndex(where: \.isSuggested)
+        moveUpNext(fromOffsets: IndexSet(moving), toOffset: toEnd ? end ?? upNext.count : 0)
     }
 
     public mutating func clearUpNext() {
@@ -200,11 +245,13 @@ public struct PlayQueue: Codable, Equatable, Sendable {
         guard let currentIndex else { return }
         let playing = items[currentIndex]
         if shuffled {
-            var rest = items
-            rest.remove(at: currentIndex)
+            // Suggestions that were heard stay behind the music, and the others after everything that was chosen.
+            let heard = history.filter(\.isSuggested)
+            let coming = upNext.filter(\.isSuggested)
+            var rest = items.filter { !$0.isSuggested && $0.id != playing.id }
             rest.shuffle(using: &generator)
-            items = [playing] + rest
-            self.currentIndex = 0
+            items = heard + [playing] + rest + coming
+            self.currentIndex = heard.count
         } else {
             let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
             items = originalOrder.compactMap { byID[$0] }

@@ -30,16 +30,26 @@ public final class WatchModel {
 
     @ObservationIgnored var send: (WristMessage) async -> WristReply? = { _ in nil }
     @ObservationIgnored private let secrets: any SecretStore
-    @ObservationIgnored private let covers: DiskCache
+    @ObservationIgnored private let root: URL
+    /// The folder of the server in use. The first server has none.
+    @ObservationIgnored private var folder: String?
+    @ObservationIgnored private var covers: DiskCache
     @ObservationIgnored private var client: SubsonicClient?
     @ObservationIgnored private var pictures: [String: CGImage] = [:]
     @ObservationIgnored private var lastRefresh = Date.distantPast
     @ObservationIgnored private var connecting: Task<Bool, Never>?
+    /// What was played and the server does not know yet.
+    @ObservationIgnored private var plays = PendingActions()
+    @ObservationIgnored private var playStore: JSONFileStore<PendingActions>
+    @ObservationIgnored private var isSendingPlays = false
 
     init(folder: URL, secrets: any SecretStore, backgroundIdentifier: String?) {
         self.secrets = secrets
+        root = folder
         covers = DiskCache(directory: folder.appending(path: "covers"))
         music = WatchMusic(folder: folder.appending(path: "music"), backgroundIdentifier: backgroundIdentifier)
+        playStore = JSONFileStore(url: folder.appending(path: "plays.json"))
+        player.played = { [weak self] in self?.count($0) }
         player.file = { [music] in music.file(for: $0) }
         player.cover = { [weak self] in await self?.cover($0.coverArt) }
         music.source = { [weak self] in self?.client?.streamURL(for: $0, quality: .original) }
@@ -50,7 +60,12 @@ public final class WatchModel {
     public func start() async {
         guard !isStarted else { return }
         if let data = secrets.read(account: "account"), let saved = try? JSONDecoder().decode(WristAccount.self, from: data) { use(saved) }
-        await music.load()
+        if let folder = account?.folder {
+            await open(folder)
+        } else {
+            await music.load()
+            plays = await playStore.load() ?? PendingActions()
+        }
         isStarted = true
     }
 
@@ -58,6 +73,7 @@ public final class WatchModel {
     public func opened() async {
         await start()
         await greet()
+        await sendPlays()
         await refreshKept()
     }
 
@@ -72,11 +88,34 @@ public final class WatchModel {
         guard let reply = await send(.hello) else { return }
         await take(reply.state)
         if let account = reply.account, account != self.account {
-            // The same person signed in again: the music stays.
-            if let old = self.account, old.id != account.id, Self.username(old) != Self.username(account) { forget() }
+            // The same person signed in again: the music stays. So does that of another server, in its own folder.
+            if let old = self.account, old.id != account.id, old.folder == account.folder, Self.username(old) != Self.username(account) { forget() }
             if let data = try? JSONEncoder().encode(account) { secrets.write(data, account: "account") }
             use(account)
+            if account.folder != folder { await open(account.folder) }
             music.tryAgain()
+        }
+        if let folders = reply.account?.folders { removeFolders(besides: folders) }
+    }
+
+    private func open(_ folder: String?) async {
+        player.stop()
+        self.folder = folder
+        let place = folder.map { root.appending(path: $0) } ?? root
+        covers = DiskCache(directory: place.appending(path: "covers"))
+        playStore = JSONFileStore(url: place.appending(path: "plays.json"))
+        plays = await playStore.load() ?? PendingActions()
+        (playlists, albums, pictures) = ([], [], [:])
+        lastRefresh = .distantPast
+        await music.open(place.appending(path: "music"))
+    }
+
+    /// Servers that someone signed out of on the iPhone.
+    private func removeFolders(besides folders: [String]) {
+        let kept = Set((folders + [folder].compactMap { $0 }).map { URL(filePath: $0).lastPathComponent })
+        let servers = root.appending(path: "servers")
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: servers.path)) ?? [] where !kept.contains(name) {
+            try? FileManager.default.removeItem(at: servers.appending(path: name))
         }
     }
 
@@ -95,9 +134,39 @@ public final class WatchModel {
         if let reply = await send(.perform(action)) { await take(reply.state) }
     }
 
+    // MARK: Plays
+
+    private func count(_ song: Song) {
+        guard let account, account.countsPlays != false else { return }
+        plays.add(.scrobble(songID: song.id, at: Date()))
+        Task {
+            try? await playStore.save(plays)
+            await sendPlays()
+        }
+    }
+
+    /// Far from the server they wait here, with the time when they were played.
+    private func sendPlays() async {
+        guard !plays.isEmpty, !isSendingPlays, await connect(), !isSendingPlays, let client else { return }
+        isSendingPlays = true
+        defer { isSendingPlays = false }
+        while let play = plays.removeFirst() {
+            guard case .scrobble(let id, let date) = play else { continue }
+            do {
+                try await client.scrobble(songID: id, submission: true, at: date)
+            } catch let error as SubsonicError where error.isConnectivity {
+                plays.add(play)
+                break
+            } catch {}
+        }
+        try? await playStore.save(plays)
+    }
+
     // MARK: The server
 
     private func use(_ account: WristAccount) {
+        ServerGate.set([], for: self.account?.guarded)
+        ServerGate.set(account.headers.flatMap { try? JSONDecoder().decode([ServerHeader].self, from: $0) } ?? [], for: account.guarded)
         self.account = account
         client = nil
         guard let credentials = try? JSONDecoder().decode(SubsonicCredentials.self, from: account.credentials), let first = account.addresses.first else { return }
@@ -109,6 +178,8 @@ public final class WatchModel {
         player.stop()
         music.removeAll()
         secrets.delete(account: "account")
+        plays = PendingActions()
+        Task { [playStore] in await playStore.delete() }
         account = nil
         client = nil
         playlists = []
@@ -204,7 +275,7 @@ public final class WatchModel {
         guard let id else { return nil }
         if let picture = pictures[id] { return picture }
         var data = await covers.data(for: id)
-        if data == nil, let url = client?.coverArtURL(id: id, size: 400), let (fresh, response) = try? await URLSession.shared.data(from: url), response.isMedia {
+        if data == nil, let url = client?.coverArtURL(id: id, size: 400), let (fresh, response) = try? await URLSession.server.data(for: ServerGate.request(for: url)), response.isMedia {
             data = fresh
             await covers.store(fresh, for: id)
         }

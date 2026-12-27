@@ -122,6 +122,10 @@ struct RandomSongsBody: Decodable {
     var randomSongs: Songs
 }
 
+struct SimilarSongsBody: Decodable {
+    var similarSongs: RandomSongsBody.Songs?
+}
+
 struct GenreSongsBody: Decodable {
     var songsByGenre: RandomSongsBody.Songs
 }
@@ -184,11 +188,26 @@ struct LyricsBody: Decodable {
         var start: Double?
         var value: String
     }
+    /// A word or a part of one.
+    struct Cue: Decodable, Equatable {
+        var start: Double
+        var end: Double?
+        var value: String?
+    }
+    /// The words of a line, or of one of the voices in it.
+    struct CueLine: Decodable {
+        var index: Int
+        var end: Double?
+        @Lenient var cue: [Cue]
+    }
     struct Structured: Decodable {
         var lang: String?
         var offset: Double?
         var synced: Bool?
+        /// "translation" and "pronunciation" are not what is sung.
+        var kind: String?
         @Lenient var line: [Line]
+        @Lenient var cueLine: [CueLine]
     }
     struct List: Decodable {
         @Lenient var structuredLyrics: [Structured]
