@@ -39,7 +39,7 @@ final class SongDecoder {
     private init(_ bytes: SongBytes, turn: Int, jump: SongJump?, whole: SongDecoder?) throws {
         let reader = Reader(bytes, turn: turn)
         let type = try whole?.type ?? reader.findType()
-        if let whole { reader.start = whole.reader.start }
+        if let whole { (reader.start, reader.music) = (whole.reader.start, whole.reader.music) }
         reader.jump = jump
         reader.isMPEG = type == kAudioFileMP3Type
         self.type = type
@@ -197,6 +197,8 @@ final class SongDecoder {
         var error: Error?
         var isOpening = false
         var start: Int64 = 0
+        /// Where the first tag ends. A picture in it can be larger than the song.
+        var music: Int64 = 0
         var isMPEG = false
         var jump: SongJump?
 
@@ -219,7 +221,7 @@ final class SongDecoder {
 
         func read(_ position: Int64, _ count: UInt32, _ buffer: UnsafeMutableRawPointer, _ read: UnsafeMutablePointer<UInt32>) -> OSStatus {
             // An MP3 is opened with a look at old tags in its last bytes. That is not worth waiting for the whole song.
-            if isOpening, isMPEG, !bytes.isComplete, start + position > bytes.front + 500_000 {
+            if isOpening, isMPEG, !bytes.isComplete, start + position > max(bytes.front, music) + 500_000 {
                 memset(buffer, 0, Int(count))
                 read.pointee = count
                 return noErr
@@ -250,6 +252,7 @@ final class SongDecoder {
             if head.starts(with: Array("ID3".utf8)), head.count >= 10 {
                 let tag = Int64(10) + head[6..<10].reduce(0) { $0 << 7 | Int64($1 & 0x7F) }
                 let after = try self.head(at: tag)
+                music = tag
                 // Only an MP3 may have such a tag, but some programs put it before other files too.
                 if after.starts(with: Array("fLaC".utf8)) || Self.isADTS(after) { (start, head) = (tag, after) }
             }

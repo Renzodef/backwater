@@ -210,6 +210,25 @@ import Testing
         _ = try await play(aac, on: server, count: 50000, tolerance: 0.05)
     }
 
+    @Test func aLargePictureInFrontOfTheMusicIsPassedOver() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        // A tag as large as a picture in full resolution, then silence.
+        let picture = 900_000
+        let frame = Data([0xFF, 0xFB, 0x90, 0x00]) + Data(count: 413)
+        let bytes = Data("ID3".utf8) + Data([3, 0, 0]) + Data([21, 14, 7, 0].map { UInt8(picture >> $0 & 0x7F) }) + Data(count: picture) + (0..<60).reduce(into: Data()) { all, _ in all += frame }
+        server.update { $0.songFile = bytes; $0.bytesPerSecond = 600_000 }
+        let pipeline = makePipeline(), recorder = Recorder(pipeline)
+        var ended = 0, failed = 0
+        pipeline.onEnd = { _ in ended += 1 }
+        pipeline.onFailure = { _ in failed += 1 }
+        pipeline.replace(with: track(URL(string: server.url + "/rest/stream?id=a11")!))
+        pipeline.play()
+        #expect(await eventually { ended + failed > 0 })
+        #expect(failed == 0)
+        #expect(recorder.left.count > 58 * 1152)
+    }
+
     @Test func aConvertedStreamHasNoLengthAndNoParts() async throws {
         let server = try await FakeServer()
         defer { withExtendedLifetime(server) {} }
