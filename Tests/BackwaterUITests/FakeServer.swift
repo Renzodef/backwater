@@ -59,6 +59,7 @@ final class FakeServer: @unchecked Sendable {
         var questions: [String: [[String: String]]] = [:]
         /// The queue that some device saved last.
         var savedQueue: (ids: [String], current: String, position: Int, client: String)?
+        var bookmarkComments: [String] = []
     }
 
     private let listener: NWListener
@@ -217,6 +218,8 @@ final class FakeServer: @unchecked Sendable {
             return json(["playQueue": ["entry": saved.ids.map { song($0, seconds: state.songSeconds) }, "current": saved.current, "position": saved.position,
                                        "username": "listener", "changed": Date().ISO8601Format(), "changedBy": saved.client]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
+        case "getBookmarks": return json(["bookmarks": ["bookmark": state.bookmarkComments.map { ["entry": song("a11"), "position": 0, "comment": $0] }]])
+        case "getSong": return json(["song": song(id, seconds: state.songSeconds)])
         case "star":
             update {
                 if let id = query["id"] { $0.starredSongs.insert(id); $0.heartOrder.append(id) }

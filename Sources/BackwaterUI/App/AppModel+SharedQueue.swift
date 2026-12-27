@@ -1,5 +1,6 @@
 import BackwaterKit
 import Foundation
+import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -11,6 +12,13 @@ public struct QueueElsewhere: Equatable, Sendable {
     var position: TimeInterval
     var client: String
     var changed: Date
+    /// Set when an assistant asked for this music while the app was closed.
+    var asked: Asked?
+
+    struct Asked: Equatable, Sendable {
+        var isShuffled: Bool
+        var playlistID: String?
+    }
 
     var song: Song { songs[index] }
 
@@ -21,8 +29,11 @@ public struct QueueElsewhere: Equatable, Sendable {
         return words.dropFirst().dropLast().joined(separator: " ")
     }
 
+    var title: LocalizedStringKey { asked == nil ? "Continue from \(place)" : "Asked by \(place)" }
+
     var symbol: String {
-        switch place {
+        if asked != nil { return "sparkles" }
+        return switch place {
         case "iPhone": "iphone"
         case "iPad": "ipad"
         case "Mac": "macbook"
@@ -88,7 +99,7 @@ extension AppModel {
         guard phase == .ready, !isPreview, !isOffline, !player.intendsToPlay, !hasQueueToShare, let client = queueClient,
               Date().timeIntervalSince(lastQueueCheck) > 30 else { return }
         lastQueueCheck = Date()
-        guard let saved = try? await client.playQueue(), !player.intendsToPlay, !hasQueueToShare else { return }
+        guard let saved = try? await client.playQueue(), !player.intendsToPlay, !hasQueueToShare, queueElsewhere?.asked == nil else { return }
         queueElsewhere = offer(saved, ownClient: client.clientName)
     }
 
@@ -102,12 +113,16 @@ extension AppModel {
     func continueFromElsewhere() {
         guard let offer = queueElsewhere else { return }
         queueElsewhere = nil
+        if let asked = offer.asked {
+            player.play(offer.songs, shuffled: asked.isShuffled, playlistID: asked.playlistID)
+            return
+        }
         preferences.dismissedQueue = offer.changed
         player.play(offer.songs, startAt: offer.index, at: offer.position)
     }
 
     func dismissQueueElsewhere() {
-        preferences.dismissedQueue = queueElsewhere?.changed
+        if queueElsewhere?.asked == nil { preferences.dismissedQueue = queueElsewhere?.changed }
         queueElsewhere = nil
     }
 }

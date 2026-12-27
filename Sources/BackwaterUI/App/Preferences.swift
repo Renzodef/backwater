@@ -58,6 +58,8 @@ public final class Preferences {
     var signedOutAccount: UUID? { didSet { defaults.set(signedOutAccount?.uuidString, forKey: "signedOutAccount") } }
     /// Tells this device from another one of the same kind. It says nothing else about it.
     let deviceTag: String
+    /// Requests of assistants that were dealt with here and are still on the server.
+    var handledRequests: Set<String> { didSet { if handledRequests != oldValue { defaults.set(handledRequests.sorted(), forKey: "handledRequests") } } }
     public var lastSync: Date? { didSet { defaults.set(lastSync, forKey: "lastSync") } }
 
     public init(defaults: UserDefaults = .standard) {
@@ -91,6 +93,7 @@ public final class Preferences {
         lastSync = defaults.object(forKey: "lastSync") as? Date
         dismissedQueue = defaults.object(forKey: "dismissedQueue") as? Date
         signedOutAccount = defaults.string(forKey: "signedOutAccount").flatMap(UUID.init)
+        handledRequests = Set(defaults.stringArray(forKey: "handledRequests") ?? [])
         deviceTag = defaults.string(forKey: "deviceTag") ?? String(format: "%04X", Int.random(in: 0...0xFFFF))
         defaults.set(deviceTag, forKey: "deviceTag")
         // Until build 7 the rows above the library were arranged by hand.
@@ -131,13 +134,15 @@ public final class Preferences {
         var serverConverts: Bool?
         var conversionChecked: Date?
         var dismissedQueue: Date?
+        var handledRequests: Set<String>?
     }
 
     private static func key(for server: UUID) -> String { "server.\(server.uuidString)" }
 
     func putAside(for server: UUID) {
         store(ServerChoices(lyricsOffsets: lyricsOffsets, playlistOrders: playlistOrders, downloadFavorites: downloadFavorites, lastSync: lastSync,
-                            serverConverts: serverConverts, conversionChecked: conversionChecked, dismissedQueue: dismissedQueue), Self.key(for: server))
+                            serverConverts: serverConverts, conversionChecked: conversionChecked, dismissedQueue: dismissedQueue,
+                            handledRequests: handledRequests), Self.key(for: server))
     }
 
     /// Brings back what was put aside for this server, or starts from nothing.
@@ -150,6 +155,7 @@ public final class Preferences {
         serverConverts = choices.serverConverts
         conversionChecked = choices.conversionChecked
         dismissedQueue = choices.dismissedQueue
+        handledRequests = choices.handledRequests ?? []
         defaults.removeObject(forKey: Self.key(for: server))
     }
 

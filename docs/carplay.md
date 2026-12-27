@@ -53,7 +53,7 @@ you drive. Speech is recognized on the phone when iOS supports it for your
 language. Otherwise iOS sends the audio to Apple.
 
 You can also ask Siri for music on Backwater, with the button on the steering wheel.
-See [Siri](using-backwater.md#siri).
+See [Siri](using-backwater.md#siri-and-shortcuts).
 
 To type instead, tap the keyboard button while Backwater listens. Before iOS
 26.4 the car asks first whether you want to speak or type. If Backwater may not

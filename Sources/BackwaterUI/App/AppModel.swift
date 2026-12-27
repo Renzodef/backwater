@@ -2,6 +2,9 @@ import Foundation
 import Network
 import Observation
 import BackwaterKit
+#if os(iOS)
+import UIKit
+#endif
 
 @MainActor
 @Observable
@@ -62,6 +65,13 @@ public final class AppModel {
     @ObservationIgnored var client: SubsonicClient?
     @ObservationIgnored var syncTask: Task<Bool, Never>?
     @ObservationIgnored var syncLoop: Task<Void, Never>?
+    /// Tells the app that names it gave to the system may have changed.
+    @ObservationIgnored public var onSynced: () -> Void = {}
+    @ObservationIgnored var requestLoop: Task<Void, Never>?
+    @ObservationIgnored var isReadingRequests = false
+    /// True once an assistant has left requests on the server.
+    @ObservationIgnored var hasAssistant = false
+    @ObservationIgnored var bookmarkCount = 0
     @ObservationIgnored var needsAnotherSync = false
     @ObservationIgnored var isKeepingPopularSongs = false
     @ObservationIgnored var lastSyncAttempt = Date.distantPast
@@ -237,6 +247,10 @@ public final class AppModel {
     public func start() async {
         guard !started else { return }
         started = true
+        #if os(iOS)
+        // A shortcut or the widget can start the app without a window.
+        isInBackground = UIApplication.shared.applicationState == .background
+        #endif
         player.activateRemoteControls()
         downloads.allowsCellular = preferences.downloadOverCellular
         let last = await loadServers()
@@ -293,6 +307,7 @@ public final class AppModel {
             await refreshConnection()
             shareQueue()
             await lookForQueueElsewhere()
+            await readRequests(isLooking: true)
             if isReachable { await syncIfDue(after: Self.syncAfterReturn) }
         }
     }
@@ -387,6 +402,10 @@ public final class AppModel {
 
     public func download(album: Album) async {
         guard let detail = try? await library.albumDetail(id: album.id) else { return }
+        await download(detail)
+    }
+
+    func download(_ detail: AlbumDetail) async {
         releaseFavorites(songs: detail.songs)
         downloads.download(album: detail)
         if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, on: detail.album) }
@@ -399,6 +418,10 @@ public final class AppModel {
             return
         }
         guard let detail = try? await library.playlistDetail(id: playlist.id) else { return }
+        await download(detail)
+    }
+
+    func download(_ detail: PlaylistDetail) async {
         releaseFavorites(songs: detail.songs)
         downloads.download(playlist: detail)
         await library.cacheLyrics(for: detail.songs)

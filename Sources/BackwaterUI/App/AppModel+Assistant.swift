@@ -1,0 +1,114 @@
+import BackwaterKit
+import Foundation
+
+/// Requests that an assistant left on the server, for example "play this" or "download that".
+extension AppModel {
+    /// Everybody shares the account of the demo server, so nobody there may decide what plays here.
+    private static let publicServers = ["demo.navidrome.org"]
+
+    private var takesRequests: Bool {
+        phase == .ready && !isPreview && !isOffline && !Self.publicServers.contains(activeURL?.host() ?? "")
+            && (!isInBackground || player.intendsToPlay || isCarPlayConnected)
+    }
+
+    /// Asking costs little, but on a mobile network every question wakes the antenna, and other bookmarks make the answer longer.
+    private var requestPause: Duration {
+        let pause = !isInBackground ? 5 : isOnExpensiveNetwork || ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 10
+        return .seconds(max(pause, bookmarkCount))
+    }
+
+    func startRequestLoop() {
+        guard requestLoop == nil, !isPreview else { return }
+        requestLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let pause = self?.requestPause else { return }
+                try? await Task.sleep(for: pause)
+                await self?.readRequests()
+            }
+        }
+    }
+
+    /// Where no assistant is used, only a sync or the return to the app looks whether there is one now.
+    func readRequests(isLooking: Bool = false) async {
+        guard takesRequests, isLooking || hasAssistant, !isReadingRequests, let client = library.client else { return }
+        isReadingRequests = true
+        defer { isReadingRequests = false }
+        guard let comments = try? await client.bookmarkComments(), library.client?.credentials == client.credentials else { return }
+        let all = AssistantBox.requests(in: comments)
+        hasAssistant = all != nil
+        bookmarkCount = comments.count
+        guard let all else { return }
+        var handled = Set(all.map(\.id))
+        for request in AssistantBox.open(all, handled: preferences.handledRequests, device: ThisDevice.kind.lowercased())
+        where await !carryOut(request) { handled.remove(request.id) }
+        guard library.client?.credentials == client.credentials else { return }
+        preferences.handledRequests = handled
+    }
+
+    /// False when the server went away in the middle, so it is worth another try.
+    private func carryOut(_ request: AssistantRequest) async -> Bool {
+        do {
+            switch request.action {
+            case .refresh: await library.refreshHome(quietly: true)
+            case .download: for music in request.music { try await download(music) }
+            case .play(let place, let isShuffled): try await play(request, place, isShuffled: isShuffled)
+            }
+        } catch SubsonicError.unreachable {
+            return false
+        } catch {
+            // What was deleted in the meantime cannot be played or downloaded later either.
+        }
+        return true
+    }
+
+    private func play(_ request: AssistantRequest, _ place: AssistantRequest.Place, isShuffled: Bool) async throws {
+        var songs: [Song] = []
+        var playlistID: String?
+        for music in request.music {
+            let found = try await self.songs(of: music)
+            songs += found.songs
+            playlistID = request.music.count == 1 ? found.playlistID : nil
+        }
+        guard !songs.isEmpty else { return }
+        let isRecent = Date().timeIntervalSince(request.date) < AssistantBox.startsWithin
+        switch place {
+        case .now where isRecent:
+            player.play(songs, shuffled: isShuffled, playlistID: playlistID)
+        case .next where isRecent || !player.queue.isEmpty, .last where isRecent || !player.queue.isEmpty:
+            if isShuffled { songs.shuffle() }
+            if place == .next { player.playNext(songs, playlistID: playlistID) } else { player.playLast(songs, playlistID: playlistID) }
+        default:
+            // Whoever opens the app later may want something else by now, and music that plays already goes on.
+            guard !player.intendsToPlay else { return }
+            queueElsewhere = QueueElsewhere(songs: songs, index: 0, position: 0, client: request.sender ?? String(localized: "an assistant"), changed: request.date,
+                                            asked: .init(isShuffled: isShuffled, playlistID: playlistID))
+        }
+    }
+
+    func songs(of music: MusicReference) async throws -> (songs: [Song], playlistID: String?) {
+        switch music {
+        case .song(let id): return ([try await song(id: id)], nil)
+        case .album(let id): return (try await library.albumDetail(id: id).songs, nil)
+        case .artist(let id): return (await library.songs(forArtist: try await library.artistDetail(id: id).artist), nil)
+        case .playlist(let id):
+            let detail = try await library.playlistDetail(id: id)
+            return (sorted(detail.songs, in: detail.playlist), id)
+        case .favorites: return (sorted(library.starred.songs, in: library.favorites), Playlist.favoritesID)
+        }
+    }
+
+    func song(id: String) async throws -> Song {
+        guard let client = library.client else { throw SubsonicError.unreachable("") }
+        return try await client.song(id: id)
+    }
+
+    func download(_ music: MusicReference) async throws {
+        switch music {
+        case .song(let id): await download(songs: [try await song(id: id)])
+        case .album(let id): await download(try await library.albumDetail(id: id))
+        case .artist(let id): for album in try await library.artistDetail(id: id).albums { await download(try await library.albumDetail(id: album.id)) }
+        case .playlist(let id): await download(try await library.playlistDetail(id: id))
+        case .favorites: setDownloadsFavorites(true)
+        }
+    }
+}

@@ -1,6 +1,7 @@
 # Working in this repository
 
 - Core logic goes in `Sources/BackwaterKit` with unit tests. Views, playback and platform code go in `Sources/BackwaterUI`, the watch app in `Sources/BackwaterWatch`. The `App`, `Widget` and `Watch` targets stay thin shells.
+- `mcp/backwater_mcp.py` stays one file for Python 3.9 without dependencies. What it writes for the app is read by `Sources/BackwaterKit/Assistant`, so change both together. Run `python3 -m unittest discover mcp`.
 - Run `swift test`, then build the `Backwater` scheme for `generic/platform=iOS` and `generic/platform=macOS` before committing.
 - Views that have both inputs and `@State` need an explicit `init`. Keep `@State` private and seed it in `init` without a default at the declaration.
 - Every user-facing string needs an Italian entry: `App/Localizable.xcstrings` for the app, `Widget/` and `Watch/` have their own catalogue.

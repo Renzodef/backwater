@@ -115,6 +115,10 @@ struct AlbumListBody: Decodable {
     var albumList2: List
 }
 
+struct SongBody: Decodable {
+    var song: Song
+}
+
 struct RandomSongsBody: Decodable {
     struct Songs: Decodable {
         @Lenient var song: [Song]
@@ -166,6 +170,16 @@ struct PlaylistBody: Decodable {
         }
     }
     var playlist: Payload
+}
+
+struct BookmarksBody: Decodable {
+    struct Bookmark: Decodable {
+        var comment: String?
+    }
+    struct List: Decodable {
+        @Lenient var bookmark: [Bookmark]
+    }
+    var bookmarks: List
 }
 
 struct PlayQueueBody: Decodable {

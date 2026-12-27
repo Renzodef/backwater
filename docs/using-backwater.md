@@ -227,7 +227,7 @@ When the server cannot be reached, Backwater shows only what is on the device
 and says so at the top of the screen. You can also turn on **Offline mode** in
 Settings to stay on downloads on purpose, for example to save mobile data.
 
-## Siri
+## Siri and Shortcuts
 
 Tap **Use with Siri** in Settings and allow it. Then ask, for example:
 
@@ -244,8 +244,23 @@ in the car too.
 The app you build yourself needs a paid developer account for this. See
 [Development](development.md#siri-the-widget-and-the-watch).
 
-The Shortcuts app has two actions, **Play or pause** and **Next song**. You can also
-give them to the Action button.
+The Shortcuts app has these actions, which also work while Backwater is closed:
+
+- **Play music**: an artist, an album, a playlist or a song, now, after this song or at the
+  end of the queue
+- **Download music**
+- **Create a playlist** and **Add to a playlist**
+- **Play or pause** and **Next song**
+
+You can give them to the Action button, use them in an automation, or say "Hey Siri,
+download Field Recordings in Backwater". This knows your playlists and newest albums by
+name, and asks for the others. From iOS 27.3 the actions are also offered to Siri, which may
+choose one by itself when your words fit.
+
+## Assistants
+
+An assistant such as Claude, Codex or Muse can search your music, make playlists, and play or
+download on your iPhone from another device. See [Assistants](assistants.md).
 
 ## Widget
 
@@ -298,7 +313,7 @@ password have to be typed.
 | Equalizer | Off, a ready-made sound, or your own. See [below](#equalizer). |
 | Keep playing similar music | What happens when the [queue](#the-player) ends. |
 | Even volume | Brings songs to about the same loudness. See [below](#even-volume). |
-| Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri](#siri). |
+| Use with Siri | Asks for permission. The row goes away once you have chosen. See [Siri and Shortcuts](#siri-and-shortcuts). |
 | Theme | Follow the system, or always light or dark. |
 | Albums | The [size of the covers](#cover-size), or a plain list. |
 | Size of the lyrics | How large the words are in the player. |

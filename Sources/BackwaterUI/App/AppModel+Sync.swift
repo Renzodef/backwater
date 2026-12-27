@@ -79,7 +79,9 @@ extension AppModel {
             #if os(iOS)
             SiriAccess.teach(self)
             #endif
+            onSynced()
             Task { await checkConversion(after: trigger) }
+            Task { await readRequests(isLooking: true) }
         }
         return succeeded
     }

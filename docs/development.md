@@ -22,6 +22,7 @@
 | `Config` | `Info.plist` files and entitlements of every target. |
 | `Tests/BackwaterKitTests` | Unit tests for the core, written with Swift Testing. |
 | `Tests/BackwaterUITests` | Tests of the whole app model against a small server that runs inside the test. |
+| `mcp` | The server that connects assistants, one Python file, and its tests. [Assistants](assistants.md) explains it. |
 | `Tools` | `generate_project.py`, `make_icon.swift` and `testflight.py`. |
 
 The app targets are thin shells. Logic belongs in `BackwaterKit`, where it can
@@ -31,11 +32,12 @@ be tested without a simulator. Views and platform code belong in `BackwaterUI`.
 
 ```sh
 swift test
+python3 -m unittest discover mcp
 xcodebuild -project Backwater.xcodeproj -scheme Backwater -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project Backwater.xcodeproj -scheme Backwater -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Run all three before you commit. To run the app, open `Backwater.xcodeproj` in
+Run all four before you commit. To run the app, open `Backwater.xcodeproj` in
 Xcode and set your own team under Signing & Capabilities.
 
 ## The project file

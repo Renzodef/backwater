@@ -10,6 +10,8 @@ struct BackwaterApp: App {
 
     init() {
         PlaybackActions.perform = { await AppModel.shared.perform($0) }
+        // Siri learns the names of playlists and albums from here.
+        AppModel.shared.onSynced = { BackwaterShortcuts.updateAppShortcutParameters() }
     }
 
     var body: some Scene {

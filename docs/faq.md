@@ -70,7 +70,12 @@ Settings if you prefer silence.
 
 Siri needs some time to learn the names after you allow it, and unusual names can
 take a few tries. Say "on Backwater" at the end, otherwise Siri asks another music
-app. See [Siri](using-backwater.md#siri).
+app. See [Siri](using-backwater.md#siri-and-shortcuts).
+
+### Can an assistant play music for me?
+
+Yes. Siri and the Shortcuts app can do it on the device, and other assistants can through
+a small server that you run yourself. See [Assistants](assistants.md).
 
 ### Why does the watch download so slowly?
 

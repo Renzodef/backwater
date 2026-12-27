@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ is ready.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ è pronta."
+          }
+        }
+      }
+    },
     "%@ s earlier": {
       "localizations": {
         "it": {
@@ -341,6 +351,16 @@
         }
       }
     },
+    "Add ${music} to ${playlist}": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi ${music} a ${playlist}"
+          }
+        }
+      }
+    },
     "Add a home network address": {
       "localizations": {
         "it": {
@@ -377,6 +397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi musica al tuo server Navidrome e comparirà qui."
+          }
+        }
+      }
+    },
+    "Add to a playlist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi a una playlist"
           }
         }
       }
@@ -421,12 +451,42 @@
         }
       }
     },
+    "Added to %@.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunto a %@."
+          }
+        }
+      }
+    },
     "Address": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Indirizzo"
+          }
+        }
+      }
+    },
+    "Adds music to a playlist on your music server, or to your favorites.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunge musica a una playlist del tuo server musicale o ai preferiti."
+          }
+        }
+      }
+    },
+    "After this song": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo questa canzone"
           }
         }
       }
@@ -503,6 +563,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Consenti a Backwater il microfono e il riconoscimento vocale nelle impostazioni dell’iPhone."
+          }
+        }
+      }
+    },
+    "An artist, an album, a playlist or a song.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un artista, un album, una playlist o una canzone."
+          }
+        }
+      }
+    },
+    "an assistant": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "un assistente"
           }
         }
       }
@@ -587,12 +667,42 @@
         }
       }
     },
+    "Artists, albums, playlists or songs.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artisti, album, playlist o canzoni."
+          }
+        }
+      }
+    },
     "Ascending": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Crescente"
+          }
+        }
+      }
+    },
+    "Asked by %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiesta da %@"
+          }
+        }
+      }
+    },
+    "At the end of the queue": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In fondo alla coda"
           }
         }
       }
@@ -767,6 +877,26 @@
         }
       }
     },
+    "Create a playlist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una playlist"
+          }
+        }
+      }
+    },
+    "Create the playlist ${name} with ${music}": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea la playlist ${name} con ${music}"
+          }
+        }
+      }
+    },
     "Custom": {
       "localizations": {
         "it": {
@@ -877,6 +1007,16 @@
         }
       }
     },
+    "Download ${music}": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica ${music}"
+          }
+        }
+      }
+    },
     "Download albums while you are online to listen here.": {
       "localizations": {
         "it": {
@@ -917,6 +1057,16 @@
         }
       }
     },
+    "Download music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica musica"
+          }
+        }
+      }
+    },
     "Download on mobile data": {
       "localizations": {
         "it": {
@@ -953,6 +1103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download in corso"
+          }
+        }
+      }
+    },
+    "Downloading %@.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sto scaricando %@."
           }
         }
       }
@@ -1203,6 +1363,16 @@
         }
       }
     },
+    "Keeps an artist, an album, a playlist or a song on this device, to play it without a connection.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva un artista, un album, una playlist o una canzone su questo dispositivo, per ascoltarli senza connessione."
+          }
+        }
+      }
+    },
     "Keyboard": {
       "localizations": {
         "it": {
@@ -1393,6 +1563,16 @@
         }
       }
     },
+    "Makes a new playlist on your music server.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea una nuova playlist sul tuo server musicale."
+          }
+        }
+      }
+    },
     "Medium (192 kbps)": {
       "localizations": {
         "it": {
@@ -1469,6 +1649,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sposta canzoni"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musica"
           }
         }
       }
@@ -1699,6 +1889,16 @@
         }
       }
     },
+    "Now": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adesso"
+          }
+        }
+      }
+    },
     "Now playing": {
       "localizations": {
         "it": {
@@ -1811,6 +2011,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo per un server dietro Cloudflare Access o un filtro simile. Le intestazioni vanno all’indirizzo del server, mai a quello della rete di casa."
+          }
+        }
+      }
+    },
+    "Open Backwater and sign in first.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima apri Backwater e accedi."
           }
         }
       }
@@ -1941,6 +2151,16 @@
         }
       }
     },
+    "Play ${music}": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci ${music}"
+          }
+        }
+      }
+    },
     "Play %@": {
       "localizations": {
         "it": {
@@ -1977,6 +2197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riproduci come ultimo"
+          }
+        }
+      }
+    },
+    "Play music": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci musica"
           }
         }
       }
@@ -2117,6 +2347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parte dopo questa canzone"
+          }
+        }
+      }
+    },
+    "Plays an artist, an album, a playlist or a song from your music server, or adds it to the queue.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce un artista, un album, una playlist o una canzone dal tuo server musicale, oppure li aggiunge alla coda."
           }
         }
       }
@@ -2949,6 +3189,16 @@
         }
       }
     },
+    "The music server cannot be reached.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il server musicale non è raggiungibile."
+          }
+        }
+      }
+    },
     "The music stays on your server.": {
       "localizations": {
         "it": {
@@ -3085,6 +3335,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In cima"
+          }
+        }
+      }
+    },
+    "To which playlist?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In quale playlist?"
           }
         }
       }
@@ -3297,12 +3557,72 @@
         }
       }
     },
+    "What do you want to add?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Che cosa vuoi aggiungere?"
+          }
+        }
+      }
+    },
+    "What do you want to download?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Che cosa vuoi scaricare?"
+          }
+        }
+      }
+    },
+    "What do you want to hear?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Che cosa vuoi ascoltare?"
+          }
+        }
+      }
+    },
+    "What is the playlist called?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come si chiama la playlist?"
+          }
+        }
+      }
+    },
+    "What the playlist starts with.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le prime canzoni della playlist."
+          }
+        }
+      }
+    },
     "What you clear comes back from your server by itself. Downloads stay.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Quello che svuoti torna da solo dal server. I download restano."
+          }
+        }
+      }
+    },
+    "When": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando"
           }
         }
       }

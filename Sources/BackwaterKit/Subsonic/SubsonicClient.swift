@@ -158,6 +158,10 @@ public struct SubsonicClient: Sendable {
         return AlbumDetail(album: payload.album, songs: payload.song)
     }
 
+    public func song(id: String) async throws -> Song {
+        try await body("getSong", [URLQueryItem(name: "id", value: id)], as: SongBody.self).song
+    }
+
     public func albums(_ kind: AlbumListKind, size: Int = 50, offset: Int = 0) async throws -> [Album] {
         try await body("getAlbumList2", [
             URLQueryItem(name: "type", value: kind.rawValue),
@@ -205,6 +209,9 @@ public struct SubsonicClient: Sendable {
 
     // MARK: Playlists
 
+    /// An address has a limited length.
+    private static let songsPerRequest = 200
+
     public func playlists() async throws -> [Playlist] {
         try await body("getPlaylists", as: PlaylistsBody.self).playlists.playlist
     }
@@ -216,8 +223,11 @@ public struct SubsonicClient: Sendable {
 
     @discardableResult
     public func createPlaylist(name: String, songIDs: [String] = []) async throws -> Playlist? {
-        let query = [URLQueryItem(name: "name", value: name)] + songIDs.map { URLQueryItem(name: "songId", value: $0) }
-        return try await send("createPlaylist", query, as: OptionalPlaylistBody.self).body?.playlist?.playlist
+        let query = [URLQueryItem(name: "name", value: name)] + songIDs.prefix(Self.songsPerRequest).map { URLQueryItem(name: "songId", value: $0) }
+        let playlist = try await send("createPlaylist", query, as: OptionalPlaylistBody.self).body?.playlist?.playlist
+        let rest = Array(songIDs.dropFirst(Self.songsPerRequest))
+        if let playlist, !rest.isEmpty { try await updatePlaylist(id: playlist.id, adding: rest) }
+        return playlist
     }
 
     public func replacePlaylistSongs(id: String, songIDs: [String]) async throws {
@@ -230,9 +240,11 @@ public struct SubsonicClient: Sendable {
         var query = [URLQueryItem(name: "playlistId", value: id)]
         if let name { query.append(URLQueryItem(name: "name", value: name)) }
         if let comment { query.append(URLQueryItem(name: "comment", value: comment)) }
-        query += songIDs.map { URLQueryItem(name: "songIdToAdd", value: $0) }
+        query += songIDs.prefix(Self.songsPerRequest).map { URLQueryItem(name: "songIdToAdd", value: $0) }
         query += removingIndexes.map { URLQueryItem(name: "songIndexToRemove", value: String($0)) }
         _ = try await send("updatePlaylist", query)
+        let rest = Array(songIDs.dropFirst(Self.songsPerRequest))
+        if !rest.isEmpty { try await updatePlaylist(id: id, adding: rest) }
     }
 
     public func deletePlaylist(id: String) async throws {
@@ -279,6 +291,12 @@ public struct SubsonicClient: Sendable {
         guard let queue = try await send("getPlayQueue", as: PlayQueueBody.self).body?.playQueue, !queue.entry.isEmpty else { return nil }
         return SavedQueue(songs: queue.entry, currentID: queue.current, position: (queue.position ?? 0) / 1000,
                           changed: queue.changed, changedBy: queue.changedBy)
+    }
+
+    // MARK: Bookmarks
+
+    public func bookmarkComments() async throws -> [String] {
+        try await body("getBookmarks", as: BookmarksBody.self).bookmarks.bookmark.map { $0.comment ?? "" }
     }
 
     // MARK: Media URLs

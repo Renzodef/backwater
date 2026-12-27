@@ -15,7 +15,7 @@ struct ContinueRow: View {
                     ArtworkView(id: offer.song.coverArt, size: .thumbnail, cornerRadius: 5)
                         .frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 1) {
-                        Label("Continue from \(offer.place)", systemImage: offer.symbol)
+                        Label(offer.title, systemImage: offer.symbol)
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.accent)
                         Text(verbatim: [offer.song.title, offer.song.artist].compactMap { $0 }.joined(separator: " · "))

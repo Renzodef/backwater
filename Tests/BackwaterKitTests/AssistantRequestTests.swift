@@ -1,0 +1,54 @@
+import Foundation
+import Testing
+@testable import BackwaterKit
+
+@Suite struct AssistantRequestTests {
+    private func box(_ requests: String) -> [String] { ["Where I stopped", #"{"backwater":1,"requests":[\#(requests)]}"#] }
+
+    @Test func readsWhatAnAssistantWrote() {
+        let requests = AssistantBox.requests(in: box("""
+            {"id":"a","at":1798390000,"do":"play","music":["album:x1","song:s:2"],"when":"next","shuffle":true,"device":"iphone","from":"Harbor"},
+            {"id":"b","at":1798390001,"do":"download","music":["favorites"]},
+            {"id":"c","at":1798390002,"do":"refresh"}
+            """))
+        #expect(requests == [
+            AssistantRequest(id: "a", date: Date(timeIntervalSince1970: 1_798_390_000), action: .play(.next, shuffled: true),
+                             music: [.album("x1"), .song("s:2")], device: "iphone", sender: "Harbor"),
+            AssistantRequest(id: "b", date: Date(timeIntervalSince1970: 1_798_390_001), action: .download, music: [.favorites]),
+            AssistantRequest(id: "c", date: Date(timeIntervalSince1970: 1_798_390_002), action: .refresh),
+        ])
+    }
+
+    @Test func skipsWhatItDoesNotKnow() {
+        let requests = AssistantBox.requests(in: box("""
+            {"id":"a","at":1,"do":"dance"},{"id":"b","at":1,"do":"play","music":["mood:calm"]},{"id":"c","at":1,"do":"play","music":["album:x"],"when":"soon"},
+            7,{"id":"d","at":1,"do":"download","music":["mood:calm","album:x"]}
+            """))
+        #expect(requests?.map(\.id) == ["d"])
+        #expect(requests?.first?.music == [.album("x")])
+        #expect(AssistantBox.requests(in: [#"{"backwater":1,"#]) == [])
+    }
+
+    @Test func otherBookmarksAreNoReasonToLookOften() {
+        #expect(AssistantBox.requests(in: []) == nil)
+        #expect(AssistantBox.requests(in: ["Where I stopped", ""]) == nil)
+        #expect(AssistantBox.requests(in: box("")) == [])
+    }
+
+    @Test func leavesWhatIsStillToDo() {
+        let now = Date(timeIntervalSince1970: 1_798_390_000)
+        func request(_ id: String, _ action: AssistantRequest.Action, ago: TimeInterval = 10, device: String? = "iphone") -> AssistantRequest {
+            AssistantRequest(id: id, date: now - ago, action: action, music: [.album("x")], device: device)
+        }
+        func open(_ requests: [AssistantRequest], handled: Set<String> = []) -> [String] {
+            AssistantBox.open(requests, handled: handled, device: "iphone", now: now).map(\.id)
+        }
+        let play = AssistantRequest.Action.play(.now, shuffled: false), queue = AssistantRequest.Action.play(.last, shuffled: false)
+        #expect(open([request("a", play), request("b", .download, device: "mac"), request("c", .refresh, device: nil)]) == ["a", "c"])
+        #expect(open([request("a", play), request("b", .download)], handled: ["a"]) == ["b"])
+        // The newest wish replaces the queue, so what came before it is of no use. A download still is.
+        #expect(open([request("a", play), request("b", queue), request("c", .download), request("d", play), request("e", queue)]) == ["c", "d", "e"])
+        #expect(open([request("a", play, ago: 90_000), request("b", .download, ago: 90_000)]) == ["b"])
+        #expect(open([request("a", queue), request("b", queue)]) == ["a", "b"])
+    }
+}

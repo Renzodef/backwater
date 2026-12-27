@@ -89,6 +89,20 @@ artists and playlists, so that Siri can recognize them. Apple handles them, and 
 you ask Siri, under [its privacy policy](https://www.apple.com/legal/privacy/).
 Signing out removes the names. You can withdraw the permission in the system settings.
 
+The Shortcuts app and Siri also get the names of your playlists and newest albums, to offer them
+in the actions of Backwater. They stay on the device unless you use them with Siri.
+
+## Assistants
+
+You can connect an assistant to your music server with the [small server](assistants.md) in
+the source code. It runs on your own computer and talks to your music server only. The
+assistant that you connect gets what it asks for, such as the names of artists, albums and
+playlists, and handles it under its own privacy policy.
+
+What you want to play or download waits on your music server, where your account alone can read
+it, and Backwater looks for it there. If you never connect an assistant, there is nothing
+to find.
+
 ## Widget and Apple Watch
 
 The widget shows the title, the artist and the cover of the last song. The app hands

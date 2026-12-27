@@ -66,6 +66,7 @@ extension AppModel {
         phase = .ready
         startMonitoring()
         startSyncLoop()
+        startRequestLoop()
     }
 
     /// Changes to another server that is signed in to. Each keeps its own music, queue and choices on this device.
@@ -96,6 +97,7 @@ extension AppModel {
         shareTask?.cancel()
         hasQueueToShare = false
         queueElsewhere = nil
+        hasAssistant = false
         songsAhead.removeAll()
         player.glance.clear()
         #if os(iOS)

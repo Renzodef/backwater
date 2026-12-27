@@ -49,6 +49,12 @@ extension AppModel {
         return phase == .ready
     }
 
+    /// The names that are known without asking the server.
+    var nameIndex: SearchIndex {
+        SearchIndex(artists: visibleArtists, albums: visibleAlbums, playlists: [library.favorites] + library.playlists,
+                    songs: isOffline ? downloads.index.allSongs : library.starred.songs)
+    }
+
     public func find(_ request: SpokenRequest) async -> SpokenMatch? {
         let artist = request.artist?.trimmed, album = request.album?.trimmed, genre = request.genre?.trimmed
         guard let name = request.name?.trimmed ?? album ?? artist else {
@@ -58,8 +64,7 @@ extension AppModel {
                 ?? visibleAlbums.compactMap(\.genre).first { $0.localizedStandardContains(genre) }.map { .genre($0) }
         }
         let kind: SpokenRequest.Kind = request.name?.trimmed != nil ? request.kind : album != nil ? .album : .artist
-        let index = SearchIndex(artists: visibleArtists, albums: visibleAlbums, playlists: [library.favorites] + library.playlists,
-                                songs: isOffline ? downloads.index.allSongs : library.starred.songs)
+        let index = nameIndex
         for text in SearchQuery.candidates(for: name) {
             let extra = kind == .artist || kind == .playlist ? SearchResults() : await search([text, artist].compactMap { $0 }.joined(separator: " "))
             let hits = index.hits(for: text, extra: extra, trustsExtra: false).filter { $0.fits(kind) && (artist == nil || $0.isBy(artist!)) }

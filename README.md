@@ -49,6 +49,8 @@ with no account, no analytics and no service in the middle.
   from the same second. The queue travels through your own server.
 - **Siri, a widget and Apple Watch.** Ask Siri for an artist, start the music from
   the Home Screen, or leave the iPhone at home with an album on your wrist.
+- **Ask an assistant.** Siri and Shortcuts can play, download and make playlists. A small
+  [MCP server](docs/assistants.md) lets other assistants do the same from anywhere.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line, or fill word by
   word, when your server has timings. Tap a line to jump to it, and adjust the timing if your
   headphones or your car run late.
@@ -113,6 +115,7 @@ and read [this page](docs/multiplatform.md) for what is missing and how to build
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Connecting to your server, the home network address, the demo server, signing out |
 | [Using Backwater](docs/using-backwater.md) | The library, play history, zoom, filters, search, playlists, the player, lyrics, downloads, the shared queue, Siri, the widget, Apple Watch, settings, the Mac app |
+| [Assistants](docs/assistants.md) | Siri, Shortcuts and the MCP server: setup, tools, and how a request reaches the app |
 | [CarPlay](docs/carplay.md) | What you get in the car, the Apple entitlement, and why lyrics are a build option |
 | [Development](docs/development.md) | Project layout, building, tests, the screenshot tool, translations, build settings |
 | [Design notes](docs/design.md) | The visual language and the reasons behind it |
