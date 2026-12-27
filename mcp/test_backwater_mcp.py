@@ -29,6 +29,7 @@ class FakeNavidrome(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), FakeHandler)
         self.playlists = {"p0": {"id": "p0", "name": "Slow evening", "owner": "listener", "entry": self.songs(["a11"])}}
+        self.keeps_bookmarks = True
         self.bookmarks = {"a11": {"entry": {"id": "a11"}, "position": 5000, "comment": "My place"}}
         self.stars, self.asked, self.queue, self.moved_to, self.refused, self.down = [], [], None, None, (), False
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
@@ -103,7 +104,7 @@ class FakeHandler(BaseHTTPRequestHandler):
             playlist["entry"] = [song for number, song in enumerate(playlist["entry"]) if number not in unwanted] + server.songs(query.get("songIdToAdd", []))
         if endpoint == "getBookmarks":
             return {"bookmarks": {"bookmark": list(server.bookmarks.values())}}
-        if endpoint == "createBookmark":
+        if endpoint == "createBookmark" and server.keeps_bookmarks:
             server.bookmarks[identifier] = {"entry": {"id": identifier}, "position": int(first("position")), "comment": first("comment")}
         if endpoint == "getRandomSongs":
             return {"randomSongs": {"song": server.songs(["a11", "a12"])}}
@@ -287,6 +288,13 @@ class SettingsTests(ServerTest):
         with self.assertRaisesRegex(mcp.Failure, "not permitted"):
             self.call("play", music=["album:a1"])
         self.assertIn("Created", self.call("create_playlist", name="Harbor"))
+
+    def test_a_dropped_request_is_not_called_done(self):
+        self.music.keeps_bookmarks = False
+        self.assertEqual(self.sign_in(), 0)
+        for tool in "play", "download":
+            with self.assertRaisesRegex(mcp.Failure, "does not keep bookmarks"):
+                self.call(tool, music=["album:a1"])
 
     def test_a_wrong_password_keeps_nothing(self):
         self.assertEqual(self.sign_in("wrong"), 1)

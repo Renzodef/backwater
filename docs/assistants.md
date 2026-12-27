@@ -90,4 +90,6 @@ account.
   with another account or on another server.
 - **"not permitted"**: something in front of your server blocks the call. Playing
   and downloading need `createBookmark` and `getBookmarks`.
+- **"does not keep bookmarks"**: the server accepts bookmarks but drops them. Someone who
+  manages it has to turn them on for your account.
 - **An assistant chooses the wrong album**: ask it to search first and tell you what it found.

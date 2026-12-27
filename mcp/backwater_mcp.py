@@ -260,6 +260,9 @@ class RequestBox:
     def _write(self, song: str, requests: list[dict]) -> None:
         comment = json.dumps({"backwater": 1, "requests": requests}, ensure_ascii=False, separators=(",", ":"))
         self.server.change("createBookmark", ("id", song), ("position", 0), ("comment", comment))
+        # A server can be set up to accept a bookmark and drop it.
+        if (self._find(self._bookmarks()) or {}).get("comment") != comment:
+            raise Failure("The music server does not keep bookmarks, and requests for the app wait in one.")
 
     @staticmethod
     def _read(box: dict | None, now: float) -> list[dict]:
