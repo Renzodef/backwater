@@ -33,7 +33,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 SERVER_INFO = {"name": "backwater", "title": "Backwater", "version": VERSION}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -44,7 +44,12 @@ BOX_START = '{"backwater"'
 BOX_LIMIT = 4000
 PUSH_START = '{"backwater-push"'
 PUSH_STYLES = ["alert", "silent"]
-LIFETIMES = {"play": 86_400, "download": 14 * 86_400, "refresh": 3_600}
+DONE_START = '{"backwater-done"'
+CONTROLS = ["pause", "resume", "stop", "next", "previous", "close"]
+#: A pause that arrives minutes later would only surprise whoever listens by then.
+LIFETIMES = {"play": 86_400, "download": 14 * 86_400, "refresh": 3_600, **dict.fromkeys(CONTROLS, 120)}
+#: The app has these in the language of the device. They say only that something waits.
+ASKED, CONTROLLED = "An assistant asked for music.", "An assistant controls the music."
 DEVICES = ["iphone", "ipad", "mac"]
 DEVICE_NAMES = {"iphone": "iPhone", "ipad": "iPad", "mac": "Mac"}
 KINDS = ["song", "album", "artist", "playlist"]
@@ -55,7 +60,9 @@ INSTRUCTIONS = (
     "Search first: every result starts with a reference such as album:ID, and the other tools take those references. "
     "\"favorites\" stands for the favorite songs. Playlists and favorites change on the server at once. "
     "Playing and downloading happen on the user's device, when Backwater is open or playing there, "
-    "or when the user set up a notification that starts it."
+    "or when the user set up a notification that starts it. "
+    "pause, resume, stop, next, previous and close control the music there. "
+    "Report such a request as done only when the answer does not say \"asked\"."
 )
 
 
@@ -316,25 +323,45 @@ class RequestBox:
                 self._write(bookmarks, [])
 
     def waiting(self) -> list[dict]:
+        """What no device has answered. Only the controls get an answer, so music that already plays is here too."""
         with self._lock:
-            return self._read(self._find(self._bookmarks()), time.time())
+            bookmarks = self._bookmarks()
+            answers = self._answers(bookmarks)
+            return [request for request in self._read(self._find(bookmarks), time.time()) if request.get("id") not in answers]
 
-    def add(self, request: dict) -> None:
+    @staticmethod
+    def _replaced_by(request: dict) -> list[str]:
+        """Only the newest wish counts, so these earlier requests for the same device have no use any more."""
+        if request["do"] in ("stop", "close") or request["do"] == "play" and request["when"] == "now":
+            return ["play", *CONTROLS]
+        return ["pause", "resume"] if request["do"] in ("pause", "resume") else []
+
+    def add(self, request: dict) -> str:
+        """Leaves a request, and gives the name under which the device answers it."""
         with self._lock:
             now = int(time.time())
             # A gate in front of the public address may let less through than the one at home.
             self.server.prefer_first_address()
             bookmarks = self._bookmarks()
             requests = self._read(self._find(bookmarks), now)
+            replaced, identifier = self._replaced_by(request), secrets.token_hex(4)
             if request["do"] == "refresh":
                 requests = [other for other in requests if other["do"] != "refresh"]
-            elif request["do"] == "play" and request["when"] == "now":
-                # Only the newest wish counts.
-                requests = [other for other in requests if other["do"] != "play" or other.get("device") != request["device"]]
-            requests.append({"id": secrets.token_hex(4), "at": now, **request})
+            elif replaced:
+                requests = [other for other in requests if other["do"] not in replaced or other.get("device") != request["device"]]
+            requests.append({"id": identifier, "at": now, **request})
             while len(requests) > 1 and len(json.dumps(requests, ensure_ascii=False)) > BOX_LIMIT:
                 requests.pop(0)
             self._write(bookmarks, requests)
+            return identifier
+
+    def _answers(self, bookmarks: list[dict]) -> dict[str, dict]:
+        """What the devices say they did. Each has a bookmark of its own for that, so the two sides never write over each other."""
+        return {answer["id"]: answer for bookmark in bookmarks if str(bookmark.get("comment", "")).startswith(DONE_START)
+                for answer in as_list(self._contents(bookmark).get("done")) if isinstance(answer, dict) and isinstance(answer.get("id"), str)}
+
+    def answer(self, identifier: str) -> dict | None:
+        return self._answers(self._bookmarks()).get(identifier)
 
     # Where Apple can reach the devices
 
@@ -371,11 +398,11 @@ class RequestBox:
 APPS = [Path("/Applications/Backwater.app"), Path.home() / "Applications" / "Backwater.app"]
 
 
-def send_notification(target: dict) -> None:
+def send_notification(target: dict, text: str = ASKED) -> None:
     """It says only that something waits. An automation on the device answers it, and a tap opens the app."""
     headers = {"User-Agent": f"Backwater-MCP/{VERSION}", "Title": "Backwater", "Priority": "low", "Click": "backwater://", **target.get("headers", {})}
     try:
-        request = urllib.request.Request(target["url"], data=b"An assistant asked for music.", headers=headers)
+        request = urllib.request.Request(target["url"], data=text.encode(), headers=headers)
         with urllib.request.build_opener(NoRedirect).open(request, timeout=10):
             pass
     except (OSError, ValueError) as error:
@@ -404,14 +431,14 @@ class ApplePush:
             if not re.fullmatch(rule, str(self.settings.get(name) or "")):
                 raise Failure(f"\"{name}\" of the push service is missing or wrong. Run notify again.")
 
-    def call(self, kinds: list[str]) -> list[str]:
+    def call(self, kinds: list[str], text: str = ASKED, lifetime: int = LIFETIMES["play"]) -> list[str]:
         """Wakes every device of these kinds, and gives the kinds that Apple took a notification for."""
         self._validate()
         reached, problem = [], None
         for device in self.box.devices():
             if device["device"] in kinds:
                 try:
-                    if self._send(device):
+                    if self._send(device, text, lifetime):
                         reached.append(device["device"])
                 except Failure as error:
                     problem = error
@@ -432,10 +459,10 @@ class ApplePush:
             raise Failure(f"Apple does not accept this key: {reason or 'no reason given'}. Look whether the key ID and the team ID belong to it.")
         return accepted
 
-    def _send(self, device: dict) -> bool:
-        status, reason = self._post(device, self.signature())
+    def _send(self, device: dict, text: str, lifetime: int) -> bool:
+        status, reason = self._post(device, self.signature(), text, lifetime)
         if reason == "ExpiredProviderToken":
-            status, reason = self._post(device, self.signature(renew=True))
+            status, reason = self._post(device, self.signature(renew=True), text, lifetime)
         if status == 410:
             # Backwater was removed there. If it comes back, it leaves a new address.
             self.box.forget(device)
@@ -444,13 +471,12 @@ class ApplePush:
             raise Failure(f"Apple did not take the notification: {reason or f'error {status}'}.")
         return True
 
-    def _post(self, device: dict, signature: str) -> tuple[int, str]:
+    def _post(self, device: dict, signature: str, text: str = ASKED, lifetime: int = LIFETIMES["play"]) -> tuple[int, str]:
         is_silent = self.settings["style"] == "silent"
-        # The app has the text in the language of the device. It says only that something waits.
-        aps = {"content-available": 1, **({} if is_silent else {"alert": {"title": "Backwater", "loc-key": "An assistant asked for music."}})}
+        aps = {"content-available": 1, **({} if is_silent else {"alert": {"title": "Backwater", "loc-key": text}})}
         headers = {"authorization": f"bearer {signature}", "content-type": "application/json", "user-agent": f"Backwater-MCP/{VERSION}",
                    "apns-topic": self.settings["topic"], "apns-push-type": "background" if is_silent else "alert",
-                   "apns-priority": 5 if is_silent else 10, "apns-expiration": int(time.time()) + LIFETIMES["play"], "apns-collapse-id": "assistant"}
+                   "apns-priority": 5 if is_silent else 10, "apns-expiration": int(time.time()) + lifetime, "apns-collapse-id": "assistant"}
         options = [("url", f"{self.hosts[device['environment']]}/3/device/{device['token']}"), ("data-binary", json.dumps({"aps": aps})),
                    *(("header", f"{name}: {value}") for name, value in headers.items())]
         # Everybody on the computer can see the arguments of a program, so all of this goes through standard input.
@@ -578,6 +604,16 @@ TOOLS = [
                 shuffle={"type": "boolean", "default": False}, device=DEVICE)),
     tool("download", "Download to the device", "Asks Backwater to keep music on the user's device for listening without a connection. It begins while Backwater "
          "is open or playing, or the next time it is opened, within two weeks.", schema(["music"], music=MUSIC, device=DEVICE), repeatable=True),
+    tool("pause", "Pause the music", "Pauses the music on the user's device. The queue and the place in the song stay.", schema(device=DEVICE), repeatable=True),
+    tool("resume", "Go on with the music", "Goes on from where the music was paused. After stop or close there is nothing to go on with, so use play.",
+         schema(device=DEVICE), repeatable=True),
+    tool("stop", "Stop the music", "Stops the music on the user's device and empties the queue there. Use pause if it should go on later.",
+         schema(device=DEVICE), repeatable=True),
+    tool("next", "Next song", "Plays the next song of the queue on the user's device.", schema(device=DEVICE)),
+    tool("previous", "Previous song", "Plays the song before this one in the queue on the user's device. The first song begins again.", schema(device=DEVICE)),
+    tool("close", "Close Backwater", "Stops the music, empties the queue and closes Backwater as far as the device allows. On a Mac and an iPad it really "
+         "closes. An iPhone lets no app close itself: there it rests in the background, or stays on the screen if it is there. Use stop if music should follow later.",
+         schema(device=DEVICE), repeatable=True),
     tool("status", "See what is going on", "Shows the queue that a device saved last and the requests from the last days.", schema(), reads=True),
 ]
 
@@ -597,6 +633,8 @@ class Tools:
     def call(self, name: str, arguments: dict, caller: str | None) -> str:
         definition = next(tool for tool in TOOLS if tool["name"] == name)
         check(arguments, definition["inputSchema"])
+        if name in CONTROLS:
+            return self._control(name, caller=caller, **arguments)
         method = getattr(self, "do_" + name)
         return method(caller=caller, **arguments) if name in ("play", "download") else method(**arguments)
 
@@ -645,7 +683,7 @@ class Tools:
             if request["do"] == "refresh":
                 continue
             minutes = int(max(0, now - request["at"]) // 60)
-            lines.append(f"Asked {minutes} min ago: {request['do']} {' '.join(request.get('music', []))} on {DEVICE_NAMES.get(request.get('device'), 'every device')}")
+            lines.append(f"Asked {minutes} min ago: {' '.join([request['do'], *request.get('music', [])])} on {DEVICE_NAMES.get(request.get('device'), 'every device')}")
         return "\n".join(lines)
 
     def _saved_queue(self) -> dict:
@@ -735,18 +773,22 @@ class Tools:
             songs += [song["id"] for song in found]
         return ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else ""), songs
 
-    def _call_app(self, device: str) -> str | None:
+    def _call_app(self, device: str, action: str = "play") -> str | None:
         """What was done to start Backwater in case it is closed. Nil when nothing was."""
+        notice = (CONTROLLED if action in CONTROLS else ASKED, LIFETIMES[action] if action in CONTROLS else LIFETIMES["play"])
         if device == "mac":
+            if action in CONTROLS:
+                # Where the app is closed nothing plays, and opening it would bring it to the front.
+                return None
             app = next((app for app in APPS if app.exists()), None) if sys.platform == "darwin" else None
             if app and subprocess.run(["open", str(app)], capture_output=True, timeout=20).returncode == 0:
                 return "Backwater was opened on this Mac"
         elif self.push:
-            if not self.push.call([device]):
+            if not self.push.call([device], *notice):
                 raise Failure(f"Backwater on the {DEVICE_NAMES[device]} has not said yet where Apple can reach it. Open it there once.")
             return f"the {DEVICE_NAMES[device]} was notified"
         elif self.notify:
-            send_notification(self.notify)
+            send_notification(self.notify, notice[0])
             return f"the {DEVICE_NAMES[device]} was notified"
         return None
 
@@ -794,6 +836,54 @@ class Tools:
         except Failure as error:
             problem = f" {error}"
         return f"{asked}. The download begins while Backwater is open or playing, or the next time it is opened.{problem}"
+
+    def _control(self, action: str, device: str | None = None, caller: str | None = None) -> str:
+        device = device or self.server.device
+        request = {"do": action, "device": device}
+        if caller:
+            request["from"] = caller
+        identifier = self.box.add(request)
+        target, called, problem = DEVICE_NAMES[device], None, ""
+        try:
+            called = self._call_app(device, action)
+        except Failure as error:
+            problem = f" {error}"
+        patience = self.patience_after_call if called else self.patience
+        deadline = time.monotonic() + patience
+        while time.monotonic() < deadline:
+            time.sleep(min(1.0, patience / 5))
+            answer = self.box.answer(identifier)
+            if answer:
+                return self._report(action, answer, target)
+        asked = f"{action.capitalize()}: asked, and {called}, but it" if called else f"{action.capitalize()}: asked, but the {target}"
+        begins = " iOS may not let the music begin until someone taps the notification." if called and action in ("resume", "next", "previous") else ""
+        return (f"{asked} has not confirmed it.{begins} Backwater still does it if it notices within two minutes, and forgets it after that. "
+                f"If Backwater is closed there, nothing plays.{problem}")
+
+    def _report(self, action: str, answer: dict, target: str) -> str:
+        """Says what the device did, which is not always what was asked."""
+        state, remark = answer.get("state"), answer.get("remark")
+        if remark == "empty":
+            return f"The queue on the {target} is empty, so there was nothing to {'skip' if action in ('next', 'previous') else action}."
+        if state == "stopped":
+            return f"Stopped on the {target}. The queue there is empty."
+        if state == "closed":
+            done = f"The music on the {target} has stopped, and the queue there is empty."
+            if remark == "quits":
+                return f"{done} Backwater is closed." + ("" if target == "Mac" else " It may not notice the next request until someone opens it there.")
+            if remark == "visible":
+                reason = "an iPhone lets no app close itself" if target == "iPhone" else "something downloads or the car is connected"
+                return f"{done} Backwater is still open there, because {reason}."
+            return f"{done} Backwater rests in the background, which is as closed as it can make itself there. A notification can still wake it."
+        try:
+            song = describe_song(self.server.ask("getSong", ("id", answer["song"]))["song"])
+        except (Failure, KeyError):
+            song = "The song"
+        if remark == "failed":
+            return f"{song}: the {target} could not play it."
+        first = {"last": f"There is no next song in the queue on the {target}. ", "first": f"There is no earlier song in the queue on the {target}. "}.get(remark, "")
+        return first + {"paused": f"{song}: paused on the {target}.", "starting": f"{song}: loading on the {target}. It has not begun yet."}.get(
+            state, f"{song}: playing on the {target}.")
 
 
 def album_line(album: dict) -> str:

@@ -297,6 +297,11 @@ public struct SubsonicClient: Sendable {
         ])
     }
 
+    /// Leaves nothing to go on with on another device. Servers that do not know OpenSubsonic may refuse it.
+    public func clearPlayQueue() async throws {
+        _ = try await send("savePlayQueue")
+    }
+
     /// Nil when nothing was saved yet.
     public func playQueue() async throws -> SavedQueue? {
         guard let queue = try await send("getPlayQueue", as: PlayQueueBody.self).body?.playQueue, !queue.entry.isEmpty else { return nil }

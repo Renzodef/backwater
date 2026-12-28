@@ -343,6 +343,12 @@ public final class Player {
         }
     }
 
+    /// Always the song before this one, however long this one has played. The first song begins again.
+    public func previousSong() {
+        guard queue.goBack() != nil else { return }
+        startByCommand()
+    }
+
     public func seek(to time: TimeInterval) {
         let target = min(max(time, 0), max(clock.duration - 0.5, 0))
         clock.time = target

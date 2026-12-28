@@ -1,7 +1,7 @@
 # Assistants
 
 An assistant such as Claude, Codex or Muse can work with your music: "download this
-album", "make a playlist with the quiet songs of these two albums", "play this". There
+album", "make a playlist with the quiet songs of these two albums", "play this", "stop the music". There
 are two ways, and you can use both.
 
 - **On the device**, Siri and the Shortcuts app have actions that work without
@@ -10,8 +10,8 @@ are two ways, and you can use both.
   assistant to your music. It speaks the
   [Model Context Protocol](https://modelcontextprotocol.io), or MCP. This page is about that one.
 
-Playing and downloading need a version of Backwater after 1.1.0, and so do most of the actions
-for Siri and Shortcuts. Searching, playlists and favorites work without the app.
+Playing, downloading and controlling the music need a version of Backwater after 1.1.0, and so do most of
+the actions for Siri and Shortcuts. Searching, playlists and favorites work without the app.
 
 ## Set it up
 
@@ -89,7 +89,7 @@ There are two ways to send one, and only one of them is used at a time:
 - **[Through another app](#notifications-through-another-app)**, such as ntfy. This works with every
   copy of Backwater, also the one from the App Store.
 
-Either way the notification only says that an assistant asked for music. The names of the music
+Either way the notification only says that an assistant asked for music, or controls it. The names of the music
 stay between your server and your devices.
 
 ### Notifications through Apple
@@ -182,19 +182,54 @@ is meant for it, the server opens Backwater.
 | `create_playlist`, `add_to_playlist`, `remove_from_playlist` | Changes playlists on your server, at once |
 | `set_favorite` | Adds a heart to songs, or takes it away |
 | `play` | Plays on your device, now, after this song or at the end of the queue |
+| `pause`, `resume` | Pauses the music, and goes on from the same place |
+| `next`, `previous` | Plays the next song of the queue, or the one before |
+| `stop` | Stops the music and empties the queue on your device |
+| `close` | Stops the music, empties the queue and [closes Backwater](#stop-or-close) as far as the device allows |
 | `download` | Keeps an artist, an album, a playlist or a song on your device |
 | `status` | Says what was saved as the last queue, and which requests are waiting |
 
-It cannot delete a playlist or change your files.
+It cannot delete a playlist or change your files. `play`, `download` and the controls take a `device`: `iphone`, `ipad` or `mac`.
 
 An assistant works best when it searches first. If it does not do that by itself, tell it once:
 
 ```text
 Use the backwater tools for my music. Search first, then pass the reference that you
 found, such as album:ID or song:ID, to the other tools. If more than one result fits, ask
-me which one. If I name no device, use the iPhone. Tell me what the tool answered: a request
-that was not confirmed is still waiting.
+me which one. If I name no device, use the iPhone. To control the music use pause, resume,
+next, previous and stop. Use close only when I ask you to close the app. Tell me what the tool
+answered: a request that was asked but not confirmed is not done.
 ```
+
+### Control the music
+
+A control answers with what the device did. "Paused on the iPhone" means that Backwater did it and said so.
+"Asked, but … has not confirmed it" means that nobody knows. The app still does it when it notices within two
+minutes, and forgets it after that, so a late pause never surprises you.
+
+- `resume` needs music that was paused. After `stop` or `close` there is nothing to go on with, so use `play`.
+- `next` and `previous` also begin to play when the music was paused. After the last song `next` changes nothing, and
+  before the first one `previous` begins the same song again. The answer says so.
+- `previous` always goes to the song before. The button in the app first goes back to the beginning
+  of a song that has played for a few seconds.
+- iOS decides whether music may start in the background, for `resume`, `next` and `previous` just as for `play`. When
+  it refuses, the answer stays "not confirmed", and a tap on the notification starts the music.
+- `stop`, `close` and a new `play` take back what was asked for the same device before and is still waiting.
+
+### Stop or close
+
+Use `stop` when the music should end. Backwater stays ready, and a later `play` reaches it as before.
+
+`close` also goes back to the library, gives the sound back to other apps and ends everything that keeps the app awake.
+What follows depends on the device:
+
+| Device | What happens |
+| --- | --- |
+| iPhone | Apple lets no app close itself. In the background Backwater goes to sleep, and a notification can still wake it. On the screen it stays there, with nothing playing. Its card stays in the app switcher too, where only you can swipe it away |
+| iPad | The window closes and leaves the app switcher. If it was on the screen, iPadOS ends the app as if you had done it, and may not wake it until you open it again |
+| Mac | Backwater quits |
+
+While something downloads, or while CarPlay is connected, Backwater does not end itself.
 
 ## How a request reaches the app
 
@@ -202,12 +237,13 @@ An app on an iPhone cannot be started from outside directly. So the request wait
 server until Backwater looks:
 
 - **Backwater is open, or plays in the background or in the car.** It looks every few
-  seconds, and the music starts almost at once.
+  seconds, and the music starts almost at once. In the background it can take up to half a minute without a notification.
 - **Backwater is closed, and you set up a notification.** It wakes the app in the
   background, and the app does what was asked, as far as iOS lets it.
 - **Backwater is closed without it.** A download starts the next time you open it. Music that you
   asked for in the last two minutes starts then too. Older music is offered above the search field,
-  with the name of the assistant, and you decide. After a day it is forgotten.
+  with the name of the assistant, and you decide. After a day it is forgotten. A pause, a stop or
+  another control is forgotten after two minutes.
 
 Playlists and favorites do not wait for the app, because they live on the server.
 
@@ -215,6 +251,9 @@ The requests are in the comment of a bookmark, which Navidrome keeps for your ac
 alone. Backwater and the Navidrome website do not show it. An app with a page for
 bookmarks would show one song there. Remove that bookmark to stop everything: Backwater
 then goes back to looking only now and then.
+
+A device answers a control in a bookmark of its own, with the last five answers. It holds what
+happened and which song is the current one. The app removes it when you sign out.
 
 With notifications through Apple there is one more bookmark for each device. It holds the push token, which is the
 address where Apple reaches that copy of Backwater. The app leaves it only when your server asks for one,
@@ -228,6 +267,8 @@ account.
 
 - **"asked, but the iPhone has not confirmed it yet"**: Backwater is closed, or it is signed in
   with another account or on another server.
+- **A control is never confirmed, although `play` works**: the Backwater on that device is too old for
+  controls. It needs a version after 1.1.0.
 - **"the iPhone was notified, but it has not confirmed the music yet"**: look whether the
   notification arrived. If it did, open the shortcut, and check under Details and Privacy that it may run while the
   iPhone is locked and may use Backwater.

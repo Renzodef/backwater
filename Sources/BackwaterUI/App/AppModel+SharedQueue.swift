@@ -94,6 +94,22 @@ extension AppModel {
         }
     }
 
+    /// No music, nothing to go on with, and nothing that was offered.
+    func endMusic() {
+        player.stop()
+        shareTask?.cancel()
+        hasQueueToShare = false
+        queueElsewhere = nil
+        songsAhead.removeAll()
+        player.glance.clear()
+    }
+
+    /// The other devices need not go on with music that was stopped here. What one of them left is none of this one's business.
+    func forgetSharedQueue() async {
+        guard let client = queueClient, let saved = try? await client.playQueue(), saved.changedBy == client.clientName else { return }
+        try? await client.clearPlayQueue()
+    }
+
     /// Looks for music that was left on another device. Nothing is offered while something plays here.
     func lookForQueueElsewhere() async {
         guard phase == .ready, !isPreview, !isOffline, !player.intendsToPlay, !hasQueueToShare, let client = queueClient,

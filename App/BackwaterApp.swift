@@ -10,6 +10,9 @@ struct BackwaterApp: App {
 
     init() {
         PlaybackActions.perform = { await AppModel.shared.perform($0) }
+        #if os(macOS)
+        AppModel.shared.quit = { NSApplication.shared.terminate(nil) }
+        #endif
         // Siri learns the names of playlists and albums from here.
         AppModel.shared.onSynced = { BackwaterShortcuts.updateAppShortcutParameters() }
     }

@@ -245,6 +245,170 @@ import Testing
         #expect(server.count("getBookmarks") == 3)
     }
 
+    private func command(_ id: String, _ action: String, ago: TimeInterval = 5) -> String {
+        #"{"id":"\#(id)","at":\#(Int(Date().timeIntervalSince1970 - ago)),"do":"\#(action)","device":"mac","from":"Harbor"}"#
+    }
+
+    /// What the device said about a request, as the server in the folder `mcp` finds it.
+    private func answer(_ id: String, on server: FakeServer) throws -> AssistantAnswer? {
+        struct Note: Decodable { var done: [AssistantAnswer] }
+        let notes = server.savedBookmarks.values.filter { $0.hasPrefix(#"{"backwater-done""#) }
+        #expect(notes.count <= 1)
+        return try notes.first.flatMap { try JSONDecoder().decode(Note.self, from: Data($0.utf8)).done.first { $0.id == id } }
+    }
+
+    /// A model that plays the two songs of an album, on a server where an assistant was.
+    private func playing(_ server: FakeServer) async throws -> AppModel {
+        server.update { $0.songSeconds = 30; $0.randomSongs = ["a11", "a12", "a21"] }
+        ask(server)
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        ask(server, request("r0", "play", "album:a1"))
+        await look(model)
+        #expect(await eventually { model.player.isPlaying && server.savedClient.hasPrefix("Backwater Mac") })
+        return model
+    }
+
+    @Test func anAssistantPausesSkipsAndGoesOn() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        ask(server, command("r1", "pause"))
+        await look(model)
+        #expect(!model.player.intendsToPlay)
+        #expect(try answer("r1", on: server) == AssistantAnswer(id: "r1", state: .paused, song: "a11"))
+        // The song with the requests keeps its bookmark.
+        #expect(server.savedBookmarks["a11"] == nil)
+
+        ask(server, command("r2", "resume"))
+        await look(model)
+        #expect(model.player.isPlaying)
+        #expect(try answer("r2", on: server) == AssistantAnswer(id: "r2", state: .playing, song: "a11"))
+
+        ask(server, command("r3", "next"), command("r4", "next"))
+        await look(model)
+        #expect(model.player.currentSong?.id == "a12")
+        #expect(try answer("r3", on: server) == AssistantAnswer(id: "r3", state: .playing, song: "a12"))
+        #expect(try answer("r4", on: server) == AssistantAnswer(id: "r4", state: .playing, song: "a12", remark: .last))
+
+        // The song before is meant, also when this one has played for a while.
+        model.player.seek(to: 10)
+        ask(server, command("r5", "previous"), command("r6", "previous"))
+        await look(model)
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(try answer("r5", on: server) == AssistantAnswer(id: "r5", state: .playing, song: "a11"))
+        #expect(try answer("r6", on: server) == AssistantAnswer(id: "r6", state: .playing, song: "a11", remark: .first))
+        #expect(server.savedBookmarks.count == 1)
+
+        await model.signOut()
+        #expect(server.savedBookmarks.isEmpty)
+    }
+
+    @Test(arguments: ["stop", "close"]) func anAssistantEndsTheMusic(_ action: String) async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        model.appEnteredBackground()
+        ask(server, request("r1", "play", "album:a2"), command("r2", action))
+        #expect(await model.answerPush())
+        #expect(model.player.queue.isEmpty)
+        #expect(!model.player.isPlaying && !model.player.intendsToPlay)
+        #expect(try answer("r2", on: server) == AssistantAnswer(id: "r2", state: action == "stop" ? .stopped : .closed))
+        #expect(model.closings == (action == "stop" ? 0 : 1))
+        // Nothing is left to go on with, here or on another device, and the music that was asked for before stays away.
+        #expect(server.savedClient.isEmpty)
+        #expect(model.queueElsewhere == nil)
+        #expect(model.preferences.handledRequests == ["r1", "r2"])
+
+        ask(server, command("r3", "resume"), command("r4", "pause"), command("r5", "next"))
+        #expect(await model.answerPush())
+        for id in ["r3", "r4", "r5"] { #expect(try answer(id, on: server) == AssistantAnswer(id: id, state: .stopped, remark: .empty)) }
+        ask(server, request("r6", "play", "album:a2"))
+        #expect(await model.answerPush())
+        #expect(model.player.isPlaying)
+        #expect(model.player.currentSong?.id == "a21")
+    }
+
+    @Test func closingSaysWhatIsLeft() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        ask(server, command("r1", "close"))
+        await look(model)
+        #expect(try answer("r1", on: server)?.remark == .visible)
+
+        // Where the app may quit, it does so after everything is written down, or it would quit again at the next start.
+        var handled: Set<String>?
+        model.quit = { handled = model.preferences.handledRequests }
+        ask(server, command("r2", "close"))
+        await look(model)
+        #expect(try answer("r2", on: server)?.remark == .quits)
+        #expect(handled == ["r2"])
+        await look(model)
+        #expect(server.count("deleteBookmark") == 0)
+    }
+
+    @Test func aDownloadKeepsTheAppFromQuitting() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        var quits = 0
+        model.quit = { quits += 1 }
+        server.update { $0.delays = ["stream": 1.5, "download": 1.5] }
+        ask(server, request("r1", "download", "song:a21"), command("r2", "close"))
+        await look(model)
+        #expect(model.downloads.activeCount == 1)
+        #expect(quits == 0)
+        #expect(model.closings == 1)
+        #expect(try answer("r2", on: server)?.remark == .visible)
+        #expect(await eventually { model.downloads.index.contains("a21") })
+    }
+
+    @Test func stoppingLeavesTheQueueOfAnotherDevice() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        server.update { $0.savedQueue = (["a21"], "a21", 0, "Backwater iPhone 0000") }
+        ask(server, command("r1", "stop"))
+        await look(model)
+        #expect(server.savedClient == "Backwater iPhone 0000")
+    }
+
+    @Test func aLateCommandIsForgotten() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        ask(server, command("r1", "stop", ago: 300))
+        await look(model)
+        #expect(model.player.isPlaying)
+        #expect(try answer("r1", on: server) == nil)
+        #expect(model.preferences.handledRequests == ["r1"])
+    }
+
+    @Test func goingOnWaitsUntilTheSystemAllowsIt() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        model.player.pause()
+        #expect(await eventually { !model.player.isPlaying })
+        let mayStart = model.player.hooks.mayStart
+        model.player.hooks.mayStart = { false }
+        model.appEnteredBackground()
+        ask(server, command("r1", "resume"))
+        #expect(await model.answerPush())
+        // Nobody hears anything, so nobody says so.
+        #expect(!model.player.intendsToPlay)
+        #expect(try answer("r1", on: server) == nil)
+        model.player.hooks.mayStart = mayStart
+        #expect(await model.answerPush())
+        #expect(model.player.isPlaying)
+        #expect(try answer("r1", on: server)?.state == .playing)
+    }
+
+    @Test func aBrokenConnectionIsNoAnswer() async throws {
+        let server = try await FakeServer()
+        let model = try await playing(server)
+        server.update { $0.broken = ["createBookmark"] }
+        ask(server, command("r1", "pause"))
+        await look(model)
+        #expect(!model.player.intendsToPlay)
+        #expect(server.savedBookmarks.isEmpty)
+        #expect(model.preferences.handledRequests == ["r1"])
+    }
+
     @Test func showsChangesOfPlaylists() async throws {
         let server = try await FakeServer()
         ask(server)

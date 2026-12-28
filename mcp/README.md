@@ -8,6 +8,7 @@ You can say things like:
 
 - "Play Kind of Blue on my iPhone."
 - "Play this album after the current song."
+- "Pause." "Next song." "Stop the music." "Close Backwater."
 - "Download everything by Nina Simone."
 - "Make a playlist with the quiet songs of these two albums."
 - "Add the first song of this album to my favorites."
@@ -68,6 +69,10 @@ Is the assistant on another computer, or in the cloud? See
 | `add_to_playlist`, `remove_from_playlist` | Changes a playlist |
 | `set_favorite` | Adds a heart to songs, or takes it away |
 | `play` | Plays now, after this song or at the end of the queue, shuffled if you like |
+| `pause`, `resume` | Pauses the music, and goes on from the same place |
+| `next`, `previous` | Plays the next song of the queue, or the one before |
+| `stop` | Stops the music and empties the queue on the device |
+| `close` | Does the same and [closes Backwater](../docs/assistants.md#stop-or-close). An iPhone lets no app close itself, so there it only goes to sleep |
 | `download` | Keeps an artist, an album, a playlist or a song on the device |
 | `status` | Says what was saved as the last queue, and which requests are waiting |
 
@@ -75,7 +80,13 @@ Every search result starts with a reference, such as `album:ID` or `song:ID`. Th
 these references, and `favorites` stands for your favorite songs. The server cannot delete a playlist or
 change your files.
 
-`play` and `download` need a version of Backwater after 1.1.0, and a music server that keeps
+`play`, `download` and the controls take a `device`: `iphone`, `ipad` or `mac`. Without one, the device from
+the sign-in is meant, which is the iPhone unless you chose another.
+
+The answer says whether the device did it. "Asked, but not confirmed" means that nobody knows. A control that the app
+notices only after two minutes is forgotten. [Control the music](../docs/assistants.md#control-the-music) has the rules.
+
+`play`, `download` and the controls need a version of Backwater after 1.1.0, and a music server that keeps
 bookmarks. The other tools work without the app.
 
 ## Commands

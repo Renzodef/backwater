@@ -31,27 +31,25 @@ extension AppModel {
         let address = PushAddress(device: ThisDevice.kind.lowercased(), tag: preferences.deviceTag, token: token, environment: environment)
         let former = PushAddress.bookmark(of: address.tag, in: bookmarks)
         guard former?.comment != address.comment else { return }
-        // A song has only one bookmark, and one that is there already is never replaced.
-        let taken = Set(bookmarks.map(\.songID))
-        var song = former?.songID
-        if song == nil { song = try? await client.randomSongs(count: 100).first { !taken.contains($0.id) }?.id }
-        guard let song else { return }
+        guard let song = await songForNote(former, among: bookmarks) else { return }
         // A gate in front of the public address may not let this through. The next look at home does it then.
         try? await client.saveBookmark(songID: song, comment: address.comment)
     }
 
-    /// Whoever signs out is not called any more.
-    func withdrawPushAddress() async {
-        guard push.token != nil, isReachable, let client = library.client,
-              let bookmarks = try? await client.bookmarks(timeout: 5),
-              let mine = PushAddress.bookmark(of: preferences.deviceTag, in: bookmarks) else { return }
-        try? await client.deleteBookmark(songID: mine.songID)
+    /// Whoever signs out is not called any more, and leaves no answers behind.
+    func withdrawNotes() async {
+        guard push.token != nil || hasAssistant, isReachable, let client = library.client,
+              let bookmarks = try? await client.bookmarks(timeout: 5) else { return }
+        let tag = preferences.deviceTag
+        for mine in [PushAddress.bookmark(of: tag, in: bookmarks), AssistantAnswers.bookmark(of: tag, in: bookmarks)].compactMap(\.self) {
+            try? await client.deleteBookmark(songID: mine.songID)
+        }
     }
 
     /// The system gives the app half a minute and may stop it as soon as this returns, so the music gets the time to begin.
     public func answerPush() async -> Bool {
         do { try await carryOutRequests() } catch { return false }
-        for _ in 0..<150 where player.intendsToPlay && !player.isPlaying { try? await Task.sleep(for: .milliseconds(100)) }
+        await musicBegins(within: 15)
         return true
     }
 }

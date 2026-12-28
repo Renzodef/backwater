@@ -61,6 +61,7 @@ public struct BackwaterRootView: View {
             // The pages that are open belong to the server that was left.
             if old != nil { router.reset(kind: model.preferences.libraryKind) }
         }
+        .onChange(of: model.closings) { router.reset(kind: model.preferences.libraryKind) }
         .onChange(of: router.browser.kind) { _, kind in model.preferences.libraryKind = kind }
         .onChange(of: scenePhase) { _, value in
             if value == .active { model.appBecameActive() }

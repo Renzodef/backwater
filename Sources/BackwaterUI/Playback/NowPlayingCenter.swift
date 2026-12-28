@@ -213,6 +213,13 @@ enum AudioSessionBridge {
         #endif
     }
 
+    /// Other apps get the sound back, and the system has no reason left to keep this one awake.
+    static func deactivate() {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        #endif
+    }
+
     @discardableResult
     static func activate() -> Bool {
         #if os(iOS)

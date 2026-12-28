@@ -93,13 +93,8 @@ extension AppModel {
 
     /// Nothing of this server goes on: no music, no question and nothing that was offered.
     private func leave() {
-        player.stop()
-        shareTask?.cancel()
-        hasQueueToShare = false
-        queueElsewhere = nil
+        endMusic()
         hasAssistant = false
-        songsAhead.removeAll()
-        player.glance.clear()
         #if os(iOS)
         SiriAccess.forget()
         #endif
@@ -192,7 +187,7 @@ extension AppModel {
 
     /// Forgets the server in use and what is kept of it here. With another one signed in to, that one is used next.
     public func signOut() async {
-        await withdrawPushAddress()
+        await withdrawNotes()
         let next = otherServers.first { credentials(of: $0) != nil }
         if next != nil { phase = .launching }
         leave()

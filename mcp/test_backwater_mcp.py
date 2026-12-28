@@ -261,10 +261,77 @@ class ToolTests(ServerTest):
         self.call("play", music=["album:a1"], device="mac")
         self.call("create_playlist", name="Harbor")
         self.assertEqual(len(phone.heard), 2)
+        said = self.call("resume")
+        self.assertIn("Resume: asked, and the iPhone was notified, but it has not confirmed it. iOS may not let the music begin", said)
+        self.assertEqual([each[2] for each in phone.heard], [mcp.ASKED, mcp.ASKED, mcp.CONTROLLED])
         path, headers, body = phone.heard[0]
         self.assertEqual((path, headers["Title"], headers["Click"], headers["Authorization"]), ("/secret-topic", "Backwater", "backwater://", "Bearer key"))
         # What is played is nobody else's business.
         self.assertNotRegex(json.dumps(headers) + body, "a1|Tides|Album|listener")
+
+    def answer_later(self, state, song=None, remark=None):
+        """What the app writes. `Sources/BackwaterKit/Assistant/AssistantAnswer.swift` has the other half."""
+        self.tools.patience = self.tools.patience_after_call = 1
+
+        def write():
+            while not (self.requests() or [{}])[-1].get("do") in mcp.CONTROLS:
+                time.sleep(0.02)
+            done = [{"id": "older", "state": "playing"},
+                    {"id": self.requests()[-1]["id"], "state": state, **({"song": song} if song else {}), **({"remark": remark} if remark else {})}]
+            comment = json.dumps({"backwater-done": 1, "device": "iphone", "done": done, "tag": "0A1B"}, separators=(",", ":"))
+            self.music.bookmarks["a21"] = {"entry": {"id": "a21"}, "position": 0, "comment": comment}
+        threading.Thread(target=write, daemon=True).start()
+
+    def test_controls_say_what_the_device_did(self):
+        song = "Song a12 · The Tides · Album a1"
+        for action, answer, words in [
+            ("pause", ("paused", "a12"), f"{song}: paused on the iPhone."),
+            ("resume", ("playing", "a12"), f"{song}: playing on the iPhone."),
+            ("next", ("starting", "a12"), f"{song}: loading on the iPhone. It has not begun yet."),
+            ("next", ("paused", "a12", "last"), f"There is no next song in the queue on the iPhone. {song}: paused on the iPhone."),
+            ("previous", ("playing", "a12", "first"), f"There is no earlier song in the queue on the iPhone. {song}: playing on the iPhone."),
+            ("previous", ("paused", "a12", "failed"), f"{song}: the iPhone could not play it."),
+            ("resume", ("stopped", None, "empty"), "The queue on the iPhone is empty, so there was nothing to resume."),
+            ("stop", ("stopped",), "Stopped on the iPhone. The queue there is empty."),
+            ("close", ("closed",), "rests in the background"),
+            ("close", ("closed", None, "visible"), "still open there"),
+            ("close", ("closed", None, "quits"), "Backwater is closed. It may not notice the next request"),
+        ]:
+            with self.subTest(action=action, answer=answer):
+                self.music.bookmarks.clear()
+                self.answer_later(*answer)
+                said = self.call(action)
+                self.assertIn(words, said)
+                self.assertNotIn("asked", said)
+                self.assertNotIn("Asked", self.call("status"))
+
+    def test_controls_that_nobody_answers_are_not_called_done(self):
+        for action in mcp.CONTROLS:
+            said = self.call(action, device="ipad")
+            self.assertIn(f"{action.capitalize()}: asked, but the iPad has not confirmed it.", said)
+            request = self.requests()[-1]
+            self.assertEqual({key: request[key] for key in request if key not in ("id", "at")}, {"do": action, "device": "ipad", "from": "Harbor"})
+        self.assertIn("close on iPad", self.call("status"))
+        with mock.patch.object(mcp.time, "time", return_value=time.time() + 121):
+            self.assertNotIn("close", self.call("status"))
+        with self.assertRaisesRegex(mcp.Failure, "unknown"):
+            self.call("pause", music=["album:a1"])
+
+    def test_a_stop_takes_back_what_was_asked_before(self):
+        left = lambda: [(each["do"], each["device"]) for each in self.requests()]  # noqa: E731
+        self.call("download", music=["album:a1"])
+        self.call("play", music=["album:a1"])
+        self.call("play", music=["album:a1"], when="last")
+        self.call("play", music=["album:a1"], device="ipad")
+        self.call("next")
+        self.call("next")
+        self.call("pause")
+        self.call("resume")
+        self.assertEqual(left(), [("download", "iphone"), ("play", "iphone"), ("play", "iphone"), ("play", "ipad"), ("next", "iphone"), ("next", "iphone"), ("resume", "iphone")])
+        self.call("stop")
+        self.assertEqual(left(), [("download", "iphone"), ("play", "ipad"), ("stop", "iphone")])
+        self.call("play", music=["album:a1"])
+        self.assertEqual(left(), [("download", "iphone"), ("play", "ipad"), ("play", "iphone")])
 
     def test_a_failed_notification_leaves_the_request(self):
         phone = self.phone()
@@ -283,6 +350,8 @@ class ToolTests(ServerTest):
             self.assertIn("Backwater was opened on this Mac", self.call("play", music=["album:a1"], device="mac"))
             self.assertEqual(run.call_args.args[0], ["open", folder])
             self.call("play", music=["album:a1"])
+            # Nobody wants to see the app come up in order to be closed.
+            self.call("close", device="mac")
             self.assertEqual(run.call_count, 1)
 
     def test_old_requests_go(self):
@@ -495,7 +564,8 @@ class PushTests(SettingsTest):
         server = mcp.Navidrome(settings)
         tools = mcp.Tools(server, settings.get("notify"), mcp.push_service(settings, server))
         tools.patience = tools.patience_after_call = 0.2
-        return tools.call(tool, {"music": ["album:a1"], **arguments}, "Harbor")
+        arguments = {name: value for name, value in {"music": ["album:a1"], **arguments}.items() if value}
+        return tools.call(tool, arguments, "Harbor")
 
     def box(self):
         return next(json.loads(each["comment"]) for each in self.music.bookmarks.values() if each["comment"].startswith(mcp.BOX_START))
@@ -535,6 +605,14 @@ class PushTests(SettingsTest):
         self.assertAlmostEqual(int(headers["apns-expiration"]), time.time() + 86_400, delta=60)
         self.assertEqual(json.loads(body), {"aps": {"content-available": 1, "alert": {"title": "Backwater", "loc-key": "An assistant asked for music."}}})
         self.assertNotRegex(json.dumps(headers) + body, "a1|Tides|Album|listener|Harbor")
+
+    def test_a_control_wakes_the_device_only_for_a_moment(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        self.assertIn("Stop: asked, and the iPhone was notified, but it has not confirmed it.", self.ask("stop", music=None))
+        _, headers, body = self.sent()[-1]
+        self.assertAlmostEqual(int(headers["apns-expiration"]), time.time() + 120, delta=60)
+        self.assertEqual(json.loads(body)["aps"], {"content-available": 1, "alert": {"title": "Backwater", "loc-key": "An assistant controls the music."}})
 
     def test_it_can_be_silent(self):
         self.set_up("--style", "silent", "--topic", "org.example.music")
@@ -688,7 +766,7 @@ class ProtocolTests(ServerTest):
 
     def test_descriptions_are_complete(self):
         for tool in mcp.TOOLS:
-            self.assertTrue(hasattr(mcp.Tools, "do_" + tool["name"]))
+            self.assertTrue(tool["name"] in mcp.CONTROLS or hasattr(mcp.Tools, "do_" + tool["name"]))
             self.assertTrue(set(tool["inputSchema"].get("required", [])) <= set(tool["inputSchema"]["properties"]))
 
 

@@ -72,6 +72,12 @@ public final class AppModel {
     /// True once an assistant has left requests on the server.
     @ObservationIgnored var hasAssistant = false
     @ObservationIgnored var bookmarkCount = 0
+    /// An assistant asked for the app to be closed, and that comes after everything else.
+    @ObservationIgnored var isClosing = false
+    /// Ends the app where that is possible. Nil on an iPhone.
+    @ObservationIgnored public var quit: (@MainActor () -> Void)?
+    /// How often the app was closed while it stayed on the screen. The windows then start from the beginning.
+    var closings = 0
     @ObservationIgnored var push = PushAccess()
     @ObservationIgnored var needsAnotherSync = false
     @ObservationIgnored var isKeepingPopularSongs = false

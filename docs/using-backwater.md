@@ -261,7 +261,7 @@ choose one by itself when your words fit.
 
 ## Assistants
 
-An assistant such as Claude, Codex or Muse can search your music, make playlists, and play or
+An assistant such as Claude, Codex or Muse can search your music, make playlists, and play, pause, stop or
 download on your iPhone from another device. See [Assistants](assistants.md).
 
 ## Widget

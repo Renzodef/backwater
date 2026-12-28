@@ -11,6 +11,16 @@ public struct AssistantRequest: Equatable, Sendable {
         case download
         /// Playlists or favorites were changed on the server.
         case refresh
+        case control(Control)
+    }
+
+    /// What the buttons of the player do, and more.
+    public enum Control: String, Sendable {
+        case pause, resume, next, previous
+        /// Ends the music and empties the queue.
+        case stop
+        /// Also lets go of everything that keeps the app awake.
+        case close
     }
 
     public var id: String
@@ -32,6 +42,23 @@ public struct AssistantRequest: Equatable, Sendable {
     }
 }
 
+extension AssistantRequest.Action {
+    var needsMusic: Bool {
+        switch self {
+        case .play, .download: true
+        case .refresh, .control: false
+        }
+    }
+
+    /// What was to be heard before this is not wanted any more.
+    var replacesTheQueue: Bool {
+        switch self {
+        case .play(.now, _), .control(.stop), .control(.close): true
+        case .play, .download, .refresh, .control: false
+        }
+    }
+}
+
 extension AssistantRequest: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, at, music, when, shuffle, device
@@ -50,10 +77,14 @@ extension AssistantRequest: Decodable {
             action = .play(place, shuffled: try values.decodeIfPresent(Bool.self, forKey: .shuffle) ?? false)
         case "download": action = .download
         case "refresh": action = .refresh
-        default: throw DecodingError.dataCorruptedError(forKey: .action, in: values, debugDescription: name)
+        default:
+            guard let control = Control(rawValue: name) else {
+                throw DecodingError.dataCorruptedError(forKey: .action, in: values, debugDescription: name)
+            }
+            action = .control(control)
         }
         let music = try values.decodeIfPresent([String].self, forKey: .music)?.compactMap(MusicReference.init) ?? []
-        guard action == .refresh || !music.isEmpty else { throw DecodingError.dataCorruptedError(forKey: .music, in: values, debugDescription: "empty") }
+        guard !action.needsMusic || !music.isEmpty else { throw DecodingError.dataCorruptedError(forKey: .music, in: values, debugDescription: "empty") }
         self.init(id: try values.decode(String.self, forKey: .id), date: Date(timeIntervalSince1970: try values.decode(Double.self, forKey: .at)),
                   action: action, music: music, device: try values.decodeIfPresent(String.self, forKey: .device),
                   sender: try values.decodeIfPresent(String.self, forKey: .sender))
@@ -63,6 +94,7 @@ extension AssistantRequest: Decodable {
 /// Requests wait in the comment of a bookmark. The server keeps it for one account only, and music apps do not show it.
 public enum AssistantBox {
     /// Music that was asked for this recently starts by itself. Later it is only offered, so nobody is surprised by it.
+    /// A pause or a stop that comes later is forgotten.
     public static let startsWithin: TimeInterval = 120
     public static let offeredWithin: TimeInterval = 86_400
 
@@ -99,14 +131,17 @@ public enum AssistantBox {
         try? JSONDecoder().decode(Contents.self, from: Data(box.utf8))
     }
 
-    /// What is left to do on a device, oldest first. A wish to hear something now makes the earlier ones pointless.
+    /// What is left to do on a device, oldest first. A wish to hear something now, or nothing, makes the earlier ones pointless.
     public static func open(_ requests: [AssistantRequest], handled: Set<String>, device: String, now: Date = Date()) -> [AssistantRequest] {
         let mine = requests.filter { !handled.contains($0.id) && ($0.device == nil || $0.device == device) }
-        let last = mine.lastIndex { if case .play(.now, _) = $0.action { true } else { false } }
+        let last = mine.lastIndex { $0.action.replacesTheQueue } ?? 0
         return mine.enumerated().compactMap { index, request in
-            guard case .play = request.action else { return request }
-            guard now.timeIntervalSince(request.date) < offeredWithin, index >= last ?? 0 else { return nil }
-            return request
+            let lifetime = switch request.action {
+            case .play: offeredWithin
+            case .control: startsWithin
+            case .download, .refresh: TimeInterval.infinity
+            }
+            return lifetime == .infinity || index >= last && now.timeIntervalSince(request.date) < lifetime ? request : nil
         }
     }
 }

@@ -10,11 +10,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         CarPlayLyrics.install()
         #endif
         WristLink.open(for: .shared)
+        if application.supportsMultipleScenes { AppModel.shared.quit = { [unowned self] in quit() } }
         return true
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         AppModel.shared.pushTokenArrived(deviceToken)
+    }
+
+    /// Where an app can have several windows it may close them all, as if someone did it by hand. The system then ends the
+    /// app, or puts it to sleep if it was in the background. An iPhone refuses that.
+    private func quit() {
+        let application = UIApplication.shared
+        for session in application.openSessions where session.role == .windowApplication {
+            application.requestSceneSessionDestruction(session, options: nil)
+        }
     }
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],

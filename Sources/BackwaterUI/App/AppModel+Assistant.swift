@@ -43,7 +43,7 @@ extension AppModel {
         guard takesRequests, isCalled || isAwake, isLooking || hasAssistant, !isReadingRequests, let client = library.client else { return }
         isReadingRequests = true
         defer { isReadingRequests = false }
-        guard let bookmarks = try? await client.bookmarks(), library.client?.credentials == client.credentials else { return }
+        guard var bookmarks = try? await client.bookmarks(), library.client?.credentials == client.credentials else { return }
         let comments = bookmarks.map(\.comment)
         let all = AssistantBox.requests(in: comments)
         hasAssistant = all != nil
@@ -51,21 +51,24 @@ extension AppModel {
         guard let all else { return }
         var handled = Set(all.map(\.id))
         for request in AssistantBox.open(all, handled: preferences.handledRequests, device: ThisDevice.kind.lowercased())
-        where await !carryOut(request) { handled.remove(request.id) }
+        where await !carryOut(request, among: &bookmarks) { handled.remove(request.id) }
         guard library.client?.credentials == client.credentials else { return }
         preferences.handledRequests = handled
+        if isClosing { finishClosing() }
         if isLooking, let style = AssistantBox.push(in: comments) { await offerPush(style, among: bookmarks) }
     }
 
-    private struct NoSoundAllowed: Error {}
-
     /// False when the server went away in the middle or the music may not start yet, so it is worth another try.
-    private func carryOut(_ request: AssistantRequest) async -> Bool {
+    private func carryOut(_ request: AssistantRequest, among bookmarks: inout [SongBookmark]) async -> Bool {
         do {
             switch request.action {
             case .refresh: await library.refreshHome(quietly: true)
             case .download: for music in request.music { try await download(music) }
             case .play(let place, let isShuffled): try await play(request, place, isShuffled: isShuffled)
+            case .control(let control):
+                let time = BackgroundTime("answer")
+                defer { time.end() }
+                await leave(try await carryOut(control, as: request.id), among: &bookmarks)
             }
         } catch SubsonicError.unreachable {
             return false

@@ -101,12 +101,13 @@ assistant that you connect gets what it asks for, such as the names of artists, 
 playlists, and handles it under its own privacy policy.
 
 What you want to play or download waits on your music server, where your account alone can read
-it, and Backwater looks for it there. If you never connect an assistant, there is nothing
+it, and Backwater looks for it there. When an assistant pauses, skips or stops the music, Backwater leaves
+the result and the current song there too, until you sign out. If you never connect an assistant, there is nothing
 to find.
 
 A notification can wake Backwater when it is closed. This is off until you set it up. It goes
 through Apple's push service, or through one that you choose, such as ntfy.sh, and says only that an assistant asked for
-music. The service sees when that happens and the internet address of your computer, but no names of music and
+music or controls it. The service sees when that happens and the internet address of your computer, but no names of music and
 nothing about your account.
 
 Apple's service needs a token, which is an address for Backwater on one device. The app asks Apple for it only

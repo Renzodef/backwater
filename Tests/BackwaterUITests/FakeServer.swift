@@ -130,7 +130,8 @@ final class FakeServer: @unchecked Sendable {
             }
             if snapshot.isDown || snapshot.broken.contains(endpoint) { return connection.cancel() }
             if endpoint == "savePlayQueue" {
-                update { $0.savedQueue = (ids, query["current"] ?? "", Int(query["position"] ?? "") ?? 0, query["c"] ?? "") }
+                // Without songs there is no queue any more, as in Navidrome.
+                update { $0.savedQueue = ids.isEmpty ? nil : (ids, query["current"] ?? "", Int(query["position"] ?? "") ?? 0, query["c"] ?? "") }
             }
             var (type, body) = answer(endpoint, query, snapshot)
             var status = "200 OK"
