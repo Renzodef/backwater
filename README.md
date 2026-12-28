@@ -50,7 +50,8 @@ with no account, no analytics and no service in the middle.
 - **Siri, a widget and Apple Watch.** Ask Siri for an artist, start the music from
   the Home Screen, or leave the iPhone at home with an album on your wrist.
 - **Ask an assistant.** Siri and Shortcuts can play, download and make playlists. A small
-  [MCP server](docs/assistants.md) lets other assistants do the same from anywhere.
+  [MCP server](docs/assistants.md) lets other assistants do the same from anywhere, even
+  when Backwater is closed.
 - **Lyrics that follow the song.** Synced lyrics scroll line by line, or fill word by
   word, when your server has timings. Tap a line to jump to it, and adjust the timing if your
   headphones or your car run late.

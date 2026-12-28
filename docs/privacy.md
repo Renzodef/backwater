@@ -95,13 +95,19 @@ in the actions of Backwater. They stay on the device unless you use them with Si
 ## Assistants
 
 You can connect an assistant to your music server with the [small server](assistants.md) in
-the source code. It runs on your own computer and talks to your music server only. The
+the source code. It runs on your own computer and talks to your music server only, unless you
+turn on notifications. The
 assistant that you connect gets what it asks for, such as the names of artists, albums and
 playlists, and handles it under its own privacy policy.
 
 What you want to play or download waits on your music server, where your account alone can read
 it, and Backwater looks for it there. If you never connect an assistant, there is nothing
 to find.
+
+A notification can start Backwater when it is closed. This is off until you set it up. It goes
+through a service that you choose, such as ntfy.sh, and says only that an assistant asked for music. The service sees
+when that happens and the internet address of your computer, but no names of music and nothing about
+your account.
 
 ## Widget and Apple Watch
 

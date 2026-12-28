@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Lets an assistant use the music of a Navidrome server and ask Backwater to play or download it.
 
-An MCP server in one file, with nothing to install. It only talks to Navidrome. What is meant for a phone waits
-in the comment of a bookmark, which is private to the account and which Backwater reads while it is open or playing.
+An MCP server in one file, with nothing to install. It talks to Navidrome. What is meant for a phone waits in the
+comment of a bookmark, which is private to the account and which Backwater reads while it is open or playing.
+A notification can start it when it is closed. It goes to an address of your choice and never names the music.
 
     backwater_mcp.py login --url https://music.example.org --user me
+    backwater_mcp.py notify               # optional, for the closed app
     backwater_mcp.py                      # speaks MCP over standard input and output
     backwater_mcp.py http --port 8765     # speaks MCP over HTTP, for assistants that need an address
 """
@@ -18,6 +20,7 @@ import json
 import os
 import secrets
 import stat
+import subprocess
 import sys
 import threading
 import time
@@ -27,7 +30,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SERVER_INFO = {"name": "backwater", "title": "Backwater", "version": VERSION}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -45,7 +48,8 @@ INSTRUCTIONS = (
     "Music of the user's own Navidrome server and the Backwater app that plays it. "
     "Search first: every result starts with a reference such as album:ID, and the other tools take those references. "
     "\"favorites\" stands for the favorite songs. Playlists and favorites change on the server at once. "
-    "Playing and downloading happen on the user's device, when Backwater is open or playing there."
+    "Playing and downloading happen on the user's device, when Backwater is open or playing there, "
+    "or when the user set up a notification that starts it."
 )
 
 
@@ -59,6 +63,13 @@ class Failure(Exception):
 def settings_path() -> Path:
     custom = os.environ.get("BACKWATER_MCP_CONFIG")
     return Path(custom).expanduser() if custom else Path.home() / ".config" / "backwater-mcp" / "config.json"
+
+
+def address(text: str) -> str:
+    parts = urllib.parse.urlsplit(text if "://" in text else "https://" + text)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.query:
+        raise Failure(f"{clean(text)} is not the address of a server.")
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", ""))
 
 
 def load_settings() -> dict:
@@ -302,6 +313,25 @@ class RequestBox:
             self._write(self._song(bookmarks), requests)
 
 
+# --- A closed app -------------------------------------------------------------------------------------------
+
+
+APPS = [Path("/Applications/Backwater.app"), Path.home() / "Applications" / "Backwater.app"]
+
+
+def send_notification(target: dict) -> None:
+    """It says only that something waits. An automation on the device answers it, and a tap opens the app."""
+    headers = {"User-Agent": f"Backwater-MCP/{VERSION}", "Title": "Backwater", "Priority": "low", "Click": "backwater://", **target.get("headers", {})}
+    try:
+        request = urllib.request.Request(target["url"], data=b"An assistant asked for music.", headers=headers)
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=10):
+            pass
+    except (OSError, ValueError) as error:
+        # Whoever knows the whole address can send notifications too, so only the server is named.
+        reason = f"error {error.code}" if isinstance(error, urllib.error.HTTPError) else "no answer"
+        raise Failure(f"{urllib.parse.urlsplit(target['url']).netloc} did not take the notification: {reason}.") from None
+
+
 # --- Tools --------------------------------------------------------------------------------------------------
 
 
@@ -341,7 +371,8 @@ TOOLS = [
          schema(["songs"], songs={**MUSIC, "description": "The songs, as song:ID."},
                 favorite={"type": "boolean", "default": True, "description": "False takes the songs out."}), removes=True, repeatable=True),
     tool("play", "Play on the device", "Plays music in Backwater on the user's device, or adds it to the queue there. It starts within seconds while "
-         "Backwater is open or playing. Otherwise Backwater offers it the next time it is opened, within a day.",
+         "Backwater is open or playing, and also while it is closed if the user set up a notification for that. "
+         "Otherwise Backwater offers it the next time it is opened, within a day.",
          schema(["music"], music=MUSIC,
                 when={"type": "string", "enum": ["now", "next", "last"], "default": "now", "description": "Now, after the current song, or at the end of the queue."},
                 shuffle={"type": "boolean", "default": False}, device=DEVICE)),
@@ -354,9 +385,12 @@ TOOLS = [
 class Tools:
     #: How long to look for a sign that the device plays what was asked.
     patience = 14.0
+    #: A closed app has to start first.
+    patience_after_call = 25.0
 
-    def __init__(self, server: Navidrome):
+    def __init__(self, server: Navidrome, notify: dict | None = None):
         self.server = server
+        self.notify = notify
         self.box = RequestBox(server)
 
     def call(self, name: str, arguments: dict, caller: str | None) -> str:
@@ -500,6 +534,17 @@ class Tools:
             songs += [song["id"] for song in found]
         return ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else ""), songs
 
+    def _call_app(self, device: str) -> str | None:
+        """What was done to start Backwater in case it is closed. Nil when nothing was."""
+        if device == "mac":
+            app = next((app for app in APPS if app.exists()), None) if sys.platform == "darwin" else None
+            if app and subprocess.run(["open", str(app)], capture_output=True, timeout=20).returncode == 0:
+                return "Backwater was opened on this Mac"
+        elif self.notify:
+            send_notification(self.notify)
+            return f"the {DEVICE_NAMES[device]} was notified"
+        return None
+
     def do_play(self, music: list[str], when: str = "now", shuffle: bool = False, device: str | None = None, caller: str | None = None) -> str:
         device = device or self.server.device
         name, songs = self._request(music)
@@ -510,16 +555,24 @@ class Tools:
         if caller:
             request["from"] = caller
         self.box.add(request)
-        target = DEVICE_NAMES[device]
-        wanted, deadline = set(songs), time.monotonic() + self.patience
+        target, called, problem = DEVICE_NAMES[device], None, ""
+        try:
+            called = self._call_app(device)
+        except Failure as error:
+            problem = f" {error}"
+        patience = self.patience_after_call if called else self.patience
+        wanted, deadline = set(songs), time.monotonic() + patience
         while time.monotonic() < deadline:
-            time.sleep(min(1.0, self.patience / 5))
+            time.sleep(min(1.0, patience / 5))
             queue = self._saved_queue()
             playing = {queue.get("current")} if when == "now" else {song["id"] for song in as_list(queue.get("entry"))}
             if queue.get("changed") != before and str(queue.get("changedBy", "")).startswith(f"Backwater {target} ") and playing & wanted:
                 return f"{name}: {'playing' if when == 'now' else 'in the queue'} on the {target}."
+        if called:
+            return (f"{name}: asked, and {called}, but it has not confirmed the music yet. If nothing plays soon, open Backwater there: "
+                    "music that was asked for in the last two minutes starts by itself.")
         return (f"{name}: asked, but the {target} has not confirmed it yet. It starts as soon as Backwater notices while it is open or playing. "
-                "If Backwater is closed, it offers the music the next time it is opened.")
+                f"If Backwater is closed, it offers the music the next time it is opened.{problem}")
 
     def do_download(self, music: list[str], device: str | None = None, caller: str | None = None) -> str:
         device = device or self.server.device
@@ -528,8 +581,14 @@ class Tools:
         if caller:
             request["from"] = caller
         self.box.add(request)
-        return (f"{name}, {count(len(songs))}: asked for on the {DEVICE_NAMES[device]}. The download begins while Backwater is open or playing, "
-                "or the next time it is opened.")
+        asked, problem = f"{name}, {count(len(songs))}: asked for on the {DEVICE_NAMES[device]}", ""
+        try:
+            called = self._call_app(device)
+            if called:
+                return f"{asked}, and {called}. The download begins as soon as Backwater notices."
+        except Failure as error:
+            problem = f" {error}"
+        return f"{asked}. The download begins while Backwater is open or playing, or the next time it is opened.{problem}"
 
 
 def album_line(album: dict) -> str:
@@ -604,7 +663,8 @@ class Protocol:
         # Signing in may come after the start, and an assistant should be told what is missing.
         with self._lock:
             if self._tools is None:
-                self._tools = Tools(Navidrome(load_settings()))
+                settings = load_settings()
+                self._tools = Tools(Navidrome(settings), settings.get("notify"))
             return self._tools
 
     def answer(self, message) -> dict | None:
@@ -801,12 +861,7 @@ class HTTPHandler(BaseHTTPRequestHandler):
 
 
 def sign_in(options) -> None:
-    urls = []
-    for text in options.url:
-        parts = urllib.parse.urlsplit(text if "://" in text else "https://" + text)
-        if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.query:
-            raise Failure(f"{clean(text)} is not the address of a server.")
-        urls.append(urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path.rstrip("/"), "", "")))
+    urls = [address(text) for text in options.url]
     password = sys.stdin.readline().rstrip("\n") if options.password_stdin else getpass.getpass("Password: ")
     if not password:
         raise Failure("The password is empty.")
@@ -817,7 +872,7 @@ def sign_in(options) -> None:
         former = load_settings()
     except Failure:
         former = {}
-    settings.update({name: former[name] for name in ("headers", "http_key") if name in former})
+    settings.update({name: former[name] for name in ("headers", "http_key", "notify") if name in former})
     server = Navidrome(settings)
     server.ask("ping")
     try:
@@ -825,6 +880,23 @@ def sign_in(options) -> None:
     except Failure as error:
         print(f"Playing and downloading will not work yet. {error}", file=sys.stderr)
     print(f"Signed in as {options.user}. Saved in {save_settings(settings)}")
+
+
+def set_up_notifications(options) -> None:
+    settings = load_settings()
+    if options.off:
+        settings.pop("notify", None)
+        save_settings(settings)
+        return print("Notifications are off.")
+    target = dict(settings.get("notify") or {})
+    if options.url:
+        target = {"url": address(options.url)}
+    elif not target:
+        # Everybody who knows the name of a topic can read and write it, so it has to be hard to guess.
+        target = {"url": f"https://ntfy.sh/backwater-{secrets.token_urlsafe(15)}"}
+    send_notification(target)
+    save_settings({**settings, "notify": target})
+    print(f"A first notification went to {target['url']}. From now on every request to play or download sends one.")
 
 
 def serve_http(options) -> None:
@@ -847,6 +919,9 @@ def main(arguments: list[str] | None = None) -> int:
     login.add_argument("--user", required=True)
     login.add_argument("--device", choices=DEVICES, default="iphone", help="where music plays when nothing else is said")
     login.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
+    notify = commands.add_parser("notify", help="send a notification with every request, so an automation can start the closed app")
+    notify.add_argument("--url", help="where to send it, for example your own ntfy server; without it a new topic on ntfy.sh is used")
+    notify.add_argument("--off", action="store_true", help="send no more notifications")
     http = commands.add_parser("http", help="answer over HTTP instead of standard input")
     http.add_argument("--host", default="127.0.0.1")
     http.add_argument("--port", type=int, default=8765)
@@ -855,6 +930,8 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         if options.command == "login":
             sign_in(options)
+        elif options.command == "notify":
+            set_up_notifications(options)
         elif options.command == "http":
             serve_http(options)
         else:

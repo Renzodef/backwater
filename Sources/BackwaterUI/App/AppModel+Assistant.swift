@@ -8,8 +8,10 @@ extension AppModel {
 
     private var takesRequests: Bool {
         phase == .ready && !isPreview && !isOffline && !Self.publicServers.contains(activeURL?.host() ?? "")
-            && (!isInBackground || player.intendsToPlay || isCarPlayConnected)
     }
+
+    /// Without a reason to stay awake the app sleeps soon after it leaves the screen.
+    private var isAwake: Bool { !isInBackground || player.intendsToPlay || isCarPlayConnected }
 
     /// Asking costs little, but on a mobile network every question wakes the antenna, and other bookmarks make the answer longer.
     private var requestPause: Duration {
@@ -28,9 +30,17 @@ extension AppModel {
         }
     }
 
+    /// For an automation that starts the app in the background when a notification says that something waits.
+    public func carryOutRequests() async throws {
+        guard await readyForRequest() else { throw MusicActionError.signedOut }
+        // Another look may have begun just before. The music has to start while this one still keeps the app awake.
+        while isReadingRequests { try await Task.sleep(for: .milliseconds(100)) }
+        await readRequests(isLooking: true, isCalled: true)
+    }
+
     /// Where no assistant is used, only a sync or the return to the app looks whether there is one now.
-    func readRequests(isLooking: Bool = false) async {
-        guard takesRequests, isLooking || hasAssistant, !isReadingRequests, let client = library.client else { return }
+    func readRequests(isLooking: Bool = false, isCalled: Bool = false) async {
+        guard takesRequests, isCalled || isAwake, isLooking || hasAssistant, !isReadingRequests, let client = library.client else { return }
         isReadingRequests = true
         defer { isReadingRequests = false }
         guard let comments = try? await client.bookmarkComments(), library.client?.credentials == client.credentials else { return }

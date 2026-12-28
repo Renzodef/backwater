@@ -113,15 +113,50 @@ class FakeHandler(BaseHTTPRequestHandler):
         return {}
 
 
+class FakePhone(ThreadingHTTPServer):
+    """Takes notifications the way ntfy does."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), FakePhoneHandler)
+        self.heard, self.status = [], 200
+        threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    url = property(lambda self: f"http://127.0.0.1:{self.server_port}/secret-topic")
+
+
+class FakePhoneHandler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.server.heard.append((self.path, dict(self.headers), body))
+        self.send_response(self.server.status)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
 class ServerTest(unittest.TestCase):
     def setUp(self):
+        # No test may open the app of whoever runs it.
+        apps = mock.patch.object(mcp, "APPS", [])
+        apps.start()
+        self.addCleanup(apps.stop)
         self.music = FakeNavidrome()
         self.addCleanup(self.music.server_close)
         self.addCleanup(self.music.shutdown)
         salt = "0123456789ab"
         self.settings = {"urls": [self.music.url], "user": "listener", "salt": salt, "token": mcp.hashlib.md5((PASSWORD + salt).encode()).hexdigest()}
         self.tools = mcp.Tools(mcp.Navidrome(self.settings))
-        self.tools.patience = 0.2
+        self.tools.patience = self.tools.patience_after_call = 0.2
+
+    def phone(self):
+        phone = FakePhone()
+        self.addCleanup(phone.server_close)
+        self.addCleanup(phone.shutdown)
+        return phone
 
     def call(self, tool, /, **arguments):
         return self.tools.call(tool, arguments, "Harbor")
@@ -184,6 +219,38 @@ class ToolTests(ServerTest):
         saved = {"entry": self.music.songs(["a11", "a12"]), "current": "a11", "changed": "2", "changedBy": "Backwater iPhone 0000"}
         threading.Timer(0.3, lambda: setattr(self.music, "queue", saved)).start()
         self.assertEqual(self.call("play", music=["album:a1"]), "Album a1 · The Tides: playing on the iPhone.")
+
+    def test_a_notification_calls_the_closed_app(self):
+        phone = self.phone()
+        self.tools.notify = {"url": phone.url, "headers": {"Authorization": "Bearer key"}}
+        self.assertIn("the iPhone was notified", self.call("play", music=["album:a1"]))
+        self.assertIn("the iPad was notified", self.call("download", music=["album:a1"], device="ipad"))
+        self.call("play", music=["album:a1"], device="mac")
+        self.call("create_playlist", name="Harbor")
+        self.assertEqual(len(phone.heard), 2)
+        path, headers, body = phone.heard[0]
+        self.assertEqual((path, headers["Title"], headers["Click"], headers["Authorization"]), ("/secret-topic", "Backwater", "backwater://", "Bearer key"))
+        # What is played is nobody else's business.
+        self.assertNotRegex(json.dumps(headers) + body, "a1|Tides|Album|listener")
+
+    def test_a_failed_notification_leaves_the_request(self):
+        phone = self.phone()
+        phone.status = 403
+        self.tools.notify = {"url": phone.url}
+        for tool in "play", "download":
+            answer = self.call(tool, music=["album:a1"])
+            self.assertIn("did not take the notification: error 403", answer)
+            self.assertNotIn("secret-topic", answer)
+        self.assertEqual([each["do"] for each in self.requests()], ["play", "download"])
+
+    def test_the_app_on_this_mac_is_opened(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(mcp, "APPS", [Path(folder) / "missing.app", Path(folder)]), \
+                mock.patch.object(mcp.sys, "platform", "darwin"), mock.patch.object(mcp.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertIn("Backwater was opened on this Mac", self.call("play", music=["album:a1"], device="mac"))
+            self.assertEqual(run.call_args.args[0], ["open", folder])
+            self.call("play", music=["album:a1"])
+            self.assertEqual(run.call_count, 1)
 
     def test_old_requests_go(self):
         self.call("download", music=["album:a1"])
@@ -305,6 +372,24 @@ class SettingsTests(ServerTest):
         self.path.chmod(0o644)
         with self.assertRaisesRegex(mcp.Failure, "chmod 600"):
             mcp.load_settings()
+
+    def test_notifications_are_set_up_once(self):
+        self.sign_in()
+        phone = self.phone()
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as problems:
+            self.assertEqual(mcp.main(["notify", "--url", phone.url]), 0)
+            self.sign_in()
+            self.assertEqual(mcp.main(["notify"]), 0)
+            self.assertEqual((len(phone.heard), mcp.load_settings()["notify"]), (2, {"url": phone.url}))
+            self.assertEqual(mcp.main(["notify", "--off"]), 0)
+            self.assertNotIn("notify", mcp.load_settings())
+            phone.status = 500
+            self.assertEqual(mcp.main(["notify", "--url", phone.url]), 1)
+            self.assertNotIn("notify", mcp.load_settings())
+            self.assertNotIn("secret-topic", problems.getvalue())
+            with mock.patch.object(mcp, "send_notification") as send:
+                mcp.main(["notify"])
+                self.assertRegex(send.call_args.args[0]["url"], r"^https://ntfy\.sh/backwater-[\w-]{20}$")
 
     def test_standard_input_and_output(self):
         self.sign_in()

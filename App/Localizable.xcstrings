@@ -987,6 +987,16 @@
         }
       }
     },
+    "Do what an assistant asked": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui le richieste dell'assistente"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "it": {
@@ -2357,6 +2367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riproduce un artista, un album, una playlist o una canzone dal tuo server musicale, oppure li aggiunge alla coda."
+          }
+        }
+      }
+    },
+    "Plays or downloads what an assistant asked for on your music server. Use it in an automation that starts with a notification.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduce o scarica quello che un assistente ha chiesto sul tuo server musicale. Usala in un'automazione che parte da una notifica."
           }
         }
       }

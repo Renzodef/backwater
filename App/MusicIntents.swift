@@ -168,6 +168,17 @@ struct AddToPlaylist: AppIntent {
     }
 }
 
+/// An automation runs this when a notification from the server in the folder `mcp` arrives, so it works while the app is closed.
+struct CarryOutRequests: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Do what an assistant asked"
+    static let description = IntentDescription("Plays or downloads what an assistant asked for on your music server. Use it in an automation that starts with a notification.")
+
+    func perform() async throws -> some IntentResult {
+        try await AppModel.shared.carryOutRequests()
+        return .result()
+    }
+}
+
 // Siri may choose these by itself when a request fits, without a phrase that was set up before.
 @available(iOS 27.3, macOS 27.3, *)
 extension PlayMusic: ToolIntent {}

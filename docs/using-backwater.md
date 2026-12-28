@@ -251,6 +251,8 @@ The Shortcuts app has these actions, which also work while Backwater is closed:
 - **Download music**
 - **Create a playlist** and **Add to a playlist**
 - **Play or pause** and **Next song**
+- **Do what an assistant asked**, for an automation that
+  [starts Backwater when it is closed](assistants.md#start-backwater-when-it-is-closed)
 
 You can give them to the Action button, use them in an automation, or say "Hey Siri,
 download Field Recordings in Backwater". This knows your playlists and newest albums by
