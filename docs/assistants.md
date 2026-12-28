@@ -15,7 +15,8 @@ for Siri and Shortcuts. Searching, playlists and favorites work without the app.
 
 ## Set it up
 
-The server is one file. It needs Python 3.9 or later and nothing else, on any computer
+The server is one file, and [its own page](../mcp/README.md) has the short version of these steps.
+It needs Python 3.9 or later and nothing else, on any computer
 that reaches your Navidrome server. Sign in once:
 
 ```sh
@@ -42,12 +43,40 @@ Then tell your assistant to start the server. Most of them take an entry like th
 }
 ```
 
-An assistant that runs somewhere else can start the same command over SSH. One that only
-takes an address needs `python3 mcp/backwater_mcp.py http --port 8765`, which answers at
+An assistant that only takes an address needs `python3 mcp/backwater_mcp.py http --port 8765`, which answers at
 `http://127.0.0.1:8765/mcp` and asks for the key that its first start writes into the
 configuration file. It listens on your own computer only. To reach it from outside,
 put it behind something that encrypts the connection, such as Tailscale or a reverse
 proxy with HTTPS, and keep the key secret: whoever has it can change your playlists.
+
+## Run it on a computer that is always on
+
+An assistant on your phone or in the cloud needs the server to be there at any time. A Raspberry Pi
+or the computer that runs Navidrome is a good place for it, because it is always on and
+reaches your music at its home address.
+
+1. Copy `backwater_mcp.py` to that computer, and sign in there with `login` as above.
+2. Let the assistant start it over SSH. The two talk through that connection, so no other
+   port has to be open:
+
+```json
+{
+  "mcpServers": {
+    "backwater": {
+      "command": "ssh",
+      "args": ["-T", "-o", "BatchMode=yes", "me@raspberrypi", "python3 -u backwater_mcp.py"]
+    }
+  }
+}
+```
+
+The assistant needs an SSH key without a passphrase that the computer accepts. Such a key opens everything
+that your account can do there. To allow the music server alone, write this in front of the
+key in `~/.ssh/authorized_keys`:
+
+```text
+restrict,command="python3 -u backwater_mcp.py" ssh-ed25519 AAAA…
+```
 
 ## Start Backwater when it is closed
 
@@ -91,6 +120,15 @@ is meant for it, the server opens Backwater.
 | `status` | Says what was saved as the last queue, and which requests are waiting |
 
 It cannot delete a playlist or change your files.
+
+An assistant works best when it searches first. If it does not do that by itself, tell it once:
+
+```text
+Use the backwater tools for my music. Search first, then pass the reference that you
+found, such as album:ID or song:ID, to the other tools. If more than one result fits, ask
+me which one. If I name no device, use the iPhone. Tell me what the tool answered: a request
+that was not confirmed is still waiting.
+```
 
 ## How a request reaches the app
 

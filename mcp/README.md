@@ -1,0 +1,94 @@
+# Backwater MCP server
+
+This server lets an assistant work with the music on your own Navidrome server, and play or
+download it in Backwater on your iPhone, iPad or Mac. It is one file, needs Python 3.9 or later
+and nothing else, and speaks the [Model Context Protocol](https://modelcontextprotocol.io).
+
+You can say things like:
+
+- "Play Kind of Blue on my iPhone."
+- "Play this album after the current song."
+- "Download everything by Nina Simone."
+- "Make a playlist with the quiet songs of these two albums."
+- "Add the first song of this album to my favorites."
+
+## Start
+
+**1. Get the file**, on any computer that reaches your music server:
+
+```sh
+curl -O https://raw.githubusercontent.com/Renzodef/backwater/main/mcp/backwater_mcp.py
+```
+
+**2. Sign in once**, with the same account as in the app. The command asks for the password and
+keeps only a salted token made from it:
+
+```sh
+python3 backwater_mcp.py login --url https://music.example.org --user me
+```
+
+**3. Connect your assistant.** Use the full path of the file. For Claude Code:
+
+```sh
+claude mcp add --scope user backwater -- python3 /path/to/backwater_mcp.py
+```
+
+For Codex:
+
+```sh
+codex mcp add backwater -- python3 /path/to/backwater_mcp.py
+```
+
+Most others take an entry like this in their settings:
+
+```json
+{
+  "mcpServers": {
+    "backwater": {
+      "command": "python3",
+      "args": ["/path/to/backwater_mcp.py"]
+    }
+  }
+}
+```
+
+**4. Try it.** Ask: "Search my music for an album, and tell me what you found."
+
+Is the assistant on another computer, or in the cloud? See
+[Run it on a computer that is always on](../docs/assistants.md#run-it-on-a-computer-that-is-always-on).
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `search` | Finds artists, albums, songs and playlists by name |
+| `browse` | Lists the songs of an album, a playlist or the favorites, or the albums of an artist |
+| `playlists` | Lists your playlists |
+| `create_playlist` | Makes a playlist, with songs or empty |
+| `add_to_playlist`, `remove_from_playlist` | Changes a playlist |
+| `set_favorite` | Adds a heart to songs, or takes it away |
+| `play` | Plays now, after this song or at the end of the queue, shuffled if you like |
+| `download` | Keeps an artist, an album, a playlist or a song on the device |
+| `status` | Says what was saved as the last queue, and which requests are waiting |
+
+Every search result starts with a reference, such as `album:ID` or `song:ID`. The other tools take
+these references, and `favorites` stands for your favorite songs. The server cannot delete a playlist or
+change your files.
+
+`play` and `download` need a version of Backwater after 1.1.0, and a music server that keeps
+bookmarks. The other tools work without the app.
+
+## Commands
+
+| Command | What it is for |
+| --- | --- |
+| `login --url … --user …` | Signs in. Repeat `--url` for a second address, and add `--device ipad` or `--device mac` if the iPhone is not the usual one |
+| `notify` | [Starts Backwater when it is closed](../docs/assistants.md#start-backwater-when-it-is-closed), with a notification |
+| `http --port 8765` | Answers at an address instead of standard input |
+| `--name NAME` | How Backwater calls the assistant |
+
+To update, get the file again. Your sign-in stays in `~/.config/backwater-mcp/config.json`.
+
+The [guide to assistants](../docs/assistants.md) explains the rest: how a request reaches the
+app, what stays private, and what to do when something does not work. The tests run with
+`python3 -m unittest discover mcp`.

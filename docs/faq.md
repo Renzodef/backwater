@@ -75,7 +75,7 @@ app. See [Siri](using-backwater.md#siri-and-shortcuts).
 ### Can an assistant play music for me?
 
 Yes. Siri and the Shortcuts app can do it on the device, and other assistants can through
-a small server that you run yourself. See [Assistants](assistants.md).
+a small [MCP server](../mcp/README.md) that you run yourself. See [Assistants](assistants.md).
 
 ### Why does the watch download so slowly?
 

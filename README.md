@@ -117,6 +117,7 @@ and read [this page](docs/multiplatform.md) for what is missing and how to build
 | [Getting started](docs/getting-started.md) | Connecting to your server, the home network address, the demo server, signing out |
 | [Using Backwater](docs/using-backwater.md) | The library, play history, zoom, filters, search, playlists, the player, lyrics, downloads, the shared queue, Siri, the widget, Apple Watch, settings, the Mac app |
 | [Assistants](docs/assistants.md) | Siri, Shortcuts and the MCP server: setup, tools, and how a request reaches the app |
+| [MCP server](mcp/README.md) | The short version: get the file, sign in, connect an assistant |
 | [CarPlay](docs/carplay.md) | What you get in the car, the Apple entitlement, and why lyrics are a build option |
 | [Development](docs/development.md) | Project layout, building, tests, the screenshot tool, translations, build settings |
 | [Design notes](docs/design.md) | The visual language and the reasons behind it |
