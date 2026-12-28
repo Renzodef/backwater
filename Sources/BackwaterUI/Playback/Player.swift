@@ -49,6 +49,8 @@ public enum SleepTimer: Equatable, Sendable {
 public final class Player {
     public struct Hooks {
         public var url: (Song) -> URL? = { _ in nil }
+        /// False while the system does not let this app make a sound.
+        public var mayStart: @MainActor () -> Bool = { AudioSessionBridge.activate() }
         /// The words, and then better ones if there are any.
         public var lyrics: (Song) -> AsyncStream<Lyrics?> = { _ in .just(nil) }
         public var artwork: (Song) async -> LoadedArtwork? = { _ in nil }

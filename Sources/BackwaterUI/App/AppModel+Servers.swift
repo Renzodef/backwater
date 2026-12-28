@@ -192,6 +192,7 @@ extension AppModel {
 
     /// Forgets the server in use and what is kept of it here. With another one signed in to, that one is used next.
     public func signOut() async {
+        await withdrawPushAddress()
         let next = otherServers.first { credentials(of: $0) != nil }
         if next != nil { phase = .launching }
         leave()

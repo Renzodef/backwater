@@ -43,7 +43,8 @@ extension AppModel {
         guard takesRequests, isCalled || isAwake, isLooking || hasAssistant, !isReadingRequests, let client = library.client else { return }
         isReadingRequests = true
         defer { isReadingRequests = false }
-        guard let comments = try? await client.bookmarkComments(), library.client?.credentials == client.credentials else { return }
+        guard let bookmarks = try? await client.bookmarks(), library.client?.credentials == client.credentials else { return }
+        let comments = bookmarks.map(\.comment)
         let all = AssistantBox.requests(in: comments)
         hasAssistant = all != nil
         bookmarkCount = comments.count
@@ -53,9 +54,12 @@ extension AppModel {
         where await !carryOut(request) { handled.remove(request.id) }
         guard library.client?.credentials == client.credentials else { return }
         preferences.handledRequests = handled
+        if isLooking, let style = AssistantBox.push(in: comments) { await offerPush(style, among: bookmarks) }
     }
 
-    /// False when the server went away in the middle, so it is worth another try.
+    private struct NoSoundAllowed: Error {}
+
+    /// False when the server went away in the middle or the music may not start yet, so it is worth another try.
     private func carryOut(_ request: AssistantRequest) async -> Bool {
         do {
             switch request.action {
@@ -64,6 +68,8 @@ extension AppModel {
             case .play(let place, let isShuffled): try await play(request, place, isShuffled: isShuffled)
             }
         } catch SubsonicError.unreachable {
+            return false
+        } catch is NoSoundAllowed {
             return false
         } catch {
             // What was deleted in the meantime cannot be played or downloaded later either.
@@ -81,6 +87,8 @@ extension AppModel {
         }
         guard !songs.isEmpty else { return }
         let isRecent = Date().timeIntervalSince(request.date) < AssistantBox.startsWithin
+        // The system may forbid an app that a notification woke to begin with music. The request then waits until someone opens it.
+        if isRecent, place == .now || player.queue.isEmpty, !player.hooks.mayStart() { throw NoSoundAllowed() }
         switch place {
         case .now where isRecent:
             player.play(songs, shuffled: isShuffled, playlistID: playlistID)

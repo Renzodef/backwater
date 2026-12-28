@@ -53,6 +53,20 @@ private func ok(_ body: String) -> String {
         #expect(SubsonicClient.normalizedBaseURL(from: "   ") == nil)
     }
 
+    @Test func keepsBookmarks() async throws {
+        let transport = StubTransport()
+        transport.stub("getBookmarks", ok(#""bookmarks":{"bookmark":[{"entry":{"id":"s1","title":"One"},"position":5,"comment":"Here"},{"entry":{"id":"s2"},"position":0}]}"#))
+        transport.stub("createBookmark", ok(""))
+        transport.stub("deleteBookmark", ok(""))
+        let client = makeClient(transport)
+        #expect(try await client.bookmarks() == [SongBookmark(songID: "s1", comment: "Here"), SongBookmark(songID: "s2", comment: "")])
+        try await client.saveBookmark(songID: "s3", comment: #"{"a+b":1}"#)
+        try await client.deleteBookmark(songID: "s3")
+        let made = transport.query(1)
+        #expect(made["id"] == ["s3"] && made["position"] == ["0"] && made["comment"] == [#"{"a+b":1}"#])
+        #expect(transport.query(2)["id"] == ["s3"])
+    }
+
     @Test func requestsCarryAuthenticationWithoutPassword() async throws {
         let transport = StubTransport()
         transport.stub("ping", ok(""))

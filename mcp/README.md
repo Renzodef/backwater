@@ -83,7 +83,7 @@ bookmarks. The other tools work without the app.
 | Command | What it is for |
 | --- | --- |
 | `login --url … --user …` | Signs in. Repeat `--url` for a second address, and add `--device ipad` or `--device mac` if the iPhone is not the usual one |
-| `notify` | [Starts Backwater when it is closed](../docs/assistants.md#start-backwater-when-it-is-closed), with a notification |
+| `notify` | [Starts Backwater when it is closed](../docs/assistants.md#start-backwater-when-it-is-closed), with a notification through Apple or another service |
 | `http --port 8765` | Answers at an address instead of standard input |
 | `--name NAME` | How Backwater calls the assistant |
 

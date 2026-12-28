@@ -62,6 +62,123 @@ import Testing
         #expect(model.player.currentSong?.id == "a11")
     }
 
+    /// What the server in the folder `mcp` leaves when it sends notifications through Apple.
+    private func wantPush(_ server: FakeServer, _ style: String?, _ requests: String...) {
+        let push = style.map { #","push":"\#($0)""# } ?? ""
+        server.update { $0.randomSongs = ["a11", "a12"] }
+        server.update { $0.bookmarkComments = [#"{"backwater":1\#(push),"requests":[\#(requests.joined(separator: ","))]}"#] }
+    }
+
+    @Test func givesItsAddressOnlyToAServerThatSendsNotifications() async throws {
+        let server = try await FakeServer()
+        ask(server)
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        var asked = (token: 0, alerts: 0)
+        model.push = PushAccess(environment: .production, register: { asked.token += 1 }, askForAlerts: { asked.alerts += 1 })
+        await look(model, isLooking: true)
+        #expect(asked == (0, 0))
+
+        wantPush(server, "silent")
+        await look(model, isLooking: true)
+        #expect(asked == (1, 0))
+        #expect(server.savedBookmarks.isEmpty)
+        model.pushTokenArrived(Data(repeating: 0xAB, count: 32))
+        #expect(await eventually { !server.savedBookmarks.isEmpty })
+        let token = String(repeating: "ab", count: 32)
+        // The song with the box keeps its bookmark.
+        #expect(server.savedBookmarks == ["a12": #"{"backwater-push":1,"device":"mac","environment":"production","tag":"\#(model.preferences.deviceTag)","token":"\#(token)"}"#])
+        #expect(asked == (1, 0))
+
+        // Nothing is written again until there is another token, which takes the same place.
+        wantPush(server, "alert")
+        await look(model, isLooking: true)
+        #expect(server.count("createBookmark") == 1)
+        #expect(asked == (1, 1))
+        model.pushTokenArrived(Data(repeating: 0xCD, count: 32))
+        #expect(await eventually { server.savedBookmarks["a12"]?.contains("cdcd") == true })
+        #expect(server.savedBookmarks.count == 1)
+
+        await model.signOut()
+        #expect(server.savedBookmarks.isEmpty)
+    }
+
+    @Test func leavesItsAddressLaterWhenAGateIsInTheWay() async throws {
+        let server = try await FakeServer()
+        wantPush(server, "silent")
+        server.update { $0.broken = ["createBookmark"] }
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        model.push = PushAccess(environment: .development, token: Data(repeating: 1, count: 32), register: {}, askForAlerts: {})
+        await look(model, isLooking: true)
+        #expect(server.savedBookmarks.isEmpty)
+        // The quick looks in between do not try each time.
+        let before = server.count("createBookmark")
+        await look(model)
+        #expect(server.count("createBookmark") == before)
+        server.update { $0.broken = [] }
+        await look(model, isLooking: true)
+        #expect(server.savedBookmarks.count == 1)
+    }
+
+    @Test func aNotificationStartsTheMusic() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        ask(server)
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        model.appEnteredBackground()
+        ask(server, request("r1", "play", "album:a1"))
+        #expect(await model.answerPush())
+        #expect(model.player.isPlaying)
+        #expect(model.player.currentSong?.id == "a11")
+    }
+
+    @Test func musicThatMayNotStartYetWaitsUntilTheAppIsOpened() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        ask(server)
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        let mayStart = model.player.hooks.mayStart
+        model.player.hooks.mayStart = { false }
+        model.appEnteredBackground()
+        ask(server, request("r1", "play", "album:a1"), request("r2", "download", "song:a21"))
+        #expect(await model.answerPush())
+        // Nothing says that it plays, neither here nor on the server, and the download is not held up.
+        #expect(!model.player.intendsToPlay)
+        #expect(model.player.queue.isEmpty)
+        #expect(server.savedClient.isEmpty)
+        #expect(model.preferences.handledRequests == ["r2"])
+        #expect(await eventually { model.downloads.index.contains("a21") })
+
+        model.player.hooks.mayStart = mayStart
+        model.appBecameActive()
+        #expect(await eventually { model.player.isPlaying })
+        #expect(model.player.currentSong?.id == "a11")
+        #expect(await eventually { model.preferences.handledRequests == ["r1", "r2"] })
+    }
+
+    @Test func anAutomationStartsWhatTheNotificationMayNot() async throws {
+        let server = try await FakeServer()
+        server.update { $0.songSeconds = 8 }
+        ask(server)
+        let model = try await signedIn(server)
+        #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
+        model.appEnteredBackground()
+        ask(server, request("r1", "play", "album:a1"))
+        // Both come at the same time. The system lets only the automation begin with music.
+        var answers = [false, true]
+        model.player.hooks.mayStart = { answers.isEmpty || answers.removeFirst() }
+        async let woken = model.answerPush()
+        try await model.carryOutRequests()
+        #expect(await woken)
+        #expect(await eventually { model.player.isPlaying })
+        #expect(answers.isEmpty)
+        #expect(model.player.queue.items.count == 2)
+        #expect(model.preferences.handledRequests == ["r1"])
+    }
+
     @Test func offersOlderMusicInsteadOfStartingIt() async throws {
         let server = try await FakeServer()
         server.update { $0.songSeconds = 8 }

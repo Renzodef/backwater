@@ -60,6 +60,9 @@ final class FakeServer: @unchecked Sendable {
         /// The queue that some device saved last.
         var savedQueue: (ids: [String], current: String, position: Int, client: String)?
         var bookmarkComments: [String] = []
+        var randomSongs = ["a11"]
+        /// Bookmarks that the app made, by song.
+        var savedBookmarks: [String: String] = [:]
     }
 
     private let listener: NWListener
@@ -98,6 +101,7 @@ final class FakeServer: @unchecked Sendable {
     /// The value of one parameter in every request so far.
     func asked(_ endpoint: String, _ name: String = "id") -> [String] { lock.withLock { (state.questions[endpoint] ?? []).compactMap { $0[name] } } }
     var lastHeaders: [String: String] { lock.withLock { state.lastHeaders } }
+    var savedBookmarks: [String: String] { lock.withLock { state.savedBookmarks } }
     func count(_ endpoint: String) -> Int { lock.withLock { state.requests[endpoint] ?? 0 } }
 
     private func serve(_ connection: NWConnection) {
@@ -209,7 +213,7 @@ final class FakeServer: @unchecked Sendable {
         case "search3":
             let found = ["11", "12", "21", "22"].filter { "song a\($0)".contains((query["query"] ?? "").lowercased()) }
             return json(["searchResult3": ["song": found.map { song("a" + $0) }]])
-        case "getRandomSongs": return json(["randomSongs": ["song": [song("a11")]]])
+        case "getRandomSongs": return json(["randomSongs": ["song": state.randomSongs.map { song($0) }]])
         case "getSimilarSongs":
             guard let songs = state.similarSongs else { return json(["status": "failed", "error": ["code": 0, "message": "Not implemented"]]) }
             return json(["similarSongs": ["song": songs.map { song($0, seconds: state.songSeconds) }]])
@@ -218,7 +222,11 @@ final class FakeServer: @unchecked Sendable {
             return json(["playQueue": ["entry": saved.ids.map { song($0, seconds: state.songSeconds) }, "current": saved.current, "position": saved.position,
                                        "username": "listener", "changed": Date().ISO8601Format(), "changedBy": saved.client]])
         case "getPlaylists": return json(["playlists": ["playlist": [Any]()]])
-        case "getBookmarks": return json(["bookmarks": ["bookmark": state.bookmarkComments.map { ["entry": song("a11"), "position": 0, "comment": $0] }]])
+        case "getBookmarks":
+            let bookmarks = state.bookmarkComments.map { ("a11", $0) } + state.savedBookmarks.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+            return json(["bookmarks": ["bookmark": bookmarks.map { ["entry": song($0.0), "position": 0, "comment": $0.1] }]])
+        case "createBookmark": update { $0.savedBookmarks[id] = query["comment"] }
+        case "deleteBookmark": update { $0.savedBookmarks[id] = nil }
         case "getSong": return json(["song": song(id, seconds: state.songSeconds)])
         case "star":
             update {

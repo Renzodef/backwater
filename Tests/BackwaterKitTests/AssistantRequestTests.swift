@@ -35,6 +35,28 @@ import Testing
         #expect(AssistantBox.requests(in: box("")) == [])
     }
 
+    @Test func knowsWhetherAServerWantsToSendNotifications() {
+        #expect(AssistantBox.push(in: box("")) == nil)
+        #expect(AssistantBox.push(in: ["Where I stopped", #"{"backwater":1,"push":"alert","requests":[]}"#]) == .alert)
+        #expect(AssistantBox.push(in: [#"{"backwater":1,"push":"silent","requests":[]}"#]) == .silent)
+        #expect(AssistantBox.push(in: [#"{"backwater":1,"push":"pigeon","requests":[]}"#]) == nil)
+        #expect(AssistantBox.requests(in: [#"{"backwater":1,"push":"pigeon","requests":[]}"#]) == [])
+    }
+
+    @Test func leavesTheAddressOfTheDevice() {
+        let address = PushAddress(device: "iphone", tag: "0A1B", token: Data([0x00, 0xAB, 0xFF]), environment: .production)
+        // `mcp/backwater_mcp.py` reads this, and knows it by how it begins.
+        #expect(address.comment == #"{"backwater-push":1,"device":"iphone","environment":"production","tag":"0A1B","token":"00abff"}"#)
+        let bookmarks = [SongBookmark(songID: "a", comment: "Where I stopped"),
+                         SongBookmark(songID: "b", comment: #"{"backwater":1,"push":"alert","requests":[]}"#),
+                         SongBookmark(songID: "c", comment: address.comment.replacingOccurrences(of: "0A1B", with: "FFFF")),
+                         SongBookmark(songID: "d", comment: address.comment)]
+        #expect(PushAddress.bookmark(of: "0A1B", in: bookmarks)?.songID == "d")
+        #expect(PushAddress.bookmark(of: "1111", in: bookmarks) == nil)
+        // It is no box of requests, so it gives no reason to look often.
+        #expect(AssistantBox.requests(in: [address.comment]) == nil)
+    }
+
     @Test func leavesWhatIsStillToDo() {
         let now = Date(timeIntervalSince1970: 1_798_390_000)
         func request(_ id: String, _ action: AssistantRequest.Action, ago: TimeInterval = 10, device: String? = "iphone") -> AssistantRequest {

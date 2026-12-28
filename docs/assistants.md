@@ -80,8 +80,60 @@ restrict,command="python3 -u backwater_mcp.py" ssh-ed25519 AAAA…
 
 ## Start Backwater when it is closed
 
-Without this step a closed Backwater waits until you open it. With it, "play this" works
-while the iPhone lies locked on the table. It needs iOS 27, because the Shortcuts app can
+Without this step a closed Backwater waits until you open it. With it, a notification wakes the app.
+There are two ways to send one, and only one of them is used at a time:
+
+- **[Through Apple](#notifications-through-apple)**, straight to Backwater. Apple accepts notifications only from
+  the team that signed the app, so this is for people who
+  [build Backwater themselves](development.md#notifications) with a paid developer account.
+- **[Through another app](#notifications-through-another-app)**, such as ntfy. This works with every
+  copy of Backwater, also the one from the App Store.
+
+Either way the notification only says that an assistant asked for music. The names of the music
+stay between your server and your devices.
+
+### Notifications through Apple
+
+1. In your [Apple Developer account](https://developer.apple.com/account/resources/authkeys/list), create a key for the
+   **Apple Push Notifications service**. TestFlight and the App Store need one for the production
+   environment, an app started from Xcode one for the sandbox. Download the `.p8` file and note the key ID and
+   your team ID.
+2. Put the file on the computer with the server, and let nobody else read it:
+
+   ```sh
+   chmod 600 ~/.config/backwater-mcp/AuthKey.p8
+   ```
+
+3. Tell the server about it:
+
+   ```sh
+   python3 mcp/backwater_mcp.py notify --apns-key ~/.config/backwater-mcp/AuthKey.p8 --key-id ABC123DEFG --team-id DEF123GHIJ
+   ```
+
+   It checks the key with Apple before it keeps anything. The file stays where it is. This needs `openssl`, and
+   a `curl` that speaks HTTP/2.
+4. Open Backwater on the iPhone or iPad once, and allow notifications. The app now leaves its push token
+   on your music server. A gate in front of your public address may not let it through, so do this at home.
+5. Run `python3 mcp/backwater_mcp.py notify` to send a notification as a trial.
+
+There are two styles, and `notify --style` changes between them:
+
+| Style | What happens |
+| --- | --- |
+| `alert` | The usual one. The notification can be seen, and wakes Backwater in the background too. A tap on it opens the app, and the music starts |
+| `silent` | Nothing can be seen. iOS decides when it passes these on, and holds them back when there are many |
+
+**iOS decides whether music may start.** Downloads begin in the background with both styles. Music is
+different: iOS can refuse to let an app begin to play that only a notification has woken. Backwater then leaves the
+request where it is and does not say that it plays. A tap on the notification starts the music. After
+someone closed Backwater in the app switcher, iOS does not wake it at all until it is opened again.
+
+To start the music without a tap, let the Shortcuts app answer the notification, as in step 3 of the next
+section, and choose **Backwater** as the app there. This needs the style `alert`.
+
+### Notifications through another app
+
+"Play this" then works while the iPhone lies locked on the table. It needs iOS 27, because the Shortcuts app can
 answer a notification since that version, and a free app that receives notifications. This
 example uses [ntfy](https://ntfy.sh), which is open source and needs no account.
 
@@ -97,13 +149,14 @@ In our trials the music began about ten seconds after the request, with Backwate
 iPhone locked. The notification makes no sound. On an older iOS there is no such automation, but
 a tap on the notification opens Backwater, and the music starts.
 
-The notification only says "Backwater: An assistant asked for music". The names of the music
-stay between your server and your devices. Whoever knows the name of the topic can send
+Whoever knows the name of the topic can send
 notifications to it, and all that does is make Backwater look at your own server.
 
 To use your own ntfy server or another service that accepts a `POST`, add `--url`. A service that
 wants a key can get it from `"notify": {"url": "…", "headers": {"Authorization": "…"}}` in the configuration
-file. `notify --off` ends it.
+file.
+
+`notify --off` ends both ways, and forgets the devices.
 
 On a Mac nothing has to be set up. When the server runs on the same Mac and the music
 is meant for it, the server opens Backwater.
@@ -137,8 +190,8 @@ server until Backwater looks:
 
 - **Backwater is open, or plays in the background or in the car.** It looks every few
   seconds, and the music starts almost at once.
-- **Backwater is closed, and you set up the notification above.** The automation starts it in the
-  background, and it does what was asked.
+- **Backwater is closed, and you set up a notification.** It wakes the app in the
+  background, and the app does what was asked, as far as iOS lets it.
 - **Backwater is closed without it.** A download starts the next time you open it. Music that you
   asked for in the last two minutes starts then too. Older music is offered above the search field,
   with the name of the assistant, and you decide. After a day it is forgotten.
@@ -150,6 +203,11 @@ alone. Backwater and the Navidrome website do not show it. An app with a page fo
 bookmarks would show one song there. Remove that bookmark to stop everything: Backwater
 then goes back to looking only now and then.
 
+With notifications through Apple there is one more bookmark for each device. It holds the push token, which is the
+address where Apple reaches that copy of Backwater. The app leaves it only when your server asks for one,
+writes it again when Apple gives it another token, and removes it when you sign out. The server
+removes it when Apple says that the app is gone. Nobody can use a token without your key.
+
 On the public demo server Backwater ignores requests, because everybody there shares one
 account.
 
@@ -160,8 +218,14 @@ account.
 - **"the iPhone was notified, but it has not confirmed the music yet"**: look whether the
   notification arrived. If it did, open the shortcut, and check under Details and Privacy that it may run while the
   iPhone is locked and may use Backwater.
+- **"has not said yet where Apple can reach it"**: open Backwater on that device once, at home. It has to be a
+  build with [push notifications](development.md#notifications).
+- **"Apple did not take the notification"**: `BadDeviceToken` or `DeviceTokenNotForTopic` means that the app was
+  signed by another team or under another name, which `--topic` sets. `InvalidProviderToken` means that the key, the key ID and
+  the team ID do not belong together.
 - **"not permitted"**: something in front of your server blocks the call. Playing
-  and downloading need `createBookmark` and `getBookmarks`.
+  and downloading need `createBookmark` and `getBookmarks`. Notifications through Apple need
+  `deleteBookmark` too.
 - **"does not keep bookmarks"**: the server accepts bookmarks but drops them. Someone who
   manages it has to turn them on for your account.
 - **An assistant chooses the wrong album**: ask it to search first and tell you what it found.

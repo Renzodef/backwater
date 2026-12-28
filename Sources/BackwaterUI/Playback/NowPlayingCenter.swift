@@ -213,9 +213,12 @@ enum AudioSessionBridge {
         #endif
     }
 
-    static func activate() {
+    @discardableResult
+    static func activate() -> Bool {
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        (try? AVAudioSession.sharedInstance().setActive(true)) != nil
+        #else
+        true
         #endif
     }
 }

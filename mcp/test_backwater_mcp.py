@@ -1,7 +1,9 @@
 """Run with: python3 -m unittest discover mcp"""
+import base64
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -106,6 +108,8 @@ class FakeHandler(BaseHTTPRequestHandler):
             return {"bookmarks": {"bookmark": list(server.bookmarks.values())}}
         if endpoint == "createBookmark" and server.keeps_bookmarks:
             server.bookmarks[identifier] = {"entry": {"id": identifier}, "position": int(first("position")), "comment": first("comment")}
+        if endpoint == "deleteBookmark":
+            server.bookmarks.pop(identifier, None)
         if endpoint == "getRandomSongs":
             return {"randomSongs": {"song": server.songs(["a11", "a12"])}}
         if endpoint == "getPlayQueue" and server.queue:
@@ -136,6 +140,35 @@ class FakePhoneHandler(BaseHTTPRequestHandler):
         self.send_response(self.server.status)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+
+class FakeApple(ThreadingHTTPServer):
+    """Answers like Apple's push service, for curl. Without encryption curl goes on with HTTP/1.1 when it is offered no more."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), FakeAppleHandler)
+        self.heard, self.reasons = [], {}
+        threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    url = property(lambda self: f"http://127.0.0.1:{self.server_port}")
+
+
+class FakeAppleHandler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        body, token = self.rfile.read(int(self.headers["Content-Length"])).decode(), self.path.rsplit("/", 1)[-1]
+        self.server.heard.append((self.path, {name.lower(): value for name, value in self.headers.items()}, body))
+        reasons = self.server.reasons.get(token) or ([(400, "BadDeviceToken")] if token == "0" * 64 else [])
+        status, reason = reasons.pop(0) if len(reasons) > 1 else reasons[0] if reasons else (200, None)
+        data = json.dumps({"reason": reason}).encode() if reason else b""
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
 
 class ServerTest(unittest.TestCase):
@@ -328,7 +361,7 @@ class ConnectionTests(ServerTest):
             mcp.Navidrome({**self.settings, "token": "0"}).playlists()
 
 
-class SettingsTests(ServerTest):
+class SettingsTest(ServerTest):
     def setUp(self):
         super().setUp()
         folder = tempfile.TemporaryDirectory()
@@ -342,6 +375,8 @@ class SettingsTests(ServerTest):
         with mock.patch.object(sys, "stdin", io.StringIO(password + "\n")), mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
             return mcp.main(["login", "--url", self.music.url + "/", "--user", "listener", "--password-stdin"])
 
+
+class SettingsTests(SettingsTest):
     def test_signing_in_keeps_no_password(self):
         self.assertEqual(self.sign_in(), 0)
         self.assertNotIn(PASSWORD, self.path.read_text())
@@ -414,6 +449,217 @@ class SettingsTests(ServerTest):
         answer = mcp.Protocol().answer({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "playlists"}})
         self.assertTrue(answer["result"]["isError"])
         self.assertIn("login", answer["result"]["content"][0]["text"])
+
+
+@unittest.skipUnless(shutil.which("curl") and shutil.which("openssl"), "needs curl and openssl")
+class PushTests(SettingsTest):
+    """Notifications through Apple, with a key made for the test."""
+
+    phone_token, pad_token = "ab" * 32, "cd" * 32
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.key, cls.public = Path(folder.name) / "AuthKey.p8", Path(folder.name) / "public.pem"
+        made = subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout"], capture_output=True, check=True).stdout
+        cls.key.touch(0o600)
+        cls.key.write_bytes(subprocess.run(["openssl", "pkcs8", "-topk8", "-nocrypt"], input=made, capture_output=True, check=True).stdout)
+        cls.public.write_bytes(subprocess.run(["openssl", "ec", "-pubout"], input=made, capture_output=True, check=True).stdout)
+
+    def setUp(self):
+        super().setUp()
+        self.apple, self.sandbox = FakeApple(), FakeApple()
+        for server in self.apple, self.sandbox:
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        hosts = mock.patch.object(mcp.ApplePush, "hosts", {"production": self.apple.url, "development": self.sandbox.url})
+        hosts.start()
+        self.addCleanup(hosts.stop)
+        self.sign_in()
+
+    def notify(self, *options):
+        with mock.patch("sys.stdout", io.StringIO()) as said, mock.patch("sys.stderr", io.StringIO()) as problems:
+            return mcp.main(["notify", *options]), said.getvalue() + problems.getvalue()
+
+    def set_up(self, *options):
+        return self.notify("--apns-key", str(self.key), "--key-id", "ABC123DEFG", "--team-id", "DEF123GHIJ", *options)
+
+    def register(self, song, device, token, environment="production", **more):
+        """What the app writes. `Sources/BackwaterKit/Assistant/PushAddress.swift` has the other half."""
+        comment = json.dumps({"backwater-push": 1, "device": device, "tag": "0A1B", "token": token, "environment": environment, **more}, separators=(",", ":"))
+        self.music.bookmarks[song] = {"entry": {"id": song}, "position": 0, "comment": comment}
+
+    def ask(self, tool="play", **arguments):
+        settings = mcp.load_settings()
+        server = mcp.Navidrome(settings)
+        tools = mcp.Tools(server, settings.get("notify"), mcp.push_service(settings, server))
+        tools.patience = tools.patience_after_call = 0.2
+        return tools.call(tool, {"music": ["album:a1"], **arguments}, "Harbor")
+
+    def box(self):
+        return next(json.loads(each["comment"]) for each in self.music.bookmarks.values() if each["comment"].startswith(mcp.BOX_START))
+
+    def sent(self, server=None):
+        return [each for each in (server or self.apple).heard if not each[0].endswith("0" * 64)]
+
+    def test_it_replaces_the_other_service(self):
+        phone = self.phone()
+        self.assertEqual(self.notify("--url", phone.url)[0], 0)
+        self.assertNotIn("push", self.box())
+        code, said = self.set_up()
+        self.assertEqual((code, "no device can be notified yet" in said), (0, True))
+        settings = mcp.load_settings()
+        self.assertNotIn("notify", settings)
+        self.assertEqual(settings["apns"], {"topic": "app.backwater.music", "style": "alert", "key_path": str(self.key), "key_id": "ABC123DEFG", "team_id": "DEF123GHIJ"})
+        self.assertEqual(self.box(), {"backwater": 1, "push": "alert", "requests": []})
+        self.assertEqual(self.path.with_name("apns-token.json").stat().st_mode & 0o777, 0o600)
+        # Signing in again keeps it, and so does going back to an address the other way round.
+        self.sign_in()
+        self.assertIn("apns", mcp.load_settings())
+        self.assertEqual(self.notify("--url", phone.url)[0], 0)
+        self.assertEqual(("apns" in mcp.load_settings(), "push" in self.box()), (False, False))
+
+    def test_it_wakes_the_device_without_naming_the_music(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        self.register("a22", "ipad", self.pad_token, "development")
+        self.assertIn("went to the iPhone and the iPad", self.notify()[1])
+        self.assertIn("the iPhone was notified", self.ask())
+        self.assertEqual((len(self.sent()), len(self.sent(self.sandbox))), (2, 1))
+        self.assertIn("the iPad was notified", self.ask("download", device="ipad"))
+        path, headers, body = self.sent()[-1]
+        self.assertEqual(path, "/3/device/" + self.phone_token)
+        self.assertEqual({name: headers["apns-" + name] for name in ("topic", "push-type", "priority", "collapse-id")},
+                         {"topic": "app.backwater.music", "push-type": "alert", "priority": "10", "collapse-id": "assistant"})
+        self.assertAlmostEqual(int(headers["apns-expiration"]), time.time() + 86_400, delta=60)
+        self.assertEqual(json.loads(body), {"aps": {"content-available": 1, "alert": {"title": "Backwater", "loc-key": "An assistant asked for music."}}})
+        self.assertNotRegex(json.dumps(headers) + body, "a1|Tides|Album|listener|Harbor")
+
+    def test_it_can_be_silent(self):
+        self.set_up("--style", "silent", "--topic", "org.example.music")
+        self.register("a21", "iphone", self.phone_token)
+        self.ask()
+        _, headers, body = self.sent()[-1]
+        self.assertEqual((headers["apns-push-type"], headers["apns-priority"], headers["apns-topic"]), ("background", "5", "org.example.music"))
+        self.assertEqual(json.loads(body), {"aps": {"content-available": 1}})
+        self.assertEqual(self.box()["push"], "silent")
+        self.notify("--style", "alert")
+        self.assertEqual((self.box()["push"], mcp.load_settings()["apns"]["topic"]), ("alert", "org.example.music"))
+
+    def test_the_signature_is_right_and_used_again(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        self.ask()
+        self.ask()
+        signatures = [headers["authorization"].split()[1] for _, headers, _ in self.sent()]
+        self.assertEqual(len(set(signatures)), 1)
+        text, _, signature = signatures[0].rpartition(".")
+        read = lambda part: base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))  # noqa: E731
+        header, claims = (json.loads(read(part)) for part in text.split("."))
+        self.assertEqual((header, claims["iss"]), ({"alg": "ES256", "kid": "ABC123DEFG"}, "DEF123GHIJ"))
+        self.assertAlmostEqual(claims["iat"], time.time(), delta=60)
+        numbers = [read(signature)[:32].lstrip(b"\0"), read(signature)[32:].lstrip(b"\0")]
+        numbers = [b"\0" + number if number[0] > 127 else number for number in numbers]
+        der = b"".join(b"\x02" + bytes([len(number)]) + number for number in numbers)
+        proof = self.path.with_name("signature")
+        proof.write_bytes(b"\x30" + bytes([len(der)]) + der)
+        subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(self.public), "-signature", str(proof)], input=text.encode(), capture_output=True, check=True)
+        # After three quarters of an hour, or when Apple says so, a new one is made.
+        with mock.patch.object(mcp.time, "time", return_value=time.time() + 46 * 60):
+            self.ask()
+        self.assertNotEqual(self.sent()[-1][1]["authorization"].split()[1], signatures[0])
+        self.apple.reasons[self.phone_token] = [(403, "ExpiredProviderToken"), (200, None)]
+        before = len(self.sent())
+        self.assertIn("was notified", self.ask())
+        self.assertEqual(len(self.sent()), before + 2)
+
+    def test_short_numbers_in_a_signature_are_filled_up(self):
+        self.assertEqual(mcp.raw_signature(bytes.fromhex("3008020200ff02020102")), bytes(31) + b"\xff" + bytes(30) + b"\x01\x02")
+
+    def test_secrets_stay_out_of_arguments(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        with mock.patch.object(mcp.subprocess, "run", wraps=subprocess.run) as run:
+            self.ask()
+        self.assertEqual([call.args[0] for call in run.call_args_list], [["curl", "-q", "--config", "-"]])
+
+    def test_a_device_that_is_gone_is_forgotten(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        self.apple.reasons[self.phone_token] = [(410, "Unregistered")]
+        self.assertIn("Open it there once", self.ask())
+        self.assertNotIn("a21", self.music.bookmarks)
+        self.assertEqual([each["do"] for each in self.requests()], ["play"])
+
+    def test_problems_leave_the_request_and_are_named(self):
+        self.set_up()
+        self.assertIn("has not said yet where Apple can reach it", self.ask())
+        self.register("a21", "iphone", self.phone_token)
+        self.apple.reasons[self.phone_token] = [(400, "DeviceTokenNotForTopic")]
+        answer = self.ask("download")
+        self.assertIn("Apple did not take the notification: DeviceTokenNotForTopic.", answer)
+        self.assertNotIn(self.phone_token, answer)
+        self.assertEqual([each["do"] for each in self.requests()], ["play", "download"])
+        with mock.patch.object(mcp.ApplePush, "hosts", {"production": "http://127.0.0.1:1", "development": "http://127.0.0.1:1"}):
+            self.assertIn("cannot be reached", self.ask())
+
+    def test_only_a_token_becomes_part_of_an_address(self):
+        self.set_up()
+        self.register("a21", "iphone", "../" + self.phone_token)
+        self.register("a22", "iphone", self.phone_token, "elsewhere")
+        self.register("a23", "iphone", self.phone_token.upper())
+        self.ask()
+        self.assertEqual(self.sent(), [])
+
+    def test_a_wrong_key_changes_nothing(self):
+        self.apple.reasons["0" * 64] = self.sandbox.reasons["0" * 64] = [(403, "InvalidProviderToken")]
+        code, said = self.set_up()
+        self.assertEqual((code, "InvalidProviderToken" in said), (1, True))
+        for options, words in [(("--apns-key", str(self.key)), "--key-id and --team-id"), (("--key-id", "ABC123DEFG", "--url", "x.example"), "not both"),
+                               (("--apns-key", str(self.public), "--key-id", "ABC123DEFG", "--team-id", "DEF123GHIJ"), "chmod 600|not a key"),
+                               (("--apns-key", "/nowhere.p8", "--key-id", "ABC123DEFG", "--team-id", "DEF123GHIJ"), "is not at"),
+                               (("--apns-key", str(self.key), "--key-id", "short", "--team-id", "DEF123GHIJ"), "key_id")]:
+            code, said = self.notify(*options)
+            self.assertEqual(code, 1)
+            self.assertRegex(said, words)
+        self.assertEqual(("apns" in mcp.load_settings(), "push" in self.box()), (False, False))
+
+    def test_a_key_that_others_can_read_is_refused(self):
+        self.key.chmod(0o644)
+        self.addCleanup(self.key.chmod, 0o600)
+        self.assertIn("chmod 600", self.set_up()[1])
+
+    def test_a_key_for_apps_from_xcode_says_so(self):
+        self.apple.reasons["0" * 64] = [(403, "BadEnvironmentKeyInToken")]
+        code, said = self.set_up()
+        self.assertEqual((code, "only for apps that were started from Xcode" in said), (0, True))
+
+    def test_broken_settings_stop_nothing_else(self):
+        self.set_up()
+        settings = mcp.load_settings()
+        del settings["apns"]["team_id"]
+        mcp.save_settings(settings)
+        self.assertIn("\"team_id\" of the push service is missing", self.ask())
+        self.assertEqual([each["do"] for each in self.requests()], ["play"])
+
+    def test_off_forgets_the_devices(self):
+        self.set_up()
+        self.register("a21", "iphone", self.phone_token)
+        self.assertEqual(self.notify("--off")[0], 0)
+        self.assertNotIn("apns", mcp.load_settings())
+        self.assertFalse(self.path.with_name("apns-token.json").exists())
+        self.assertNotIn("a21", self.music.bookmarks)
+        self.assertIn("a11", self.music.bookmarks)
+        self.assertEqual(self.box(), {"backwater": 1, "requests": []})
+        before = len(self.sent())
+        self.assertNotIn("notified", self.ask())
+        self.assertEqual(len(self.sent()), before)
+
+    def test_a_server_without_push_keeps_the_wish_of_the_other(self):
+        self.set_up()
+        self.call("download", music=["album:a2"])
+        self.assertEqual((self.box()["push"], len(self.box()["requests"])), ("alert", 1))
 
 
 class ProtocolTests(ServerTest):

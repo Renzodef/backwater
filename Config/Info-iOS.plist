@@ -75,6 +75,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>remote-notification</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict>
@@ -94,6 +95,8 @@
 	</array>
 	<key>BackwaterSharedGroup</key>
 	<string>$(AppIdentifierPrefix)app.backwater.shared</string>
+	<key>BackwaterPush</key>
+	<string>$(BACKWATER_PUSH)</string>
 	<key>BackwaterUsesSiri</key>
 	<string>$(BACKWATER_SIRI)</string>
 	<key>NSSiriUsageDescription</key>

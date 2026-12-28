@@ -3,7 +3,8 @@
 
 An MCP server in one file, with nothing to install. It talks to Navidrome. What is meant for a phone waits in the
 comment of a bookmark, which is private to the account and which Backwater reads while it is open or playing.
-A notification can start it when it is closed. It goes to an address of your choice and never names the music.
+A notification can wake it when it is closed. It goes through Apple's push service, or to an address of your
+choice, and never names the music.
 
     backwater_mcp.py login --url https://music.example.org --user me
     backwater_mcp.py notify               # optional, for the closed app
@@ -13,11 +14,13 @@ A notification can start it when it is closed. It goes to an address of your cho
 from __future__ import annotations
 
 import argparse
+import base64
 import getpass
 import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import stat
 import subprocess
@@ -30,14 +33,17 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SERVER_INFO = {"name": "backwater", "title": "Backwater", "version": VERSION}
 MODERN = "2026-07-28"
 LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 META = "io.modelcontextprotocol/"
 
+APP_ID = "app.backwater.music"
 BOX_START = '{"backwater"'
 BOX_LIMIT = 4000
+PUSH_START = '{"backwater-push"'
+PUSH_STYLES = ["alert", "silent"]
 LIFETIMES = {"play": 86_400, "download": 14 * 86_400, "refresh": 3_600}
 DEVICES = ["iphone", "ipad", "mac"]
 DEVICE_NAMES = {"iphone": "iPhone", "ipad": "iPad", "mac": "Mac"}
@@ -75,11 +81,9 @@ def address(text: str) -> str:
 def load_settings() -> dict:
     path = settings_path()
     try:
-        mode = path.stat().st_mode
+        check_private(path)
     except OSError:
         raise Failure(f"Not signed in yet. Run: python3 {Path(__file__).name} login --url ADDRESS --user NAME") from None
-    if os.name == "posix" and mode & (stat.S_IRWXG | stat.S_IRWXO):
-        raise Failure(f"Other users can read {path}. Run: chmod 600 {path}")
     try:
         settings = json.loads(path.read_text("utf-8"))
         assert settings["urls"] and settings["user"] and settings["salt"] and settings["token"]
@@ -88,13 +92,22 @@ def load_settings() -> dict:
     return settings
 
 
+def check_private(path: Path) -> None:
+    mode = path.stat().st_mode
+    if os.name == "posix" and mode & (stat.S_IRWXG | stat.S_IRWXO):
+        raise Failure(f"Other users can read {path}. Run: chmod 600 {path}")
+
+
 def save_settings(settings: dict) -> Path:
-    path = settings_path()
+    return save_private(settings_path(), settings)
+
+
+def save_private(path: Path, contents: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     draft = path.with_name(path.name + ".new")
     draft.unlink(missing_ok=True)
     with os.fdopen(os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as file:
-        json.dump(settings, file, indent=2)
+        json.dump(contents, file, indent=2)
         file.write("\n")
     os.replace(draft, path)
     return path
@@ -243,10 +256,15 @@ def split(reference) -> tuple[str, str]:
 
 
 class RequestBox:
-    """A bookmark of the account. Its comment holds what the app still has to do."""
+    """A bookmark of the account. Its comment holds what the app still has to do.
 
-    def __init__(self, server: Navidrome):
+    With `push`, which is "alert" or "silent", it also asks the app to say where Apple can reach the device. Each device
+    answers in a bookmark of its own, so the app and this server never write over each other.
+    """
+
+    def __init__(self, server: Navidrome, push: str | None = None):
         self.server = server
+        self.push = push
         self._lock = threading.Lock()
 
     def _bookmarks(self) -> list[dict]:
@@ -268,20 +286,26 @@ class RequestBox:
             raise Failure("The library has no song that could carry the requests.")
         return free
 
-    def _write(self, song: str, requests: list[dict]) -> None:
-        comment = json.dumps({"backwater": 1, "requests": requests}, ensure_ascii=False, separators=(",", ":"))
+    def _write(self, bookmarks: list[dict], requests: list[dict], push: str | None = None) -> None:
+        # A server on another computer may use the same box without knowing about push.
+        push = push or self.push or self._contents(self._find(bookmarks)).get("push")
+        contents = {"backwater": 1, **({"push": push} if push in PUSH_STYLES else {}), "requests": requests}
+        song, comment = self._song(bookmarks), json.dumps(contents, ensure_ascii=False, separators=(",", ":"))
         self.server.change("createBookmark", ("id", song), ("position", 0), ("comment", comment))
         # A server can be set up to accept a bookmark and drop it.
         if (self._find(self._bookmarks()) or {}).get("comment") != comment:
             raise Failure("The music server does not keep bookmarks, and requests for the app wait in one.")
 
     @staticmethod
-    def _read(box: dict | None, now: float) -> list[dict]:
+    def _contents(bookmark: dict | None) -> dict:
         try:
-            requests = json.loads((box or {}).get("comment", ""))["requests"]
-        except (ValueError, KeyError, TypeError):
-            return []
-        return [request for request in as_list(requests)
+            contents = json.loads((bookmark or {}).get("comment", ""))
+        except (ValueError, TypeError):
+            return {}
+        return contents if isinstance(contents, dict) else {}
+
+    def _read(self, box: dict | None, now: float) -> list[dict]:
+        return [request for request in as_list(self._contents(box).get("requests"))
                 if isinstance(request, dict) and now - request.get("at", 0) < LIFETIMES.get(request.get("do"), 0)]
 
     def prepare(self) -> None:
@@ -289,7 +313,7 @@ class RequestBox:
         with self._lock:
             bookmarks = self._bookmarks()
             if self._find(bookmarks) is None:
-                self._write(self._song(bookmarks), [])
+                self._write(bookmarks, [])
 
     def waiting(self) -> list[dict]:
         with self._lock:
@@ -310,7 +334,35 @@ class RequestBox:
             requests.append({"id": secrets.token_hex(4), "at": now, **request})
             while len(requests) > 1 and len(json.dumps(requests, ensure_ascii=False)) > BOX_LIMIT:
                 requests.pop(0)
-            self._write(self._song(bookmarks), requests)
+            self._write(bookmarks, requests)
+
+    # Where Apple can reach the devices
+
+    def set_push(self, style: str) -> None:
+        """Asks the app for notifications in this style, or ends them. "off" also forgets the devices."""
+        with self._lock:
+            self.server.prefer_first_address()
+            bookmarks = self._bookmarks()
+            self.push = None if style == "off" else style
+            self._write(bookmarks, self._read(self._find(bookmarks), time.time()), style)
+            if style == "off":
+                for bookmark in bookmarks:
+                    if str(bookmark.get("comment", "")).startswith(PUSH_START):
+                        self.server.change("deleteBookmark", ("id", bookmark["entry"]["id"]))
+
+    def devices(self) -> list[dict]:
+        """What the devices said about themselves. A token becomes part of an address, so nothing else is let through."""
+        found = []
+        for bookmark in self._bookmarks():
+            if str(bookmark.get("comment", "")).startswith(PUSH_START):
+                device = self._contents(bookmark)
+                if (device.get("device") in DEVICES and device.get("environment") in ApplePush.hosts
+                        and re.fullmatch(r"[0-9a-f]{64,200}", str(device.get("token")))):
+                    found.append({**device, "song": bookmark["entry"]["id"]})
+        return found
+
+    def forget(self, device: dict) -> None:
+        self.server.change("deleteBookmark", ("id", device["song"]))
 
 
 # --- A closed app -------------------------------------------------------------------------------------------
@@ -330,6 +382,154 @@ def send_notification(target: dict) -> None:
         # Whoever knows the whole address can send notifications too, so only the server is named.
         reason = f"error {error.code}" if isinstance(error, urllib.error.HTTPError) else "no answer"
         raise Failure(f"{urllib.parse.urlsplit(target['url']).netloc} did not take the notification: {reason}.") from None
+
+
+class ApplePush:
+    """Wakes Backwater through Apple's push service, with the key of the team that signed the app.
+
+    Apple takes HTTP/2 only, which Python does not speak, so curl sends the notification and openssl signs for it.
+    """
+
+    hosts = {"production": "https://api.push.apple.com", "development": "https://api.sandbox.push.apple.com"}
+    #: Apple refuses a signature after an hour, and a new one more often than every 20 minutes.
+    signature_age = 45 * 60
+    rules = {"key_id": r"[A-Z0-9]{10}", "team_id": r"[A-Z0-9]{10}", "topic": r"[A-Za-z0-9.-]{3,155}", "style": "|".join(PUSH_STYLES), "key_path": r"[^\0]+"}
+
+    def __init__(self, settings: dict, box: RequestBox):
+        self.settings = settings
+        self.box = box
+
+    def _validate(self) -> None:
+        for name, rule in self.rules.items():
+            if not re.fullmatch(rule, str(self.settings.get(name) or "")):
+                raise Failure(f"\"{name}\" of the push service is missing or wrong. Run notify again.")
+
+    def call(self, kinds: list[str]) -> list[str]:
+        """Wakes every device of these kinds, and gives the kinds that Apple took a notification for."""
+        self._validate()
+        reached, problem = [], None
+        for device in self.box.devices():
+            if device["device"] in kinds:
+                try:
+                    if self._send(device):
+                        reached.append(device["device"])
+                except Failure as error:
+                    problem = error
+        if problem and not reached:
+            raise problem
+        return sorted(set(reached), key=DEVICES.index)
+
+    def check(self) -> list[str]:
+        """Which of Apple's two services accept the key. All they may complain about is the device, which does not exist."""
+        self._validate()
+        accepted, reason = [], ""
+        signature = self.signature(renew=True)
+        for environment in self.hosts:
+            _, reason = self._post({"environment": environment, "token": "0" * 64}, signature)
+            if reason == "BadDeviceToken":
+                accepted.append(environment)
+        if not accepted:
+            raise Failure(f"Apple does not accept this key: {reason or 'no reason given'}. Look whether the key ID and the team ID belong to it.")
+        return accepted
+
+    def _send(self, device: dict) -> bool:
+        status, reason = self._post(device, self.signature())
+        if reason == "ExpiredProviderToken":
+            status, reason = self._post(device, self.signature(renew=True))
+        if status == 410:
+            # Backwater was removed there. If it comes back, it leaves a new address.
+            self.box.forget(device)
+            return False
+        if status != 200:
+            raise Failure(f"Apple did not take the notification: {reason or f'error {status}'}.")
+        return True
+
+    def _post(self, device: dict, signature: str) -> tuple[int, str]:
+        is_silent = self.settings["style"] == "silent"
+        # The app has the text in the language of the device. It says only that something waits.
+        aps = {"content-available": 1, **({} if is_silent else {"alert": {"title": "Backwater", "loc-key": "An assistant asked for music."}})}
+        headers = {"authorization": f"bearer {signature}", "content-type": "application/json", "user-agent": f"Backwater-MCP/{VERSION}",
+                   "apns-topic": self.settings["topic"], "apns-push-type": "background" if is_silent else "alert",
+                   "apns-priority": 5 if is_silent else 10, "apns-expiration": int(time.time()) + LIFETIMES["play"], "apns-collapse-id": "assistant"}
+        options = [("url", f"{self.hosts[device['environment']]}/3/device/{device['token']}"), ("data-binary", json.dumps({"aps": aps})),
+                   *(("header", f"{name}: {value}") for name, value in headers.items())]
+        # Everybody on the computer can see the arguments of a program, so all of this goes through standard input.
+        lines = ["http2", "silent", "max-time = 15", 'write-out = "\\n%{http_code}"']
+        for name, value in options:
+            quoted = value.replace("\\", "\\\\").replace('"', '\\"')
+            lines.append(f'{name} = "{quoted}"')
+        result = run(["curl", "-q", "--config", "-"], "\n".join(lines).encode())
+        body, _, status = result.stdout.decode("utf-8", "replace").rpartition("\n")
+        if result.returncode or not status.isdigit():
+            raise Failure("curl on this computer cannot speak HTTP/2, which Apple asks for." if result.returncode in (2, 4)
+                          else "Apple's push service cannot be reached.")
+        try:
+            return int(status), clean(json.loads(body)["reason"])[:80]
+        except (ValueError, KeyError, TypeError):
+            return int(status), ""
+
+    # Signing
+
+    def signature(self, renew: bool = False) -> str:
+        """A web token that says who sends. It is kept in a file, because every assistant starts a server of its own."""
+        path, now = settings_path().with_name("apns-token.json"), int(time.time())
+        owner = {name: self.settings[name] for name in ("key_id", "team_id", "key_path")}
+        try:
+            check_private(path)
+            kept = json.loads(path.read_text("utf-8"))
+            if not renew and kept["owner"] == owner and 0 <= now - kept["made"] < self.signature_age:
+                return kept["token"]
+        except (OSError, ValueError, KeyError, TypeError, Failure):
+            pass
+        text = b".".join(web64(json.dumps(part, separators=(",", ":")).encode())
+                         for part in ({"alg": "ES256", "kid": owner["key_id"]}, {"iss": owner["team_id"], "iat": now}))
+        token = (text + b"." + web64(self._sign(text))).decode()
+        try:
+            save_private(path, {"owner": owner, "made": now, "token": token})
+        except OSError:
+            # It works without the file too, only less politely.
+            pass
+        return token
+
+    def _sign(self, text: bytes) -> bytes:
+        path = Path(self.settings["key_path"]).expanduser()
+        try:
+            check_private(path)
+        except OSError:
+            raise Failure(f"The key of the push service is not at {path}.") from None
+        result = run(["openssl", "dgst", "-sha256", "-sign", str(path)], text)
+        try:
+            assert result.returncode == 0
+            return raw_signature(result.stdout)
+        except (AssertionError, IndexError, OverflowError):
+            raise Failure(f"{path} is not a key for the push service.") from None
+
+
+def run(command: list[str], text: bytes) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(command, input=text, capture_output=True, timeout=20)
+    except FileNotFoundError:
+        raise Failure(f"{command[0]} is missing on this computer. The push service needs it.") from None
+    except (OSError, subprocess.TimeoutExpired):
+        raise Failure(f"{command[0]} did not finish.") from None
+
+
+def web64(data: bytes) -> bytes:
+    return base64.urlsafe_b64encode(data).rstrip(b"=")
+
+
+def raw_signature(der: bytes) -> bytes:
+    """openssl writes the two numbers of a signature as a structure with lengths. A web token has them side by side."""
+    assert der[0] == 0x30 and der[1] < 0x80
+    first = der[4:4 + der[3]]
+    second = der[6 + der[3]:6 + der[3] + der[5 + der[3]]]
+    assert der[2] == der[4 + der[3]] == 0x02
+    return b"".join(int.from_bytes(number, "big").to_bytes(32, "big") for number in (first, second))
+
+
+def push_service(settings: dict, server: Navidrome) -> ApplePush | None:
+    push = settings.get("apns")
+    return ApplePush(push, RequestBox(server, push.get("style"))) if push else None
 
 
 # --- Tools --------------------------------------------------------------------------------------------------
@@ -388,10 +588,11 @@ class Tools:
     #: A closed app has to start first.
     patience_after_call = 25.0
 
-    def __init__(self, server: Navidrome, notify: dict | None = None):
+    def __init__(self, server: Navidrome, notify: dict | None = None, push: ApplePush | None = None):
         self.server = server
         self.notify = notify
-        self.box = RequestBox(server)
+        self.push = push
+        self.box = push.box if push else RequestBox(server)
 
     def call(self, name: str, arguments: dict, caller: str | None) -> str:
         definition = next(tool for tool in TOOLS if tool["name"] == name)
@@ -540,6 +741,10 @@ class Tools:
             app = next((app for app in APPS if app.exists()), None) if sys.platform == "darwin" else None
             if app and subprocess.run(["open", str(app)], capture_output=True, timeout=20).returncode == 0:
                 return "Backwater was opened on this Mac"
+        elif self.push:
+            if not self.push.call([device]):
+                raise Failure(f"Backwater on the {DEVICE_NAMES[device]} has not said yet where Apple can reach it. Open it there once.")
+            return f"the {DEVICE_NAMES[device]} was notified"
         elif self.notify:
             send_notification(self.notify)
             return f"the {DEVICE_NAMES[device]} was notified"
@@ -664,7 +869,8 @@ class Protocol:
         with self._lock:
             if self._tools is None:
                 settings = load_settings()
-                self._tools = Tools(Navidrome(settings), settings.get("notify"))
+                server = Navidrome(settings)
+                self._tools = Tools(server, settings.get("notify"), push_service(settings, server))
             return self._tools
 
     def answer(self, message) -> dict | None:
@@ -872,11 +1078,11 @@ def sign_in(options) -> None:
         former = load_settings()
     except Failure:
         former = {}
-    settings.update({name: former[name] for name in ("headers", "http_key", "notify") if name in former})
+    settings.update({name: former[name] for name in ("headers", "http_key", "notify", "apns") if name in former})
     server = Navidrome(settings)
     server.ask("ping")
     try:
-        RequestBox(server).prepare()
+        RequestBox(server, (settings.get("apns") or {}).get("style")).prepare()
     except Failure as error:
         print(f"Playing and downloading will not work yet. {error}", file=sys.stderr)
     print(f"Signed in as {options.user}. Saved in {save_settings(settings)}")
@@ -885,9 +1091,16 @@ def sign_in(options) -> None:
 def set_up_notifications(options) -> None:
     settings = load_settings()
     if options.off:
+        end_push(settings)
         settings.pop("notify", None)
         save_settings(settings)
         return print("Notifications are off.")
+    given = {name: value for name, value in (("key_path", options.apns_key), ("key_id", options.key_id), ("team_id", options.team_id),
+                                             ("topic", options.topic), ("style", options.style)) if value}
+    if options.url and given:
+        raise Failure("Notifications go either to an address or through Apple, not both.")
+    if given or (settings.get("apns") and not options.url):
+        return set_up_push(settings, given)
     target = dict(settings.get("notify") or {})
     if options.url:
         target = {"url": address(options.url)}
@@ -895,8 +1108,39 @@ def set_up_notifications(options) -> None:
         # Everybody who knows the name of a topic can read and write it, so it has to be hard to guess.
         target = {"url": f"https://ntfy.sh/backwater-{secrets.token_urlsafe(15)}"}
     send_notification(target)
+    end_push(settings)
     save_settings({**settings, "notify": target})
     print(f"A first notification went to {target['url']}. From now on every request to play or download sends one.")
+
+
+def set_up_push(settings: dict, given: dict) -> None:
+    if "key_path" in given:
+        given["key_path"] = str(Path(given["key_path"]).expanduser().absolute())
+    push = {"topic": APP_ID, "style": PUSH_STYLES[0], **(settings.get("apns") or {}), **given}
+    missing = [option for name, option in (("key_path", "--apns-key"), ("key_id", "--key-id"), ("team_id", "--team-id")) if not push.get(name)]
+    if missing:
+        raise Failure(f"Apple's push service also needs {' and '.join(missing)}.")
+    service = push_service({"apns": push}, Navidrome(settings))
+    environments = service.check()
+    reached = service.call(DEVICES)
+    service.box.set_push(push["style"])
+    settings.pop("notify", None)
+    save_settings({**settings, "apns": push})
+    print((f"A first notification went to the {' and the '.join(DEVICE_NAMES[kind] for kind in reached)}. " if reached else
+           "Saved, but no device can be notified yet. Open Backwater on it once, where it reaches the server without a gate that blocks bookmarks. ")
+          + "From now on every request to play or download sends one.")
+    if "production" not in environments:
+        print("Apple accepts this key only for apps that were started from Xcode, not from TestFlight or the App Store.", file=sys.stderr)
+
+
+def end_push(settings: dict) -> None:
+    if not settings.pop("apns", None):
+        return
+    settings_path().with_name("apns-token.json").unlink(missing_ok=True)
+    try:
+        RequestBox(Navidrome(settings)).set_push("off")
+    except Failure as error:
+        print(f"The devices are still noted on the music server. {error}", file=sys.stderr)
 
 
 def serve_http(options) -> None:
@@ -919,8 +1163,13 @@ def main(arguments: list[str] | None = None) -> int:
     login.add_argument("--user", required=True)
     login.add_argument("--device", choices=DEVICES, default="iphone", help="where music plays when nothing else is said")
     login.add_argument("--password-stdin", action="store_true", help="read the password from standard input")
-    notify = commands.add_parser("notify", help="send a notification with every request, so an automation can start the closed app")
-    notify.add_argument("--url", help="where to send it, for example your own ntfy server; without it a new topic on ntfy.sh is used")
+    notify = commands.add_parser("notify", help="send a notification with every request, which wakes the closed app; without options it sends one to try it")
+    notify.add_argument("--apns-key", metavar="FILE", help="send it through Apple with this .p8 key, which has to belong to the team that signed the app")
+    notify.add_argument("--key-id", help="the ID of that key")
+    notify.add_argument("--team-id", help="the ID of the team")
+    notify.add_argument("--topic", help=f"the bundle ID of the app, if it is not {APP_ID}")
+    notify.add_argument("--style", choices=PUSH_STYLES, help="show a short text, which is usual, or nothing at all")
+    notify.add_argument("--url", help="send it to this address instead, for example your own ntfy server; without any option a new topic on ntfy.sh is used")
     notify.add_argument("--off", action="store_true", help="send no more notifications")
     http = commands.add_parser("http", help="answer over HTTP instead of standard input")
     http.add_argument("--host", default="127.0.0.1")

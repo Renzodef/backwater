@@ -122,6 +122,7 @@ def main():
             "BACKWATER_FEATURE_FLAGS": "CARPLAY_LYRICS",
             "BACKWATER_IOS_ENTITLEMENTS": '"Config/Backwater-iOS.entitlements"',
             "BACKWATER_SIRI": "NO",
+            "BACKWATER_PUSH": "development" if config == "Debug" else "production",
             "BACKWATER_BUNDLE_ID": BUNDLE_ID,
             "BACKWATER_SIGN_STYLE": "Automatic",
             "BACKWATER_SIGN_IDENTITY": '"Apple Development"',

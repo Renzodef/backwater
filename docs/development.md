@@ -93,8 +93,9 @@ it to all four catalogues and to `CFBundleLocalizations` in the `Info.plist` fil
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `BACKWATER_FEATURE_FLAGS` | `CARPLAY_LYRICS` | Compilation flags. Set it to nothing to leave the CarPlay lyrics screen out. |
-| `BACKWATER_IOS_ENTITLEMENTS` | `Config/Backwater-iOS.entitlements` | Use `Config/Backwater-iOS-CarPlay.entitlements` once Apple has granted the CarPlay audio entitlement. It includes Siri. |
+| `BACKWATER_IOS_ENTITLEMENTS` | `Config/Backwater-iOS.entitlements` | Use `Config/Backwater-iOS-CarPlay.entitlements` once Apple has granted the CarPlay audio entitlement. It includes Siri and push notifications. |
 | `BACKWATER_SIRI` | `NO` | `YES` when the app is signed with the Siri entitlement. Asking for Siri without it would end the app. |
+| `BACKWATER_PUSH` | `development` or `production` | Which of Apple's push services the app is signed for. Debug builds use the first one, release builds the second. Only `Config/Backwater-iOS-CarPlay.entitlements` asks for push |
 | `BACKWATER_SIGN_STYLE` | `Automatic` | `Manual` for a distribution build signed with a provisioning profile. |
 | `BACKWATER_SIGN_IDENTITY` | `Apple Development` | The signing certificate, for example `Apple Distribution`. |
 | `BACKWATER_TEAM` | empty | Your Apple Developer team ID. |
@@ -120,6 +121,19 @@ Siri itself, in `Sources/BackwaterUI/Siri`, so there is no Intents extension.
 The watch asks the iPhone for the account each time it opens, and keeps it in its
 keychain. What plays on the iPhone travels as application context, which the system
 stores, so that never holds the token. Only an explicit sign-out empties the watch.
+
+## Notifications
+
+The [server for assistants](assistants.md#notifications-through-apple) can wake the closed app through Apple. This needs a paid
+account, the **Push Notifications** capability on your App ID, a provisioning profile made after you turned it on, and
+an entitlements file with `aps-environment`. `Config/Backwater-iOS-CarPlay.entitlements` has it. Without that entitlement
+the app gets no token, and everything else works.
+
+The app registers only after the server left a wish for it in its bookmark. `AppModel+Push.swift` does that, and
+`PushAddress.swift` in the kit describes what the app leaves in return. The Mac app takes no part.
+
+The simulator gets a real token and shows what `xcrun simctl push` sends. It does not wake the app with
+it, because it asks for the background mode `fetch`, which Backwater does not have.
 
 ## TestFlight
 
@@ -153,7 +167,7 @@ in `BACKWATER_SIGNING_CONFIG`:
 | `widget_profile`, `watch_profile` | The same for the widget and the watch app |
 | `bundle_id` | Optional. Default `app.backwater.music` |
 | `identity` | Optional. Default `Apple Distribution` |
-| `carplay` | Optional. Set it to `true` once Apple has granted the CarPlay audio entitlement and your profile includes it, together with Siri |
+| `carplay` | Optional. Set it to `true` once Apple has granted the CarPlay audio entitlement and your profile includes it, together with Siri and push notifications |
 | `beta_group_id` | Optional. A TestFlight group to add the build to. Not needed for a group that receives every build |
 
 The build number is the highest one on App Store Connect plus one, unless you

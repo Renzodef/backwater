@@ -66,7 +66,13 @@ public enum AssistantBox {
     public static let startsWithin: TimeInterval = 120
     public static let offeredWithin: TimeInterval = 86_400
 
+    /// How the server in the folder `mcp` wakes the closed app: with a short text, or without anybody noticing.
+    public enum PushStyle: String, Decodable, Sendable {
+        case alert, silent
+    }
+
     private struct Contents: Decodable {
+        var push: String?
         var requests: [Entry]
     }
 
@@ -81,7 +87,16 @@ public enum AssistantBox {
     public static func requests(in comments: [String]) -> [AssistantRequest]? {
         let boxes = comments.filter { $0.hasPrefix(#"{"backwater""#) }
         guard !boxes.isEmpty else { return nil }
-        return boxes.flatMap { (try? JSONDecoder().decode(Contents.self, from: Data($0.utf8)))?.requests.compactMap(\.request) ?? [] }
+        return boxes.flatMap { contents(of: $0)?.requests.compactMap(\.request) ?? [] }
+    }
+
+    /// Nil when the server does not send notifications through Apple, so there is no reason to give it a token.
+    public static func push(in comments: [String]) -> PushStyle? {
+        comments.lazy.filter { $0.hasPrefix(#"{"backwater""#) }.compactMap { contents(of: $0)?.push.flatMap(PushStyle.init) }.first
+    }
+
+    private static func contents(of box: String) -> Contents? {
+        try? JSONDecoder().decode(Contents.self, from: Data(box.utf8))
     }
 
     /// What is left to do on a device, oldest first. A wish to hear something now makes the earlier ones pointless.

@@ -72,6 +72,7 @@ public final class AppModel {
     /// True once an assistant has left requests on the server.
     @ObservationIgnored var hasAssistant = false
     @ObservationIgnored var bookmarkCount = 0
+    @ObservationIgnored var push = PushAccess()
     @ObservationIgnored var needsAnotherSync = false
     @ObservationIgnored var isKeepingPopularSongs = false
     @ObservationIgnored var lastSyncAttempt = Date.distantPast

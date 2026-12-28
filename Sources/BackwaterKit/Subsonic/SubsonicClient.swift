@@ -46,6 +46,17 @@ public enum StreamQuality: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// A place in a song that the server keeps for one account, with a note.
+public struct SongBookmark: Equatable, Sendable {
+    public var songID: String
+    public var comment: String
+
+    public init(songID: String, comment: String) {
+        self.songID = songID
+        self.comment = comment
+    }
+}
+
 public struct SubsonicClient: Sendable {
     public static let apiVersion = "1.16.1"
     public static let nativeSuffixes: Set<String> = ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "alac", "caf", "mp4"]
@@ -122,8 +133,8 @@ public struct SubsonicClient: Sendable {
         return envelope.response
     }
 
-    func body<Body: Decodable>(_ endpoint: String, _ query: [URLQueryItem] = [], as type: Body.Type) async throws -> Body {
-        guard let body = try await send(endpoint, query, as: type).body else { throw SubsonicError.notSubsonic }
+    func body<Body: Decodable>(_ endpoint: String, _ query: [URLQueryItem] = [], as type: Body.Type, timeout: TimeInterval = 30) async throws -> Body {
+        guard let body = try await send(endpoint, query, as: type, timeout: timeout).body else { throw SubsonicError.notSubsonic }
         return body
     }
 
@@ -295,8 +306,20 @@ public struct SubsonicClient: Sendable {
 
     // MARK: Bookmarks
 
-    public func bookmarkComments() async throws -> [String] {
-        try await body("getBookmarks", as: BookmarksBody.self).bookmarks.bookmark.map { $0.comment ?? "" }
+    public func bookmarks(timeout: TimeInterval = 30) async throws -> [SongBookmark] {
+        try await body("getBookmarks", as: BookmarksBody.self, timeout: timeout).bookmarks.bookmark
+            .map { SongBookmark(songID: $0.entry?.id ?? "", comment: $0.comment ?? "") }
+    }
+
+    /// A song has only one bookmark, so this replaces the one it had.
+    public func saveBookmark(songID: String, comment: String) async throws {
+        _ = try await send("createBookmark", [
+            URLQueryItem(name: "id", value: songID), URLQueryItem(name: "position", value: "0"), URLQueryItem(name: "comment", value: comment),
+        ])
+    }
+
+    public func deleteBookmark(songID: String) async throws {
+        _ = try await send("deleteBookmark", [URLQueryItem(name: "id", value: songID)])
     }
 
     // MARK: Media URLs

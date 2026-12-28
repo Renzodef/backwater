@@ -174,6 +174,8 @@ struct PlaylistBody: Decodable {
 
 struct BookmarksBody: Decodable {
     struct Bookmark: Decodable {
+        struct Entry: Decodable { var id: String }
+        var entry: Entry?
         var comment: String?
     }
     struct List: Decodable {

@@ -587,6 +587,24 @@
         }
       }
     },
+    "An assistant asked for music.": {
+      "comment": "The text of a notification. The server in the folder mcp names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An assistant asked for music."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un assistente ha chiesto della musica."
+          }
+        }
+      }
+    },
     "Another server": {
       "localizations": {
         "it": {
