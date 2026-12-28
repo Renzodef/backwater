@@ -127,7 +127,7 @@ There are two styles, and `notify --style` changes between them:
 
 **iOS decides when a download runs.** Both styles hand it to iOS without opening Backwater, and it goes on
 while Backwater is closed. iOS picks the moment for a download that begins this way, and can wait for Wi-Fi and a
-charger. Open Backwater and what has not begun yet starts at once.
+charger. Open Backwater and the download goes on at once.
 
 **iOS also decides whether music may start.** It can refuse to let an app begin to play that only a
 notification has woken. Backwater then leaves the request where it is and does not say that it plays. A tap on

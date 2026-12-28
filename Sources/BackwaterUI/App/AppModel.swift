@@ -192,6 +192,7 @@ public final class AppModel {
                                   isConverted: client.converts(song, quality: quality))
         }
         downloads.isInBackground = { [weak self] in self?.isInBackground == true }
+        downloads.isReady = { [weak self] in self.map { $0.phase != .launching } ?? true }
         downloads.onConversionRefused = { [weak self] in self?.useOriginals() }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
@@ -265,6 +266,7 @@ public final class AppModel {
         guard let last, let credentials = credentials(of: last) else {
             await open(last?.folder)
             phase = .signedOut
+            downloads.goOn()
             return
         }
         // A password that is gone, for example on a new device, makes a server of no use.
@@ -358,6 +360,7 @@ public final class AppModel {
                 if !wasReachable || switched {
                     player.sourcesChanged()
                     songsAhead.connectionReturned()
+                    downloads.connectionReturned()
                     await syncAgain()
                 }
                 return
@@ -374,8 +377,14 @@ public final class AppModel {
         scheduleConnectionRefresh()
     }
 
+    public func appWillLeave() {
+        guard phase == .ready else { return }
+        downloads.prepareForSleep()
+    }
+
     public func appEnteredBackground() {
         isInBackground = true
+        downloads.goOn()
     }
 
     // MARK: Playback shortcuts

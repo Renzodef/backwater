@@ -173,6 +173,7 @@ extension AppModelTesting {
     @Test func cancelsEverythingOnItsWay() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)
+        model.downloads.firstPause = 0.02
         server.update { $0.broken = ["stream", "download"] }
         await model.download(album: Album(id: "a2", name: "Album a2"))
         #expect(await eventually { model.downloads.failedSongs.map(\.id) == ["a21", "a22"] })
@@ -185,6 +186,69 @@ extension AppModelTesting {
         model.downloads.retryFailed()
         #expect(await eventually { model.downloads.index.count == 2 })
         #expect(Set(model.downloads.index.songs.keys) == ["a21", "a22"])
+    }
+
+    private func manySongs(_ count: Int) -> [Song] {
+        (0..<count).map { Song(id: "s\($0)", title: "Song \($0)", albumId: "a1", suffix: "wav") }
+    }
+
+    @Test func asksForAFewSongsAtATime() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        server.update { $0.delays = ["stream": 0.6, "download": 0.6] }
+        let songs = manySongs(18)
+        // Nothing can arrive before the first pause of this test.
+        downloads.download(songs)
+        #expect(downloads.arriving.map(\.id) == songs.map(\.id))
+        #expect(downloads.activeCount == 18)
+        #expect(downloads.workingCount == DownloadManager.limit)
+
+        model.appWillLeave()
+        model.appEnteredBackground()
+        #expect(downloads.workingCount == DownloadManager.backgroundLimit)
+        model.appBecameActive()
+        #expect(downloads.workingCount == DownloadManager.limit)
+        #expect(downloads.arriving.map(\.id) == songs.map(\.id))
+
+        // Stopping one makes room for the next.
+        downloads.cancel(songID: "s0")
+        #expect(downloads.workingCount == DownloadManager.limit)
+        server.update { $0.delays = [:] }
+        var most = 0
+        #expect(await eventually {
+            most = max(most, downloads.workingCount)
+            return downloads.index.count == 17
+        })
+        #expect(most <= DownloadManager.limit)
+        #expect(downloads.arriving.isEmpty)
+        #expect(downloads.failed.isEmpty)
+
+        downloads.download(Array(manySongs(30).suffix(10)))
+        downloads.cancelAll()
+        #expect(downloads.workingCount == 0)
+        #expect(downloads.activeCount == 0)
+    }
+
+    @Test(arguments: [true, false]) func waitsForAServerThatBrokeOff(isBehindAGate: Bool) async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        downloads.firstPause = 3
+        func set(isDown: Bool) { server.update { if isBehindAGate { $0.isGateAlone = isDown } else { $0.isDown = isDown } } }
+        set(isDown: true)
+        downloads.download(manySongs(18))
+        #expect(await eventually { downloads.workingCount == 0 })
+        // The first few broke off. The others were not even asked for.
+        let asked = Set(server.asked("stream") + server.asked("download")).filter { $0.hasPrefix("s") }
+        #expect(asked.count <= DownloadManager.limit)
+        #expect(downloads.failed.isEmpty)
+        #expect(downloads.arriving.count == 18)
+        set(isDown: false)
+        // By now the app may know that the server is away, and then it waits for its return.
+        await model.refreshConnection()
+        #expect(await eventually { downloads.index.count == 18 })
+        #expect(downloads.failed.isEmpty)
     }
 
     @Test func openingTheAppHurriesWhatBeganInTheBackground() async throws {

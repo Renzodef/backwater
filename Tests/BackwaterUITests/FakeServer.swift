@@ -50,6 +50,8 @@ final class FakeServer: @unchecked Sendable {
         var movedTo: String?
         /// The headers of the last request, in small letters.
         var lastHeaders: [String: String] = [:]
+        /// Like a gate whose server is down.
+        var isGateAlone = false
         /// Endpoints that drop the connection.
         var broken: Set<String> = []
         var requests: [String: Int] = [:]
@@ -138,6 +140,7 @@ final class FakeServer: @unchecked Sendable {
             if let gate = snapshot.gate, headers[gate.name.lowercased()] != gate.value { (type, body) = ("text/html", Data("<html>Sign in</html>".utf8)) }
             if let place = snapshot.movedTo { status = "302 Found\r\nLocation: \(place)\(target)" }
             if isRefused || (snapshot.isBusyConverting && endpoint == "stream" && query["format"] == "mp3") { (status, type, body) = ("429 Too Many Requests", "text/plain", Data()) }
+            if snapshot.isGateAlone { (status, type, body) = ("502 Bad Gateway", "text/html", Data("<html>Bad gateway</html>".utf8)) }
             let isPlain = endpoint == "stream" && snapshot.sendsWhileConverting
             if !isPlain, let range = lines.first(where: { $0.lowercased().hasPrefix("range: bytes=") })?.dropFirst(13).split(separator: "-"),
                let start = range.first.flatMap({ Int($0) }), start < body.count {

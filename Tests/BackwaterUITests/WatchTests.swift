@@ -66,6 +66,20 @@ import Testing
         #expect(await eventually { later.music.progress(of: album) == (2, 2) })
     }
 
+    @Test func asksForAFewSongsAtATime() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let model = await watch(try account(server))
+        await model.loadChoices()
+        let songs = (0..<30).map { Song(id: "s\($0)", title: "Song \($0)", albumId: "a1", suffix: "wav") }
+        model.music.keep(album, songs: songs)
+        #expect(model.music.running.count == WatchMusic.aheadLimit)
+        // The first few begin at once, the others one after another. Only the system keeps to that, and not in a test.
+        let spread = Double(WatchMusic.aheadLimit - WatchMusic.limit) * songs[0].downloadPace
+        #expect(abs(model.music.lastBegin.timeIntervalSinceNow - spread) < 5)
+        #expect(await eventually { model.music.missing.isEmpty })
+    }
+
     @Test func removingMusicFreesItsSpaceButNotWhatAnotherListNeeds() async throws {
         let server = try await FakeServer()
         defer { withExtendedLifetime(server) {} }

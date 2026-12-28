@@ -71,6 +71,9 @@ public struct BackwaterRootView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             model.appEnteredBackground()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            model.appWillLeave()
+        }
         #endif
     }
 }

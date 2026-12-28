@@ -54,7 +54,8 @@ public final class WatchMusic {
     @ObservationIgnored private var indexStore: JSONFileStore<DownloadIndex>
     @ObservationIgnored private var missingStore: JSONFileStore<[Song]>
     @ObservationIgnored private var transfers: Transfers!
-    @ObservationIgnored private var running: Set<String> = []
+    @ObservationIgnored private(set) var running: Set<String> = []
+    @ObservationIgnored private(set) var lastBegin = Date.distantPast
     @ObservationIgnored private var failures: [String: Int] = [:]
     @ObservationIgnored private var saving: Task<Void, Never>?
 
@@ -149,6 +150,7 @@ public final class WatchMusic {
         case .playlist(let playlist): index.unpinPlaylist(playlist.id)
         }
         clean()
+        resume()
     }
 
     func removeAll() {
@@ -174,12 +176,24 @@ public final class WatchMusic {
 
     // MARK: Transfers
 
-    /// Hands everything that is missing to the system, which works through it by itself.
+    /// Songs that are asked for at the same time. The session cannot see to that: over HTTP/2 every request
+    /// goes through one connection, so all of them would reach the server together.
+    static let limit = 6
+    /// While the app sleeps, nobody hands over the next song before all of these are done. So the system gets
+    /// more of them, which begin one after another.
+    static let aheadLimit = 24
+
+    /// Hands the next songs that are missing to the system, which goes on while the app sleeps.
     func resume() {
         for song in missing where !running.contains(song.id) && failures[song.id, default: 0] < 3 {
-            guard let url = source(song) else { return }
+            guard running.count < Self.aheadLimit, let url = source(song) else { return }
+            var begin: Date?
+            if running.count >= Self.limit {
+                lastBegin = max(lastBegin, Date()) + song.downloadPace
+                begin = lastBegin
+            }
             running.insert(song.id)
-            transfers.start(url, id: song.id)
+            transfers.start(url, id: song.id, notBefore: begin)
         }
     }
 
@@ -212,6 +226,7 @@ public final class WatchMusic {
         missing.removeAll { $0.id == id }
         index.add(DownloadedSong(song: song, fileName: name, bytes: Int64(bytes)))
         save()
+        resume()
     }
 
     func pretend(_ song: Song) {
@@ -261,9 +276,10 @@ private final class Transfers: NSObject, URLSessionDownloadDelegate, @unchecked 
         session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
     }
 
-    func start(_ url: URL, id: String) {
+    func start(_ url: URL, id: String, notBefore begin: Date?) {
         let task = session.downloadTask(with: ServerGate.request(for: url))
         task.taskDescription = id
+        task.earliestBeginDate = begin
         task.resume()
     }
 

@@ -16,6 +16,8 @@ struct DownloadJob: Codable, Sendable {
     var isConverted: Bool?
     /// It began while nobody had the app open, and then the system takes its time.
     var isUnhurried: Bool?
+    /// Its place in the line. Nil once it failed.
+    var place: Int?
 }
 
 public struct DownloadSource: Sendable {
@@ -28,6 +30,18 @@ public struct DownloadSource: Sendable {
 @MainActor
 @Observable
 public final class DownloadManager {
+    /// Songs that are asked for at the same time. The session cannot see to that: over HTTP/2 every request
+    /// goes through one connection, so hundreds would reach the server together.
+    static let limit = 3
+    /// The same while the app sleeps.
+    static let backgroundLimit = 12
+    /// While the app sleeps, nobody hands over the next song before all of these are done, and what it hands over
+    /// after that has to wait. So the system gets more of them, which begin one after another.
+    static let aheadLimit = 48
+    /// A song is given up when the connection broke this many times.
+    private static let attempts = 3
+    private static let longestPause: TimeInterval = 300
+
     public private(set) var index = DownloadIndex() { didSet { sortedLists = nil } }
     public private(set) var progress: [String: Double] = [:]
     public private(set) var failed: Set<String> = []
@@ -43,6 +57,10 @@ public final class DownloadManager {
     @ObservationIgnored public var unpinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var backgroundCompletion: (() -> Void)?
     @ObservationIgnored var isInBackground: () -> Bool = { false }
+    /// False while the app starts and does not know its server yet.
+    @ObservationIgnored var isReady: () -> Bool = { true }
+    /// How long the line stands still after a connection broke. Every further time doubles it.
+    @ObservationIgnored var firstPause: TimeInterval = 5
 
     /// The index as lists. Sorting them takes a while and the screens ask often, so they are kept until it changes.
     struct Lists {
@@ -78,7 +96,18 @@ public final class DownloadManager {
     @ObservationIgnored private var indexStore: JSONFileStore<DownloadIndex>
     @ObservationIgnored private var jobStore: JSONFileStore<[String: DownloadJob]>
     @ObservationIgnored private var jobs: [String: DownloadJob] = [:]
+    /// What the system is working on.
     @ObservationIgnored private var tasks: [String: URLSessionDownloadTask] = [:]
+    /// What comes after that, in order.
+    @ObservationIgnored private var waiting: [String] = []
+    @ObservationIgnored private var nextPlace = 1
+    /// Tasks that were stopped on purpose. What they still report is of no interest.
+    @ObservationIgnored private var dropped: Set<Int> = []
+    @ObservationIgnored private var breaks: [String: Int] = [:]
+    @ObservationIgnored private var pauses = 0
+    @ObservationIgnored private var pauseUntil = Date.distantPast
+    @ObservationIgnored private var pauseTask: Task<Void, Never>?
+    @ObservationIgnored private var hasToldAll = false
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private let sessionIdentifier: String?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -94,28 +123,40 @@ public final class DownloadManager {
     public func load() async {
         index = await indexStore.load() ?? DownloadIndex()
         jobs = await jobStore.load() ?? [:]
+        nextPlace = (jobs.values.compactMap(\.place).max() ?? 0) + 1
         let session = makeSession()
         // The older a task, the lower its number.
         let running = await session.allTasks.sorted { $0.taskIdentifier < $1.taskIdentifier }
         for task in running where task.state == .running || task.state == .suspended {
-            guard let id = task.taskDescription, let download = task as? URLSessionDownloadTask else { continue }
-            tasks[id] = download
-            progress[id] = progress[id] ?? 0
-            if let song = jobs[id]?.song, !arriving.contains(where: { $0.id == id }) { expect([song]) }
+            guard let id = task.taskDescription, let download = task as? URLSessionDownloadTask, tasks[id] == nil else { continue }
+            guard jobs[id] != nil else {
+                drop(download)
+                continue
+            }
+            // Earlier versions knew no places and handed over everything at once.
+            let isTooMuch = jobs[id]?.place == nil && tasks.count >= Self.limit && download.countOfBytesReceived == 0
+            if jobs[id]?.place == nil { jobs[id]?.place = takePlace() }
+            if isTooMuch { drop(download) } else { tasks[id] = download }
         }
-        for id in jobs.keys where tasks[id] == nil && !index.contains(id) {
-            failed.insert(id)
-        }
+        let line = jobs.values.filter { $0.place != nil && !index.contains($0.song.id) }.sorted { ($0.place ?? 0) < ($1.place ?? 0) }.map(\.song)
+        waiting = line.map(\.id).filter { tasks[$0] == nil }
+        for song in line { progress[song.id] = progress[song.id] ?? 0 }
+        expectNothing()
+        expect(line)
+        for (id, job) in jobs where job.place == nil && !index.contains(id) { failed.insert(id) }
+    }
+
+    private func takePlace() -> Int {
+        defer { nextPlace += 1 }
+        return nextPlace
     }
 
     /// Moves to the music of another server. What is still on its way starts again when its own server comes back.
     func open(_ place: AppPaths) async {
         if place != paths {
-            let running = tasks.values
-            tasks = [:]
+            dropAll()
             progress = [:]
             expectNothing()
-            running.forEach { $0.cancel() }
         }
         await saveTask?.value
         await saveJobsTask?.value
@@ -146,7 +187,7 @@ public final class DownloadManager {
         return created
     }
 
-    /// Downloads that are waiting start again, because the system keeps the rule they were created with.
+    /// What the system works on starts again, because it keeps the rule it was created with.
     @ObservationIgnored public var allowsCellular = false {
         didSet { if allowsCellular != oldValue, !tasks.isEmpty { restart() } }
     }
@@ -191,6 +232,8 @@ public final class DownloadManager {
     }
 
     public var activeCount: Int { progress.count }
+    /// How many the system is working on now.
+    var workingCount: Int { tasks.values.count { ($0.earliestBeginDate ?? .distantPast) <= Date() } }
 
     /// How far everything is that was asked for together.
     var overallProgress: Double {
@@ -224,28 +267,113 @@ public final class DownloadManager {
     // MARK: Commands
 
     public func download(_ songs: [Song]) {
-        let session = makeSession()
-        let isUnhurried = isInBackground()
-        var begun: [Song] = []
-        for song in songs where !index.contains(song.id) && tasks[song.id] == nil {
-            guard let request = requestBuilder(song) else {
+        var added: [Song] = []
+        for song in songs where !index.contains(song.id) && progress[song.id] == nil {
+            guard let source = requestBuilder(song) else {
                 failed.insert(song.id)
                 continue
             }
             failed.remove(song.id)
-            jobs[song.id] = DownloadJob(song: song, fileExtension: request.fileExtension, isConverted: request.isConverted,
-                                        isUnhurried: isUnhurried)
-            var urlRequest = ServerGate.request(for: request.url)
-            urlRequest.allowsCellularAccess = allowsCellular
-            let task = session.downloadTask(with: urlRequest)
-            task.taskDescription = song.id
-            tasks[song.id] = task
+            breaks[song.id] = nil
+            jobs[song.id] = DownloadJob(song: song, fileExtension: source.fileExtension, isConverted: source.isConverted, place: takePlace())
             progress[song.id] = 0
-            begun.append(song)
+            waiting.append(song.id)
+            added.append(song)
+        }
+        if !added.isEmpty { expect(added) }
+        handOver()
+        saveJobs()
+    }
+
+    /// Gives the system the next songs, but never more than a few that begin together.
+    private func handOver(beforeSleep: Bool = false) {
+        let sleeps = beforeSleep || isInBackground()
+        let now = Date()
+        // Asleep, the app cannot wait for the end of a pause. The system can.
+        guard pauseUntil <= now || sleeps else { return }
+        var last = max(now, pauseUntil, tasks.values.compactMap(\.earliestBeginDate).max() ?? now)
+        while tasks.count < (sleeps ? Self.aheadLimit : Self.limit), let id = waiting.first {
+            guard let song = jobs[id]?.song else {
+                waiting.removeFirst()
+                continue
+            }
+            guard let source = requestBuilder(song) else { return }
+            waiting.removeFirst()
+            jobs[id]?.fileExtension = source.fileExtension
+            jobs[id]?.isConverted = source.isConverted
+            jobs[id]?.isUnhurried = sleeps
+            var request = ServerGate.request(for: source.url)
+            request.allowsCellularAccess = allowsCellular
+            let task = makeSession().downloadTask(with: request)
+            task.taskDescription = id
+            if tasks.count >= Self.backgroundLimit {
+                last += song.downloadPace
+                task.earliestBeginDate = last
+            } else if pauseUntil > now {
+                task.earliestBeginDate = pauseUntil
+            }
+            tasks[id] = task
             task.resume()
         }
-        if !begun.isEmpty { expect(begun) }
+    }
+
+    /// There is no reason to wait any longer.
+    func connectionReturned() {
+        endPause()
+        goOn()
+    }
+
+    /// The app is about to leave the screen. What the system gets now need not wait until it suits the system.
+    func prepareForSleep() {
+        handOver(beforeSleep: true)
         saveJobs()
+    }
+
+    func goOn() {
+        handOver()
+        saveJobs()
+        if hasToldAll { endBackgroundWork() }
+    }
+
+    /// A server that just broke off gets time to recover.
+    private func pause() {
+        guard pauseUntil <= Date() else { return }
+        let length = min(firstPause * pow(2, Double(pauses)), Self.longestPause)
+        pauses += 1
+        pauseUntil = Date(timeIntervalSinceNow: length)
+        pauseTask?.cancel()
+        pauseTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(length + 0.01))
+            if !Task.isCancelled { self?.goOn() }
+        }
+    }
+
+    private func endPause() {
+        pauses = 0
+        pauseUntil = .distantPast
+        pauseTask?.cancel()
+    }
+
+    private func drop(_ task: URLSessionTask) {
+        dropped.insert(task.taskIdentifier)
+        task.cancel()
+    }
+
+    private func dropAll() {
+        tasks.values.forEach(drop)
+        tasks = [:]
+        waiting = []
+        breaks = [:]
+        endPause()
+    }
+
+    /// Back into the line, each at its own place.
+    private func putBack(_ ids: [String]) {
+        for id in ids {
+            if let task = tasks.removeValue(forKey: id) { drop(task) }
+            progress[id] = 0
+        }
+        waiting = Set(waiting + ids).sorted { (jobs[$0]?.place ?? 0) < (jobs[$1]?.place ?? 0) }
     }
 
     public func download(album: AlbumDetail) {
@@ -261,24 +389,36 @@ public final class DownloadManager {
         download(playlist.songs)
     }
 
-    public func cancel(songID: String) {
-        tasks[songID]?.cancel()
-        tasks[songID] = nil
-        progress[songID] = nil
-        jobs[songID] = nil
-        failed.remove(songID)
-        settle(songID, isCancelled: true)
+    public func cancel(songID: String) { cancel(songIDs: [songID]) }
+
+    func cancel(songIDs: [String]) {
+        forget(songIDs)
+        handOver()
         saveJobs()
     }
 
     /// Only what is on its way. What failed can still be tried again.
     func cancelAll() {
-        for song in arriving { cancel(songID: song.id) }
+        forget(arriving.map(\.id))
+        saveJobs()
+    }
+
+    private func forget(_ songIDs: [String]) {
+        let ids = Set(songIDs)
+        waiting.removeAll(where: ids.contains)
+        for id in ids {
+            if let task = tasks.removeValue(forKey: id) { drop(task) }
+            progress[id] = nil
+            jobs[id] = nil
+            breaks[id] = nil
+            failed.remove(id)
+            settle(id, isCancelled: true)
+        }
     }
 
     public func remove(songIDs: [String]) {
+        forget(songIDs)
         for id in songIDs {
-            cancel(songID: id)
             guard let entry = index.remove(songID: id) else { continue }
             try? FileManager.default.removeItem(at: paths.downloadFiles.appending(path: entry.fileName))
             if let cover = entry.song.coverArt, !index.songs.values.contains(where: { $0.song.coverArt == cover }) {
@@ -286,6 +426,8 @@ public final class DownloadManager {
             }
         }
         saveIndex()
+        handOver()
+        saveJobs()
     }
 
     public func remove(album: Album) {
@@ -315,29 +457,20 @@ public final class DownloadManager {
     func restart() {
         let known = Set(arriving.map(\.id))
         let songs = arriving + jobs.values.map(\.song).filter { !known.contains($0.id) }
-        tasks.values.forEach { $0.cancel() }
-        tasks.removeAll()
+        dropAll()
         progress.removeAll()
         expectNothing()
         download(songs)
     }
 
-    /// Whatever begins in the background waits until it suits the system, for example for a charger.
-    /// Once someone has the app open it need not, unless the first bytes are there already.
+    /// Whatever was handed over for the background begins late, or waits until it suits the system, for example for
+    /// a charger. Once someone has the app open it need not, unless the first bytes are there already.
     func hurry() {
-        let waiting = arriving.filter {
+        let idle = arriving.filter {
             jobs[$0.id]?.isUnhurried == true && progress[$0.id] == 0 && tasks[$0.id]?.countOfBytesReceived == 0
         }
-        guard let first = waiting.first, requestBuilder(first) != nil else { return }
-        for song in waiting {
-            tasks[song.id]?.cancel()
-            tasks[song.id] = nil
-            progress[song.id] = nil
-        }
-        let ids = Set(waiting.map(\.id))
-        arriving.removeAll { ids.contains($0.id) }
-        asked -= waiting.count
-        download(waiting)
+        if let first = idle.first, requestBuilder(first) != nil { putBack(idle.map(\.id)) }
+        connectionReturned()
     }
 
     func adoptTags(from songs: [Song]) {
@@ -349,8 +482,7 @@ public final class DownloadManager {
     }
 
     public func removeAll() {
-        tasks.values.forEach { $0.cancel() }
-        tasks.removeAll()
+        dropAll()
         for cover in index.coverIDs { unpinArtwork(cover) }
         index.removeAll()
         failed.removeAll()
@@ -363,7 +495,7 @@ public final class DownloadManager {
     }
 
     public func retryFailed() {
-        let songs = failed.compactMap { jobs[$0]?.song }
+        let songs = failedSongs
         failed.removeAll()
         download(songs)
     }
@@ -376,28 +508,43 @@ public final class DownloadManager {
     }
 
     fileprivate func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?, isRefused: Bool) {
-        if let current = tasks[songID], current.taskIdentifier != taskIdentifier {
+        let isDropped = dropped.remove(taskIdentifier) != nil
+        guard !isDropped, let job = jobs[songID] else {
             if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
             return
         }
-        tasks[songID] = nil
-        progress[songID] = nil
-        settle(songID)
-        guard let job = jobs[songID] else {
-            if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
-            return
+        if let current = tasks.removeValue(forKey: songID), current.taskIdentifier != taskIdentifier {
+            // An earlier task was done while the app slept, so the song need not come twice.
+            guard temporaryFile != nil else {
+                tasks[songID] = current
+                return
+            }
+            drop(current)
         }
+        // While the system still tells what happened, the next in line may be done already.
+        defer { if backgroundCompletion == nil { goOn() } }
         guard let temporaryFile, error == nil else {
             if isRefused, job.isConverted == true {
                 onConversionRefused()
                 if let source = requestBuilder(job.song), !source.isConverted {
-                    download([job.song])
+                    putBack([songID])
                     return
                 }
             }
-            if error != "cancelled" { failed.insert(songID) }
+            if !isRefused {
+                breaks[songID, default: 0] += 1
+                pause()
+                if breaks[songID, default: 0] < Self.attempts {
+                    putBack([songID])
+                    return
+                }
+            }
+            giveUp(songID)
             return
         }
+        endPause()
+        waiting.removeAll { $0 == songID }
+        breaks[songID] = nil
         let fileName = "\(SafeFileName.make(songID)).\(job.fileExtension)"
         let destination = paths.downloadFiles.appending(path: fileName)
         do {
@@ -412,19 +559,36 @@ public final class DownloadManager {
             index.add(DownloadedSong(song: job.song, fileName: fileName, bytes: bytes))
             jobs[songID] = nil
             failed.remove(songID)
+            progress[songID] = nil
+            settle(songID)
             if let cover = job.song.coverArt { pinArtwork(cover) }
             saveIndex()
-            saveJobs()
         } catch {
-            failed.insert(songID)
+            giveUp(songID)
         }
     }
 
+    private func giveUp(_ songID: String) {
+        jobs[songID]?.place = nil
+        breaks[songID] = nil
+        progress[songID] = nil
+        settle(songID)
+        failed.insert(songID)
+    }
+
+    /// The app was woken because everything it had handed over is done. It hands over more before it sleeps again.
     fileprivate func backgroundEventsFinished() {
+        hasToldAll = true
+        if isReady() { goOn() }
+    }
+
+    private func endBackgroundWork() {
+        hasToldAll = false
         let completion = backgroundCompletion
         backgroundCompletion = nil
-        Task { [saveTask] in
+        Task { [saveTask, saveJobsTask] in
             await saveTask?.value
+            await saveJobsTask?.value
             completion?()
         }
     }
@@ -484,7 +648,10 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         let file = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
         let cancelled = (error as? URLError)?.code == .cancelled
         let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? String(localized: "The server refused the download.") : nil)
-        let isRefused = error == nil && file == nil
+        let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
+        // Too many requests, or a gate in front of a server that is down. Neither says anything about the song.
+        let isBusy = status == 429 || status > 500
+        let isRefused = error == nil && file == nil && !isBusy
         let identifier = task.taskIdentifier
         Task { @MainActor [weak manager] in manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message, isRefused: isRefused) }
     }

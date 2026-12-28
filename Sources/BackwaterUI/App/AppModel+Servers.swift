@@ -64,6 +64,7 @@ extension AppModel {
         isReachable = true
         isSignInRefused = false
         phase = .ready
+        downloads.goOn()
         startMonitoring()
         startSyncLoop()
         startRequestLoop()

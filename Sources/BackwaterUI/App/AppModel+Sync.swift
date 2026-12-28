@@ -29,6 +29,7 @@ extension AppModel {
 
     /// Sends what was waiting and catches up with the server.
     public func leftOfflineMode() async {
+        downloads.connectionReturned()
         await connectAndSync(.automatic)
     }
 
