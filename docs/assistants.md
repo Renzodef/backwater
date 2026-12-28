@@ -113,8 +113,10 @@ stay between your server and your devices.
    It checks the key with Apple before it keeps anything. The file stays where it is. This needs `openssl`, and
    a `curl` that speaks HTTP/2.
 4. Open Backwater on the iPhone or iPad once, and allow notifications. The app now leaves its push token
-   on your music server. A gate in front of your public address may not let it through, so do this at home.
-5. Run `python3 mcp/backwater_mcp.py notify` to send a notification as a trial.
+   on your music server. If a filter in front of your public address allows only some calls, let `getBookmarks`,
+   `createBookmark` and `deleteBookmark` through. The app then needs neither your home network nor a VPN.
+5. Close Backwater by leaving it, and run `python3 mcp/backwater_mcp.py notify` to send a notification as a trial.
+   While Backwater is open, iOS shows none, and the app looks at the server all the same.
 
 There are two styles, and `notify --style` changes between them:
 
@@ -229,7 +231,8 @@ account.
 - **"the iPhone was notified, but it has not confirmed the music yet"**: look whether the
   notification arrived. If it did, open the shortcut, and check under Details and Privacy that it may run while the
   iPhone is locked and may use Backwater.
-- **"has not said yet where Apple can reach it"**: open Backwater on that device once, at home. It has to be a
+- **"has not said yet where Apple can reach it"**: open Backwater on that device once. If that does not help, a filter in front
+  of your server may block `createBookmark`, or the app is not a
   build with [push notifications](development.md#notifications).
 - **"Apple did not take the notification"**: `BadDeviceToken` or `DeviceTokenNotForTopic` means that the app was
   signed by another team or under another name, which `--topic` sets. `InvalidProviderToken` means that the key, the key ID and
