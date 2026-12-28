@@ -73,8 +73,6 @@ struct Dock: View {
                     if layoutMode == .compact {
                         MiniPlayer(namespace: namespace)
                             .transition(.opacity)
-                        MiniProgress(clock: model.player.clock)
-                            .padding(.horizontal, Theme.Space.standard)
                     } else {
                         PlayerBar(namespace: namespace)
                             .transition(.opacity)
@@ -101,61 +99,64 @@ struct MiniPlayer: View {
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    /// Where a finger on the bar is in the song.
+    @State private var dragTime: TimeInterval?
 
     var body: some View {
         if let song = model.player.currentSong {
-            HStack(spacing: Theme.Space.tight) {
-                Button {
-                    router.showNowPlaying()
-                } label: {
-                    HStack(spacing: Theme.Space.medium) {
-                        ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 5)
-                            .frame(width: 40, height: 40)
-                        #if os(iOS)
-                            .matchedTransitionSource(id: "nowPlaying", in: namespace)
-                        #endif
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(song.title)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
-                            Text(song.artist ?? "")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.inkSoft)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(PressableStyle(scale: 0.98))
-                .accessibilityHint("Opens the player")
-                PlayPauseButton(font: .title3, frame: 44)
-                    .foregroundStyle(Theme.ink)
-                Button("Next", systemImage: "forward.fill") { model.player.next() }
-                    .font(.body)
-                    .buttonStyle(IconButtonStyle(size: 44))
-                    .foregroundStyle(Theme.ink)
+            VStack(spacing: 0) {
+                controls(song)
+                    .padding(.leading, 10)
+                    .padding(.trailing, Theme.Space.tight)
+                    .padding(.top, Theme.Space.small)
+                Scrubber(clock: model.player.clock, showsTimes: false, ignoresTaps: true) { dragTime = $0 } onSeek: { model.player.seek(to: $0) }
+                    .frame(height: 24)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, Theme.Space.standard)
             }
-            .padding(.leading, 10)
-            .padding(.trailing, Theme.Space.tight)
-            .padding(.vertical, Theme.Space.small)
         }
     }
-}
 
-struct MiniProgress: View {
-    let clock: PlaybackClock
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.hairline)
-                Capsule().fill(Theme.accent)
-                    .frame(width: max(0, proxy.size.width * clock.progress))
+    private func controls(_ song: Song) -> some View {
+        HStack(spacing: Theme.Space.tight) {
+            Button {
+                router.showNowPlaying()
+            } label: {
+                HStack(spacing: Theme.Space.medium) {
+                    ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 5)
+                        .frame(width: 40, height: 40)
+                    #if os(iOS)
+                        .matchedTransitionSource(id: "nowPlaying", in: namespace)
+                    #endif
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(song.title)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Group {
+                            if let dragTime {
+                                Text(verbatim: "\(Formatting.duration(dragTime)) / \(Formatting.duration(model.player.clock.duration))")
+                                    .monospacedDigit()
+                            } else {
+                                Text(song.artist ?? "")
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(Theme.inkSoft)
+                        .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(PressableStyle(scale: 0.98))
+            .accessibilityHint("Opens the player")
+            PlayPauseButton(font: .title3, frame: 44)
+                .foregroundStyle(Theme.ink)
+            Button("Next", systemImage: "forward.fill") { model.player.next() }
+                .font(.body)
+                .buttonStyle(IconButtonStyle(size: 44))
+                .foregroundStyle(Theme.ink)
         }
-        .frame(height: 2)
-        .accessibilityHidden(true)
     }
 }

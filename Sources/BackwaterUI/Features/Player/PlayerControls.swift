@@ -44,13 +44,21 @@ struct FavoriteButton: View {
 struct Scrubber: View {
     let clock: PlaybackClock
     var showsTimes = true
+    /// Between two things to tap, a finger that only lands on the bar does not mean it.
+    var ignoresTaps = false
+    /// Where the finger is, for a place that shows it elsewhere. Nil when it is gone.
+    var onDrag: (TimeInterval?) -> Void
     let onSeek: (TimeInterval) -> Void
 
     @State private var dragProgress: Double?
+    @GestureState private var isTouched = false
 
-    init(clock: PlaybackClock, showsTimes: Bool = true, onSeek: @escaping (TimeInterval) -> Void) {
+    init(clock: PlaybackClock, showsTimes: Bool = true, ignoresTaps: Bool = false, onDrag: @escaping (TimeInterval?) -> Void = { _ in },
+         onSeek: @escaping (TimeInterval) -> Void) {
         self.clock = clock
         self.showsTimes = showsTimes
+        self.ignoresTaps = ignoresTaps
+        self.onDrag = onDrag
         self.onSeek = onSeek
     }
 
@@ -64,23 +72,32 @@ struct Scrubber: View {
                     Capsule().fill(.primary)
                         .frame(width: max(0, proxy.size.width * progress))
                 }
-                .frame(height: dragProgress == nil ? 3 : 7)
+                .frame(height: isTouched ? 7 : 3)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .gesture(
                     DragGesture(minimumDistance: 0)
+                        .updating($isTouched) { _, isTouched, _ in isTouched = true }
                         .onChanged { value in
                             guard proxy.size.width > 0 else { return }
-                            dragProgress = min(max(value.location.x / proxy.size.width, 0), 1)
+                            guard !ignoresTaps || dragProgress != nil || abs(value.translation.width) > 4 else { return }
+                            let progress = min(max(value.location.x / proxy.size.width, 0), 1)
+                            dragProgress = progress
+                            onDrag(progress * clock.duration)
                         }
                         .onEnded { _ in
                             if let dragProgress { onSeek(dragProgress * clock.duration) }
-                            dragProgress = nil
                         }
                 )
             }
             .frame(minHeight: 14, maxHeight: 24)
-            .animation(Theme.Motion.quick, value: dragProgress == nil)
+            .animation(Theme.Motion.quick, value: isTouched)
+            // The system can also take the finger away, and then nothing has ended.
+            .onChange(of: isTouched) { _, isTouched in
+                guard !isTouched else { return }
+                dragProgress = nil
+                onDrag(nil)
+            }
             if showsTimes {
                 HStack {
                     Text(verbatim: Formatting.duration(position))
