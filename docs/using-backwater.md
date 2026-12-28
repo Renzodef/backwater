@@ -9,7 +9,7 @@ Backwater has one main screen. From top to bottom it holds:
 - a dock with the mini player and the search field.
 
 Tap one of the three titles to change what you see. The app opens again where you
-left it. Tap the mini player to open the full player.
+left it. Tap the mini player to open the full player, or drag its bar to move within the song.
 
 There is no list of every song. Search finds any of them, and the ones you love
 are in [Favorites](#favorites).
@@ -206,8 +206,11 @@ a song menu. Downloads continue while the app is in the background.
 
 Choose the **Downloaded** filter to see them. The top of the list shows how much
 space they use, and **Remove all** deletes every download from the device. The
-music stays on your server. Downloads in progress, and any that failed, are shown
-above the library with a button to retry.
+music stays on your server.
+
+While something downloads, a ring in the search field shows how far it is, on every page. Tap it
+to see the songs one by one, to cancel one or all of them, and to try those again that failed. The
+number above the library opens the same list.
 
 Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the

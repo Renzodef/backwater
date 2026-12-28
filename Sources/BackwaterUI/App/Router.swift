@@ -99,6 +99,7 @@ public final class Router {
     public var isAligningLyrics = false
     public var playlistPickerSongs: [Song]?
     public var isSettingsPresented = false
+    public var isDownloadsPresented = false
     /// Whether the search field has the keyboard. The field follows this, and this follows the field.
     var isSearchFocused = false
     /// Where the search began, to go back there when it is cancelled.
@@ -178,6 +179,7 @@ public final class Router {
         browser.kind = kind
         isSearchFocused = false
         isSettingsPresented = false
+        isDownloadsPresented = false
         isNowPlayingPresented = false
         playlistPickerSongs = nil
     }

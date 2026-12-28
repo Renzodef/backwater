@@ -110,6 +110,10 @@ struct ShellHost: View {
                 .environment(model)
                 .environment(router)
         }
+        .sheet(isPresented: $router.isDownloadsPresented) {
+            DownloadsView()
+                .environment(model)
+        }
         .overlay(alignment: .top) { NoticeBanner() }
         .background {
             Button("Search") { router.requestSearch() }

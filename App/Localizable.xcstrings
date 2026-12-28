@@ -793,12 +793,42 @@
         }
       }
     },
+    "Cancel all": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla tutti"
+          }
+        }
+      }
+    },
+    "Cancel all downloads": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla tutti i download"
+          }
+        }
+      }
+    },
     "Cancel download": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Annulla download"
+          }
+        }
+      }
+    },
+    "Cancel every download in progress?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annullare tutti i download in corso?"
           }
         }
       }
@@ -1399,6 +1429,16 @@
         }
       }
     },
+    "Keep downloading": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continua a scaricare"
+          }
+        }
+      }
+    },
     "Keep playing similar music": {
       "localizations": {
         "it": {
@@ -1885,6 +1925,16 @@
         }
       }
     },
+    "Nothing is downloading": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun download in corso"
+          }
+        }
+      }
+    },
     "Nothing matches these filters": {
       "localizations": {
         "it": {
@@ -2037,6 +2087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Attivato"
+          }
+        }
+      }
+    },
+    "On this device": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su questo dispositivo"
           }
         }
       }
@@ -2859,6 +2919,16 @@
         }
       }
     },
+    "Shows the songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra le canzoni"
+          }
+        }
+      }
+    },
     "Shuffle": {
       "localizations": {
         "it": {
@@ -3211,6 +3281,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "I download di questo server vengono rimossi dal dispositivo. Sul server non cambia nulla."
+          }
+        }
+      }
+    },
+    "The filter Downloaded shows what is on this device.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il filtro Scaricati mostra ciò che è su questo dispositivo."
           }
         }
       }

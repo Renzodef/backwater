@@ -151,6 +151,67 @@ extension AppModelTesting {
         #expect(await model.artwork.artwork(id: "cover-a2", size: .medium) == nil)
     }
 
+    // MARK: What is on its way
+
+    @Test func listsWhatIsOnItsWayInOrder() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.delays = ["stream": 1, "download": 1] }
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        let downloads = model.downloads
+        #expect(downloads.arriving.map(\.id) == ["a21", "a22", "a11", "a12"])
+        #expect(downloads.overallProgress < 0.5)
+        downloads.cancel(songID: "a22")
+        #expect(downloads.arriving.map(\.id) == ["a21", "a11", "a12"])
+        #expect(await eventually { downloads.arriving.isEmpty })
+        #expect(Set(downloads.index.songs.keys) == ["a21", "a11", "a12"])
+        #expect(downloads.overallProgress == 0)
+        #expect(downloads.failedSongs.isEmpty)
+    }
+
+    @Test func cancelsEverythingOnItsWay() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.broken = ["stream", "download"] }
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        #expect(await eventually { model.downloads.failedSongs.map(\.id) == ["a21", "a22"] })
+        server.update { $0.broken = []; $0.delays = ["stream": 1, "download": 1] }
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        model.downloads.cancelAll()
+        #expect(model.downloads.arriving.isEmpty)
+        #expect(model.downloads.activeCount == 0)
+        #expect(model.downloads.failedSongs.count == 2)
+        model.downloads.retryFailed()
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(Set(model.downloads.index.songs.keys) == ["a21", "a22"])
+    }
+
+    @Test func openingTheAppHurriesWhatBeganInTheBackground() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        // Signing in may already have tried whether the server converts.
+        try await Task.sleep(for: .milliseconds(500))
+        let before = server.count("stream") + server.count("download")
+        func askedFor() -> Int { server.count("stream") + server.count("download") - before }
+        server.update { $0.delays = ["stream": 1, "download": 1] }
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { askedFor() == 2 })
+        model.appBecameActive()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(askedFor() == 2)
+
+        model.appEnteredBackground()
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        #expect(await eventually { askedFor() == 4 })
+        model.appBecameActive()
+        #expect(model.downloads.arriving.map(\.id).suffix(2) == ["a21", "a22"])
+        #expect(await eventually { askedFor() == 6 })
+        #expect(await eventually { model.downloads.index.count == 4 })
+        #expect(model.downloads.arriving.isEmpty)
+        #expect(model.downloads.failed.isEmpty)
+    }
+
     // MARK: Favorites and downloads
 
     @Test func keepsWhatTheUserDownloadedWhenTheHeartGoes() async throws {

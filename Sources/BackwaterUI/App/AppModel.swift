@@ -191,6 +191,7 @@ public final class AppModel {
             return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
                                   isConverted: client.converts(song, quality: quality))
         }
+        downloads.isInBackground = { [weak self] in self?.isInBackground == true }
         downloads.onConversionRefused = { [weak self] in self?.useOriginals() }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
@@ -279,6 +280,7 @@ public final class AppModel {
         async let firstSync: Void = syncAgain(.launch)
         _ = await (connection, firstSync)
         if !isOffline { downloads.retryFailed() }
+        if !isInBackground { downloads.hurry() }
         await lookForQueueElsewhere()
     }
 
@@ -368,6 +370,7 @@ public final class AppModel {
     public func appBecameActive() {
         isInBackground = false
         guard phase == .ready else { return }
+        downloads.hurry()
         scheduleConnectionRefresh()
     }
 

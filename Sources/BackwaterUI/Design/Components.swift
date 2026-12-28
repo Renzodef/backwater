@@ -166,6 +166,7 @@ struct SongMenuItems: View {
 
 struct DownloadBadge: View {
     let state: DownloadState
+    var side: CGFloat = 15
 
     var body: some View {
         switch state {
@@ -177,7 +178,7 @@ struct DownloadBadge: View {
                 .accessibilityLabel("Waiting to download")
         case .downloading(let value):
             ProgressRing(value: value)
-                .frame(width: 15, height: 15)
+                .frame(width: side, height: side)
                 .accessibilityLabel("Downloading")
                 .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
         case .downloaded:

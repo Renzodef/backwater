@@ -318,16 +318,17 @@ struct DownloadsStatus: View {
                     }
                 }
                 if downloads.activeCount > 0 {
-                    if model.isWaitingForWiFi {
-                        Label("Waiting for Wi-Fi. You can allow mobile data in Settings.", systemImage: "wifi")
-                    } else {
-                        Label("\(downloads.activeCount) downloads in progress", systemImage: "arrow.down.circle")
+                    opensList {
+                        if model.isWaitingForWiFi {
+                            Label("Waiting for Wi-Fi. You can allow mobile data in Settings.", systemImage: "wifi")
+                        } else {
+                            Label("\(downloads.activeCount) downloads in progress", systemImage: "arrow.down.circle")
+                        }
                     }
                 }
                 if !downloads.failed.isEmpty {
                     HStack {
-                        Label("\(downloads.failed.count) downloads failed", systemImage: "exclamationmark.circle")
-                        Spacer()
+                        opensList { Label("\(downloads.failed.count) downloads failed", systemImage: "exclamationmark.circle") }
                         Button("Retry") { downloads.retryFailed() }
                             .fontWeight(.semibold)
                             .foregroundStyle(Theme.accent)
@@ -346,5 +347,20 @@ struct DownloadsStatus: View {
                 Text("The music stays on your server.")
             }
         }
+    }
+
+    private func opensList(@ViewBuilder _ label: () -> some View) -> some View {
+        Button { router.isDownloadsPresented = true } label: {
+            HStack(spacing: Theme.Space.tight) {
+                label()
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 32)
+            .contentShape(.rect)
+        }
+        .accessibilityHint("Shows the songs")
     }
 }

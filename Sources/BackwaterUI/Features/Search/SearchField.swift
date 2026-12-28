@@ -42,6 +42,11 @@ struct SearchField: View {
                 }
                 .onExitCommand(perform: clearOrClose)
             #endif
+            // It comes and goes, so it stands where nothing else has to make room for it.
+            if !browser.isSearching, !model.downloads.arriving.isEmpty {
+                ArrivingButton()
+                    .transition(.opacity)
+            }
             #if os(iOS)
             Button(voice.isListening ? "Stop listening" : "Voice search", systemImage: voice.isListening ? "waveform" : "microphone", action: listen)
                 .buttonStyle(IconButtonStyle(size: 44))

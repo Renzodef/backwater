@@ -125,10 +125,14 @@ There are two styles, and `notify --style` changes between them:
 | `alert` | The usual one. The notification can be seen, and wakes Backwater in the background too. A tap on it opens the app, and the music starts |
 | `silent` | Nothing can be seen. iOS decides when it passes these on, and holds them back when there are many |
 
-**iOS decides whether music may start.** Downloads begin in the background with both styles. Music is
-different: iOS can refuse to let an app begin to play that only a notification has woken. Backwater then leaves the
-request where it is and does not say that it plays. A tap on the notification starts the music. After
-someone closed Backwater in the app switcher, iOS does not wake it at all until it is opened again.
+**iOS decides when a download runs.** Both styles hand it to iOS without opening Backwater, and it goes on
+while Backwater is closed. iOS picks the moment for a download that begins this way, and can wait for Wi-Fi and a
+charger. Open Backwater and what has not begun yet starts at once.
+
+**iOS also decides whether music may start.** It can refuse to let an app begin to play that only a
+notification has woken. Backwater then leaves the request where it is and does not say that it plays. A tap on
+the notification starts the music. After someone closed Backwater in the app switcher, iOS does not wake it at
+all until it is opened again.
 
 To start the music without a tap, let the Shortcuts app answer the notification. This shortcut has everything
 in it:
