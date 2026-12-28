@@ -87,6 +87,10 @@ bookmarks. The other tools work without the app.
 | `http --port 8765` | Answers at an address instead of standard input |
 | `--name NAME` | How Backwater calls the assistant |
 
+When Apple delivers the notification, [this shortcut](https://github.com/Renzodef/backwater/raw/main/docs/Backwater%20Assistant.shortcut)
+starts the music without a tap. It needs iOS 27, and its automation has to be
+[switched on](../docs/assistants.md#notifications-through-apple) once.
+
 To update, get the file again. Your sign-in stays in `~/.config/backwater-mcp/config.json`.
 
 The [guide to assistants](../docs/assistants.md) explains the rest: how a request reaches the

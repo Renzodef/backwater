@@ -128,8 +128,19 @@ different: iOS can refuse to let an app begin to play that only a notification h
 request where it is and does not say that it plays. A tap on the notification starts the music. After
 someone closed Backwater in the app switcher, iOS does not wake it at all until it is opened again.
 
-To start the music without a tap, let the Shortcuts app answer the notification, as in step 3 of the next
-section, and choose **Backwater** as the app there. This needs the style `alert`.
+To start the music without a tap, let the Shortcuts app answer the notification. This shortcut has everything
+in it:
+
+1. On the iPhone or iPad, open **[Backwater Assistant.shortcut](https://github.com/Renzodef/backwater/raw/main/docs/Backwater%20Assistant.shortcut)**
+   in Safari and tap **Download**. Open the file from the downloads and tap **Add Shortcut**. If the Shortcuts app
+   opens without asking, go back to Safari and open the file once more.
+2. iOS adds its automation switched off. In the shortcut, tap **Edit**, then the arrow next to **Backwater**, and
+   switch on **Enabled**.
+
+It needs iOS 27, the style `alert`, and a Backwater with the action **Do what an assistant asked**. The versions
+in the App Store up to 1.1.0 do not have that action. The shortcut belongs to the app `app.backwater.music`. For
+a build with an identifier of your own, make it by hand: follow step 3 of the next section and choose your
+**Backwater** as the app there.
 
 ### Notifications through another app
 
