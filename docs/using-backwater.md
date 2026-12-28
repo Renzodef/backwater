@@ -209,8 +209,13 @@ space they use, and **Remove all** deletes every download from the device. The
 music stays on your server.
 
 While something downloads, a ring in the search field shows how far it is, on every page. Tap it
-to see the songs one by one, to cancel one or all of them, and to try those again that failed. The
-number above the library opens the same list.
+to see the songs album by album, to cancel a song, an album or everything, and to try those again
+that failed. The number above the library opens the same list.
+
+Backwater asks your server for three songs at a time, and the others wait in line. When you leave
+the app, it hands the next 48 to iOS: twelve begin at once and the others one after another. When the
+server breaks off, the line stands still for a few seconds, longer each time, and then goes on by
+itself.
 
 Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the

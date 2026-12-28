@@ -171,6 +171,16 @@
         }
       }
     },
+    "%lld of %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld di %2$lld"
+          }
+        }
+      }
+    },
     "%lld selected": {
       "localizations": {
         "en": {
@@ -829,6 +839,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annullare tutti i download in corso?"
+          }
+        }
+      }
+    },
+    "Cancel the album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla l’album"
           }
         }
       }

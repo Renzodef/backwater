@@ -1,7 +1,7 @@
 import BackwaterKit
 import SwiftUI
 
-/// What is on its way to the device, song by song, and what did not get there.
+/// What is on its way to the device, album by album, and what did not get there.
 struct DownloadsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -15,32 +15,26 @@ struct DownloadsView: View {
         NavigationStack {
             List {
                 if !listed.isEmpty {
-                    Section {
-                        if !downloads.arriving.isEmpty, model.isWaitingForWiFi {
+                    if downloads.arriving.isEmpty {
+                        summary("On this device") {}
+                    } else {
+                        summary("\(downloads.arriving.count) downloads in progress") {
+                            Button("Cancel all") { confirmsCancelling = true }
+                        }
+                        if model.isWaitingForWiFi {
                             Label("Waiting for Wi-Fi. You can allow mobile data in Settings.", systemImage: "wifi")
                                 .font(.subheadline)
                                 .foregroundStyle(Theme.inkSoft)
                                 .modifier(PlainRow())
                         }
-                        ForEach(listed) { ArrivingRow(song: $0).modifier(PlainRow()) }
-                    } header: {
-                        if downloads.arriving.isEmpty {
-                            header("On this device") {}
-                        } else {
-                            header("\(downloads.arriving.count) downloads in progress") {
-                                Button("Cancel all") { confirmsCancelling = true }
-                            }
-                        }
                     }
+                    ForEach(listed.byAlbum()) { ArrivingAlbum(album: $0) }
                 }
                 if !failed.isEmpty {
-                    Section {
-                        ForEach(failed) { ArrivingRow(song: $0).modifier(PlainRow()) }
-                    } header: {
-                        header("\(failed.count) downloads failed") {
-                            Button("Retry") { downloads.retryFailed() }
-                        }
+                    summary("\(failed.count) downloads failed") {
+                        Button("Retry") { downloads.retryFailed() }
                     }
+                    ForEach(failed.byAlbum()) { ArrivingAlbum(album: $0) }
                 }
             }
             .listStyle(.plain)
@@ -78,7 +72,7 @@ struct DownloadsView: View {
         #endif
     }
 
-    private func header(_ title: LocalizedStringKey, @ViewBuilder action: () -> some View) -> some View {
+    private func summary(_ title: LocalizedStringKey, @ViewBuilder action: () -> some View) -> some View {
         HStack {
             Text(title)
                 .foregroundStyle(Theme.inkSoft)
@@ -92,51 +86,115 @@ struct DownloadsView: View {
         }
         .frame(minHeight: 44)
         .font(.subheadline)
-        .textCase(nil)
-        .padding(.horizontal, Theme.Space.screen)
-        .background(Theme.background)
-        .listRowInsets(EdgeInsets())
+        .modifier(PlainRow(trailing: Theme.Space.screen))
     }
 }
 
 private struct PlainRow: ViewModifier {
+    var trailing = Theme.Space.small
+
     func body(content: Content) -> some View {
         content
-            .listRowInsets(EdgeInsets(top: Theme.Space.tight, leading: Theme.Space.screen, bottom: Theme.Space.tight, trailing: Theme.Space.small))
+            .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.screen, bottom: 0, trailing: trailing))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
     }
 }
 
+/// One album with the songs of it that were asked for. Its name stays on top while they scroll by.
+private struct ArrivingAlbum: View {
+    let album: AlbumSongs
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            ForEach(album.songs) { ArrivingRow(song: $0, showsArtist: album.artist == nil).modifier(PlainRow()) }
+        } header: {
+            header
+                .textCase(nil)
+                .padding(.leading, Theme.Space.screen)
+                .padding(.trailing, Theme.Space.small)
+                .padding(.vertical, Theme.Space.small)
+                .background(Theme.background)
+                .listRowInsets(EdgeInsets())
+        }
+    }
+
+    private var header: some View {
+        let missing = album.songs.map(\.id).filter { !model.downloads.index.contains($0) }
+        let arrived = album.songs.count - missing.count
+        return HStack(spacing: Theme.Space.medium) {
+            ArtworkView(id: album.coverArt, size: .thumbnail, cornerRadius: 4)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: Theme.Space.hair) {
+                Text(verbatim: album.title ?? album.songs.first?.title ?? "")
+                    .font(Theme.Typeface.rowTitle.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                if let artist = album.artist, !artist.isEmpty {
+                    Text(verbatim: artist)
+                        .font(Theme.Typeface.rowDetail)
+                        .foregroundStyle(Theme.inkSoft)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: Theme.Space.small)
+            Text(verbatim: "\(arrived)/\(album.songs.count)")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.inkSoft)
+                .accessibilityLabel("\(arrived) of \(album.songs.count)")
+            CancelButton(title: "Cancel the album", isDone: missing.isEmpty) { model.downloads.cancel(songIDs: missing) }
+        }
+    }
+}
+
+private struct CancelButton: View {
+    let title: LocalizedStringKey
+    /// The place stays, so that nothing moves when a song arrives.
+    let isDone: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, systemImage: "xmark", action: action)
+            .buttonStyle(IconButtonStyle(size: 44))
+            .font(.subheadline)
+            .foregroundStyle(Theme.inkSoft)
+            .opacity(isDone ? 0 : 1)
+            .disabled(isDone)
+            .accessibilityHidden(isDone)
+    }
+}
+
 private struct ArrivingRow: View {
     let song: Song
+    let showsArtist: Bool
 
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let state = model.downloads.state(for: song.id)
         HStack(spacing: Theme.Space.medium) {
-            ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 4)
-                .frame(width: 44, height: 44)
+            Text(verbatim: song.track.map(String.init) ?? "")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(Theme.inkFaint)
+                .frame(width: 44)
             VStack(alignment: .leading, spacing: Theme.Space.hair) {
                 Text(verbatim: song.title)
                     .font(Theme.Typeface.rowTitle)
                     .foregroundStyle(Theme.ink)
-                Text(verbatim: [song.artist, song.album].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", "))
-                    .font(Theme.Typeface.rowDetail)
-                    .foregroundStyle(Theme.inkSoft)
+                if showsArtist, let artist = song.artist, !artist.isEmpty {
+                    Text(verbatim: artist)
+                        .font(Theme.Typeface.rowDetail)
+                        .foregroundStyle(Theme.inkSoft)
+                }
             }
             .lineLimit(1)
             Spacer(minLength: Theme.Space.small)
             DownloadBadge(state: state, side: 20)
                 .font(.title3)
-            Button("Cancel download", systemImage: "xmark") { model.downloads.cancel(songID: song.id) }
-                .buttonStyle(IconButtonStyle(size: 44))
-                .font(.subheadline)
-                .foregroundStyle(Theme.inkSoft)
-                .opacity(state == .downloaded ? 0 : 1)
-                .disabled(state == .downloaded)
+            CancelButton(title: "Cancel download", isDone: state == .downloaded) { model.downloads.cancel(songID: song.id) }
         }
+        .frame(minHeight: 48)
         .accessibilityElement(children: .combine)
     }
 }
