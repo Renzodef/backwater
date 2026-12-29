@@ -280,6 +280,100 @@ extension AppModelTesting {
         #expect(downloads.failed.isEmpty)
     }
 
+    // MARK: Space on the device
+
+    /// Every song of the test server counts as 20 MB. The device has room for some of them.
+    private func makeRoom(for count: Double, in model: AppModel) {
+        let downloads = model.downloads
+        downloads.room = { [unowned downloads] _ in Int64((count - Double(downloads.index.count)) * 20_000_000) }
+    }
+
+    @Test func asksBeforeADownloadThatDoesNotFit() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        makeRoom(for: 1.5, in: model)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        let question = try #require(model.spaceQuestion)
+        #expect(question.shortage == SpaceShortage(needed: 40_000_000, room: 30_000_000))
+        #expect(downloads.arriving.isEmpty)
+        #expect(downloads.index.pinnedAlbums.isEmpty)
+        #expect(downloads.missingSpace == 0)
+
+        // What fits comes anyway, and the rest stays in the line without counting as failed.
+        model.spaceQuestion = nil
+        await question.download()
+        #expect(downloads.missingSpace == 10_000_000)
+        #expect(await eventually { downloads.index.count == 1 && model.library.notice != nil })
+        #expect(downloads.arriving.map(\.id) == ["a12"])
+        #expect(downloads.workingCount == 0)
+        #expect(downloads.failed.isEmpty)
+        #expect(downloads.missingSpace == 10_000_000)
+
+        // Told once. It goes on when someone comes back after making room.
+        model.library.notice = nil
+        downloads.goOn()
+        #expect(model.library.notice == nil)
+        makeRoom(for: 9, in: model)
+        model.appBecameActive()
+        #expect(await eventually { downloads.index.count == 2 })
+        #expect(downloads.missingSpace == 0)
+        #expect(downloads.arriving.isEmpty)
+    }
+
+    @Test func countsWhatIsOnItsWayAsTaken() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        server.update { $0.delays = ["stream": 1, "download": 1] }
+        makeRoom(for: 3, in: model)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(model.spaceQuestion == nil)
+        await model.download(album: Album(id: "a2", name: "Album a2"))
+        #expect(model.spaceQuestion?.shortage == SpaceShortage(needed: 40_000_000, room: 20_000_000))
+        // The same songs again need nothing.
+        model.spaceQuestion = nil
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(model.spaceQuestion == nil)
+        model.downloads.cancelAll()
+        #expect(model.downloads.missingSpace == 0)
+    }
+
+    @Test func removingMusicMakesRoomForTheLine() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        makeRoom(for: 2, in: model)
+        await model.download(album: Album(id: "a1", name: "Album a1"))
+        #expect(await eventually { downloads.index.count == 2 })
+        // As for a heart or an assistant: nobody is asked.
+        downloads.download([Song(id: "s1", title: "Song", albumId: "a2", suffix: "wav")])
+        #expect(downloads.workingCount == 0)
+        #expect(downloads.missingSpace == 20_000_000)
+        #expect(model.library.notice != nil)
+        downloads.remove(songIDs: ["a11"])
+        #expect(await eventually { downloads.index.contains("s1") })
+        #expect(downloads.missingSpace == 0)
+    }
+
+    @Test func aFullDeviceIsNoFaultOfTheSong() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        downloads.firstPause = 60
+        server.update { $0.delays = ["stream": 5, "download": 5] }
+        downloads.download([Song(id: "s1", title: "Song", albumId: "a1", suffix: "wav")])
+        let task = try #require(downloads.taskIdentifier(of: "s1"))
+        downloads.finished("s1", taskIdentifier: task, temporaryFile: nil, error: "full", isRefused: false, isFull: true)
+        #expect(downloads.failed.isEmpty)
+        #expect(downloads.arriving.map(\.id) == ["s1"])
+        #expect(downloads.missingSpace == 20_000_000)
+        #expect(model.library.notice != nil)
+        server.update { $0.delays = [:] }
+        model.appBecameActive()
+        #expect(await eventually { downloads.index.contains("s1") })
+        #expect(downloads.missingSpace == 0)
+    }
+
     @Test func openingTheAppHurriesWhatBeganInTheBackground() async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)

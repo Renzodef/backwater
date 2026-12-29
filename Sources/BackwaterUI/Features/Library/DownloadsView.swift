@@ -28,6 +28,13 @@ struct DownloadsView: View {
                                 .foregroundStyle(Theme.inkSoft)
                                 .modifier(PlainRow())
                         }
+                        if downloads.missingSpace > 0 {
+                            Label("Not enough space for everything: about \(downloads.missingSpace.inBytes) more is needed. What does not fit waits.", systemImage: "exclamationmark.circle")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.ink)
+                                .padding(.bottom, Theme.Space.small)
+                                .modifier(PlainRow(trailing: Theme.Space.screen))
+                        }
                     }
                     ForEach(listed.byAlbum()) { ArrivingAlbum(album: $0) }
                 }
@@ -209,17 +216,19 @@ struct ArrivingButton: View {
     @Environment(Router.self) private var router
 
     var body: some View {
+        let isShort = model.downloads.missingSpace > 0
         Button { router.isDownloadsPresented = true } label: {
             ProgressRing(value: model.downloads.overallProgress)
                 .overlay {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 10, weight: .bold))
+                    Image(systemName: isShort ? "exclamationmark" : "arrow.down")
+                        .font(.system(size: isShort ? 13 : 10, weight: .bold))
                         .foregroundStyle(Theme.accent)
                 }
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(IconButtonStyle(size: 44))
         .accessibilityLabel("\(model.downloads.arriving.count) downloads in progress")
+        .accessibilityValue(isShort ? Text("Not enough space for all downloads") : Text(verbatim: ""))
         .accessibilityHint("Shows the songs")
     }
 }

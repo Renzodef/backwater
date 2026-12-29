@@ -39,6 +39,11 @@ import Testing
         #expect(await eventually { server.asked("star").contains("a11") })
         await #expect(throws: MusicActionError.self) { try await model.add([.song("a11")], to: .album("a1")) }
 
+        model.downloads.room = { _ in 30_000_000 }
+        await #expect(throws: MusicActionError.self) { try await model.startDownload(.album("a2")) }
+        #expect(model.downloads.arriving.isEmpty)
+        #expect(model.spaceQuestion == nil)
+
         // The reason goes to whoever asked, and not to a screen that may not be open.
         model.preferences.offlineMode = true
         await #expect(throws: MusicActionError.self) { try await model.startDownload(.album("a2")) }

@@ -35,6 +35,8 @@ public final class AppModel {
     public internal(set) var artworkRevision = 0
     /// Music from another device that can go on here.
     public internal(set) var queueElsewhere: QueueElsewhere?
+    /// Something that was asked for does not fit on the device.
+    var spaceQuestion: SpaceQuestion?
     @ObservationIgnored var hasQueueToShare = false
     @ObservationIgnored var shareTask: Task<Void, Never>?
     @ObservationIgnored var lastQueueCheck = Date.distantPast
@@ -162,7 +164,7 @@ public final class AppModel {
             guard let self, let client, !isOffline, downloads.localURL(for: song) == nil else { return nil }
             let quality = streamQuality
             return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
-                                  isConverted: client.converts(song, quality: quality))
+                                  isConverted: client.converts(song, quality: quality), bytes: client.storedSize(of: song, quality: quality))
         }
         songsAhead.onReady = { [weak self] in self?.player.fileReady(for: $0) }
         player.hooks.lyrics = { [weak self] in self?.library.lyrics(for: $0) ?? .just(nil) }
@@ -189,11 +191,12 @@ public final class AppModel {
             guard let self, let client, !isOffline else { return nil }
             let quality = available(preferences.downloadQuality)
             return DownloadSource(url: client.streamURL(for: song, quality: quality), fileExtension: client.storedFileExtension(for: song, quality: quality),
-                                  isConverted: client.converts(song, quality: quality))
+                                  isConverted: client.converts(song, quality: quality), bytes: client.storedSize(of: song, quality: quality))
         }
         downloads.isInBackground = { [weak self] in self?.isInBackground == true }
         downloads.isReady = { [weak self] in self.map { $0.phase != .launching } ?? true }
         downloads.onConversionRefused = { [weak self] in self?.useOriginals() }
+        downloads.onFull = { [weak self] in self?.library.notice = String(localized: "Not enough space. The downloads wait.") }
         downloads.pinArtwork = { [artwork] id in Task { await artwork.pin(id: id) } }
         downloads.unpinArtwork = { [artwork] id in Task { await artwork.unpin(id: id) } }
     }
@@ -421,7 +424,7 @@ public final class AppModel {
 
     public func download(album: Album) async {
         guard let detail = try? await library.albumDetail(id: album.id) else { return }
-        await download(detail)
+        await askIfFull(for: detail.songs) { await $0.download(detail) }
     }
 
     func download(_ detail: AlbumDetail) async {
@@ -437,7 +440,7 @@ public final class AppModel {
             return
         }
         guard let detail = try? await library.playlistDetail(id: playlist.id) else { return }
-        await download(detail)
+        await askIfFull(for: detail.songs) { await $0.download(detail) }
     }
 
     func download(_ detail: PlaylistDetail) async {
@@ -447,6 +450,18 @@ public final class AppModel {
     }
 
     public func download(songs: [Song]) async {
+        await askIfFull(for: songs) { await $0.download(songs) }
+    }
+
+    /// Someone who asks for more than fits on the device hears it before anything begins.
+    private func askIfFull(for songs: [Song], download: @escaping (AppModel) async -> Void) async {
+        guard let shortage = downloads.shortage(for: songs) else { return await download(self) }
+        spaceQuestion = SpaceQuestion(shortage: shortage) { [weak self] in
+            if let self { await download(self) }
+        }
+    }
+
+    func download(_ songs: [Song]) async {
         releaseFavorites(songs: songs)
         downloads.download(songs)
         await library.cacheLyrics(for: songs)

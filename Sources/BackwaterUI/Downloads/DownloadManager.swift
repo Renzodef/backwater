@@ -14,6 +14,8 @@ struct DownloadJob: Codable, Sendable {
     var song: Song
     var fileExtension: String
     var isConverted: Bool?
+    /// What it will take on the device.
+    var bytes: Int64?
     /// It began while nobody had the app open, and then the system takes its time.
     var isUnhurried: Bool?
     /// Its place in the line. Nil once it failed.
@@ -25,6 +27,8 @@ public struct DownloadSource: Sendable {
     public var fileExtension: String
     /// True when the server has to convert the song first.
     public var isConverted: Bool
+    /// What the song will take on the device.
+    public var bytes: Int64
 }
 
 @MainActor
@@ -50,10 +54,16 @@ public final class DownloadManager {
     public private(set) var arriving: [Song] = []
     /// How many were asked for since nothing was on its way.
     private var asked = 0
+    /// How many bytes the device has too few for everything that is on its way.
+    public private(set) var missingSpace: Int64 = 0
 
     @ObservationIgnored public var requestBuilder: (Song) -> DownloadSource? = { _ in nil }
     /// Called when the server answers a request for a converted song with an error.
     @ObservationIgnored public var onConversionRefused: () -> Void = {}
+    /// Called when nothing goes on because the device is full. Only while someone has the app open.
+    @ObservationIgnored var onFull: () -> Void = {}
+    /// How many bytes of music fit on the device, asked with the number that is wanted.
+    @ObservationIgnored var room: (Int64) -> Int64? = DeviceSpace.room
     @ObservationIgnored public var pinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var unpinArtwork: (String) -> Void = { _ in }
     @ObservationIgnored public var backgroundCompletion: (() -> Void)?
@@ -106,6 +116,9 @@ public final class DownloadManager {
     @ObservationIgnored private var pauseUntil = Date.distantPast
     @ObservationIgnored private var pauseTask: Task<Void, Never>?
     @ObservationIgnored private var hasToldAll = false
+    /// The system could not write any more, whatever it says about the space.
+    @ObservationIgnored private var isFull = false
+    @ObservationIgnored private var hasToldFull = false
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private let sessionIdentifier: String?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -229,6 +242,7 @@ public final class DownloadManager {
     public var activeCount: Int { progress.count }
     /// How many the system is working on now.
     var workingCount: Int { tasks.values.count { ($0.earliestBeginDate ?? .distantPast) <= Date() } }
+    func taskIdentifier(of songID: String) -> Int? { tasks[songID]?.taskIdentifier }
 
     /// How far everything is that was asked for together.
     var overallProgress: Double {
@@ -261,6 +275,41 @@ public final class DownloadManager {
         asked = arriving.isEmpty ? 0 : isCancelled ? asked - 1 : asked
     }
 
+    // MARK: Space
+
+    /// What these songs will take, without those that are here or on their way.
+    func size(of songs: [Song]) -> Int64 {
+        var seen: Set<String> = []
+        return songs.reduce(0) { sum, song in
+            guard !index.contains(song.id), progress[song.id] == nil, seen.insert(song.id).inserted else { return sum }
+            return sum + (requestBuilder(song)?.bytes ?? 0)
+        }
+    }
+
+    /// Not nil when the device has no room for these songs next to what is on its way already.
+    func shortage(for songs: [Song]) -> SpaceShortage? {
+        let needed = size(of: songs), line = remaining(arriving)
+        guard needed > 0 else { return nil }
+        return SpaceShortage(needed: needed, room: room(needed + line), line: line)
+    }
+
+    /// What is still to come of songs in the line.
+    private func remaining(_ songs: some Sequence<Song>) -> Int64 {
+        songs.reduce(0) { sum, song in
+            sum + Int64(Double(jobs[song.id]?.bytes ?? song.size ?? 0) * (1 - (progress[song.id] ?? 0)))
+        }
+    }
+
+    /// Compares the line with the room on the device, and says so once when nothing goes on for that reason.
+    private func measure(_ room: Int64?) {
+        let missing = max(room.map { remaining(arriving) - $0 } ?? 0, isFull ? remaining(arriving.prefix(1)) : 0, 0)
+        if missing != missingSpace { missingSpace = missing }
+        guard missing > 0, tasks.isEmpty else { return hasToldFull = false }
+        guard !hasToldFull, !isInBackground() else { return }
+        hasToldFull = true
+        onFull()
+    }
+
     // MARK: Commands
 
     public func download(_ songs: [Song]) {
@@ -272,7 +321,7 @@ public final class DownloadManager {
             }
             failed.remove(song.id)
             breaks[song.id] = nil
-            jobs[song.id] = DownloadJob(song: song, fileExtension: source.fileExtension, isConverted: source.isConverted)
+            jobs[song.id] = DownloadJob(song: song, fileExtension: source.fileExtension, isConverted: source.isConverted, bytes: source.bytes)
             progress[song.id] = 0
             added.append(song)
         }
@@ -283,15 +332,24 @@ public final class DownloadManager {
 
     /// Gives the system the songs at the top of the line, but never more than a few that begin together.
     /// Something further down may be loading since the app slept. The top does not wait for it.
+    /// A song that does not fit waits, and so does everything after it.
     private func handOver(beforeSleep: Bool = false) {
         let sleeps = beforeSleep || isInBackground()
         let now = Date()
+        let room = arriving.isEmpty ? nil : self.room(remaining(arriving))
+        defer { measure(room) }
         // Asleep, the app cannot wait for the end of a pause. The system can.
         guard pauseUntil <= now || sleeps else { return }
+        var free = room.map { $0 - remaining(arriving.lazy.filter { self.tasks[$0.id] != nil }) }
         var last = max(now, pauseUntil, tasks.values.compactMap(\.earliestBeginDate).max() ?? now)
         for song in arriving.prefix(sleeps ? Self.aheadLimit : Self.limit) where tasks[song.id] == nil {
             guard tasks.count < (sleeps ? Self.aheadLimit : Self.backgroundLimit), let source = requestBuilder(song) else { return }
+            if let left = free {
+                guard source.bytes <= left else { return }
+                free = left - source.bytes
+            }
             let id = song.id
+            jobs[id]?.bytes = source.bytes
             jobs[id]?.fileExtension = source.fileExtension
             jobs[id]?.isConverted = source.isConverted
             jobs[id]?.isUnhurried = sleeps
@@ -342,6 +400,7 @@ public final class DownloadManager {
     }
 
     private func endPause() {
+        isFull = false
         pauses = 0
         pauseUntil = .distantPast
         pauseTask?.cancel()
@@ -357,6 +416,13 @@ public final class DownloadManager {
         tasks = [:]
         breaks = [:]
         endPause()
+    }
+
+    /// The device is full, so it is no fault of the song.
+    private func waitForRoom(_ songID: String) {
+        isFull = true
+        pause()
+        putBack([songID])
     }
 
     /// They wait again, each at its own place in the line.
@@ -391,6 +457,7 @@ public final class DownloadManager {
     /// Only what is on its way. What failed can still be tried again.
     func cancelAll() {
         forget(arriving.map(\.id))
+        handOver()
         saveJobs()
     }
 
@@ -416,6 +483,8 @@ public final class DownloadManager {
             }
         }
         saveIndex()
+        // Now there may be room again.
+        if isFull { endPause() }
         handOver()
         saveJobs()
     }
@@ -480,6 +549,7 @@ public final class DownloadManager {
         progress.removeAll()
         expectNothing()
         try? FileManager.default.removeItem(at: paths.downloadFiles)
+        handOver()
         saveIndex()
         saveJobs()
     }
@@ -497,7 +567,7 @@ public final class DownloadManager {
         progress[songID] = max(value, 0.01)
     }
 
-    fileprivate func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?, isRefused: Bool) {
+    func finished(_ songID: String, taskIdentifier: Int, temporaryFile: URL?, error: String?, isRefused: Bool, isFull: Bool) {
         let isDropped = dropped.remove(taskIdentifier) != nil
         guard !isDropped, let job = jobs[songID] else {
             if let temporaryFile { try? FileManager.default.removeItem(at: temporaryFile) }
@@ -514,6 +584,7 @@ public final class DownloadManager {
         // While the system still tells what happened, the next in line may be done already.
         defer { if backgroundCompletion == nil { goOn() } }
         guard let temporaryFile, error == nil else {
+            if isFull { return waitForRoom(songID) }
             if isRefused, job.isConverted == true {
                 onConversionRefused()
                 if let source = requestBuilder(job.song), !source.isConverted {
@@ -553,7 +624,8 @@ public final class DownloadManager {
             if let cover = job.song.coverArt { pinArtwork(cover) }
             saveIndex()
         } catch {
-            giveUp(songID)
+            try? FileManager.default.removeItem(at: temporaryFile)
+            if DeviceSpace.isFull(error) { waitForRoom(songID) } else { giveUp(songID) }
         }
     }
 
@@ -605,7 +677,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
     weak var manager: DownloadManager?
     private let staging = FileManager.default.temporaryDirectory.appending(path: "backwater-staging")
     private let lock = NSLock()
-    private var staged: [Int: URL] = [:]
+    private var staged: [Int: Result<URL, any Error>] = [:]
 
     init(manager: DownloadManager) {
         self.manager = manager
@@ -626,23 +698,31 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         guard downloadTask.response?.isMedia == true else { return }
-        try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        let target = staging.appending(path: UUID().uuidString)
-        guard (try? FileManager.default.moveItem(at: location, to: target)) != nil else { return }
-        lock.withLock { staged[downloadTask.taskIdentifier] = target }
+        let result = Result {
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            let target = staging.appending(path: UUID().uuidString)
+            try FileManager.default.moveItem(at: location, to: target)
+            return target
+        }
+        lock.withLock { staged[downloadTask.taskIdentifier] = result }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let id = task.taskDescription else { return }
-        let file = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
+        let result = lock.withLock { staged.removeValue(forKey: task.taskIdentifier) }
+        var file: URL?, error = error
+        do { file = try result?.get() } catch let problem { error = error ?? problem }
         let cancelled = (error as? URLError)?.code == .cancelled
         let message = cancelled ? "cancelled" : error?.localizedDescription ?? (file == nil ? String(localized: "The server refused the download.") : nil)
         let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         // Too many requests, or a gate in front of a server that is down. Neither says anything about the song.
         let isBusy = status == 429 || status > 500
         let isRefused = error == nil && file == nil && !isBusy
+        let isFull = error.map(DeviceSpace.isFull) ?? false
         let identifier = task.taskIdentifier
-        Task { @MainActor [weak manager] in manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message, isRefused: isRefused) }
+        Task { @MainActor [weak manager, file] in
+            manager?.finished(id, taskIdentifier: identifier, temporaryFile: file, error: message, isRefused: isRefused, isFull: isFull)
+        }
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {

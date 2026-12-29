@@ -51,6 +51,26 @@
         }
       }
     },
+    "About %@ is needed, but only %@ is available.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servono circa %1$@, ma ce ne sono solo %2$@ liberi."
+          }
+        }
+      }
+    },
+    "About %@ is needed, but the downloads in progress already take all the space.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servono circa %@, ma i download in corso occupano già tutto lo spazio."
+          }
+        }
+      }
+    },
     "Add music": {
       "localizations": {
         "it": {
@@ -71,12 +91,32 @@
         }
       }
     },
+    "Cancel": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annulla"
+          }
+        }
+      }
+    },
     "Connect headphones to listen.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Collega le cuffie per ascoltare."
+          }
+        }
+      }
+    },
+    "Download anyway": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica lo stesso"
           }
         }
       }
@@ -107,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avanti"
+          }
+        }
+      }
+    },
+    "Not enough space": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio insufficiente"
           }
         }
       }

@@ -102,6 +102,9 @@ extension AppModel {
     public func startDownload(_ reference: MusicReference) async throws {
         _ = try await known(reference)
         guard !isOffline else { throw MusicActionError.refused(String(localized: "The music server cannot be reached.")) }
+        if let shortage = downloads.shortage(for: try await songs(of: reference).songs) {
+            throw MusicActionError.refused(String(localized: "Not enough space") + ". " + shortage.text)
+        }
         try await download(reference)
     }
 

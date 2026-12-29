@@ -361,6 +361,26 @@
         }
       }
     },
+    "About %@ is needed, but only %@ is available.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servono circa %1$@, ma ce ne sono solo %2$@ liberi."
+          }
+        }
+      }
+    },
+    "About %@ is needed, but the downloads in progress already take all the space.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servono circa %@, ma i download in corso occupano già tutto lo spazio."
+          }
+        }
+      }
+    },
     "Add ${music} to ${playlist}": {
       "localizations": {
         "it": {
@@ -1133,6 +1153,16 @@
         }
       }
     },
+    "Download anyway": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica lo stesso"
+          }
+        }
+      }
+    },
     "Download failed": {
       "localizations": {
         "it": {
@@ -1293,12 +1323,12 @@
         }
       }
     },
-    "Favorite songs: %lld. Make sure there is enough space.": {
+    "Favorite songs: %lld.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canzoni preferite: %lld. Controlla di avere abbastanza spazio."
+            "value": "Canzoni preferite: %lld."
           }
         }
       }
@@ -1911,6 +1941,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessun server collegato"
+          }
+        }
+      }
+    },
+    "Not enough space": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio insufficiente"
+          }
+        }
+      }
+    },
+    "Not enough space for all downloads": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio insufficiente per tutti i download"
+          }
+        }
+      }
+    },
+    "Not enough space for everything: about %@ more is needed. What does not fit waits.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non c’è spazio per tutto: mancano circa %@. Quello che non ci sta aspetta."
+          }
+        }
+      }
+    },
+    "Not enough space. The downloads wait.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spazio insufficiente: i download aspettano."
           }
         }
       }
@@ -3435,6 +3505,16 @@
         }
       }
     },
+    "They take about %@.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Occupano circa %@."
+          }
+        }
+      }
+    },
     "This account is not allowed to do that.": {
       "localizations": {
         "it": {
@@ -3739,6 +3819,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Che cosa vuoi ascoltare?"
+          }
+        }
+      }
+    },
+    "What does not fit waits until there is room.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quello che non ci sta aspetta che si liberi spazio."
           }
         }
       }

@@ -231,24 +231,28 @@ public final class WatchModel {
         .playlist(Playlist(id: WatchItem.favoritesID, name: "Favorites", songCount: songs.count))
     }
 
-    /// False when the server did not answer.
+    /// False when the server did not answer. With `isFull` nothing happens if it does not fit, and the caller hears by how much.
     @discardableResult
-    public func keep(_ item: WatchItem) async -> Bool {
-        guard await connect(), let client else { return false }
-        switch item {
-        case .album(let album):
-            guard let detail = try? await client.album(id: album.id) else { return false }
-            music.keep(.album(detail.album), songs: detail.songs)
-        case .playlist where item.isFavorites:
-            guard let songs = try? await client.starred().songs else { return false }
-            music.keep(Self.favorites(songs), songs: songs)
-        case .playlist(let playlist):
-            guard let detail = try? await client.playlist(id: playlist.id) else { return false }
-            music.keep(.playlist(detail.playlist), songs: detail.songs)
+    public func keep(_ item: WatchItem, isFull: ((SpaceShortage) -> Void)? = nil) async -> Bool {
+        guard await connect(), let (kept, songs) = await content(of: item) else { return false }
+        if let isFull, let shortage = music.shortage(for: songs) {
+            isFull(shortage)
+            return true
         }
+        music.keep(kept, songs: songs)
         player.musicChanged()
         _ = await cover(item.coverArt)
         return true
+    }
+
+    /// As the server has it now.
+    private func content(of item: WatchItem) async -> (WatchItem, [Song])? {
+        guard let client else { return nil }
+        switch item {
+        case .album(let album): return (try? await client.album(id: album.id)).map { (.album($0.album), $0.songs) }
+        case .playlist where item.isFavorites: return (try? await client.starred().songs).map { (Self.favorites($0), $0) }
+        case .playlist(let playlist): return (try? await client.playlist(id: playlist.id)).map { (.playlist($0.playlist), $0.songs) }
+        }
     }
 
     public func remove(_ item: WatchItem) {

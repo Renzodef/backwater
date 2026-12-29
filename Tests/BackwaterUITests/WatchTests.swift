@@ -66,6 +66,28 @@ import Testing
         #expect(await eventually { later.music.progress(of: album) == (2, 2) })
     }
 
+    @Test func saysWhenAnAlbumDoesNotFit() async throws {
+        let server = try await FakeServer()
+        defer { withExtendedLifetime(server) {} }
+        let model = await watch(try account(server))
+        await model.loadChoices()
+        let music = model.music
+        let songs = (0..<3).map { Song(id: "s\($0)", title: "Song \($0)", albumId: "a1", suffix: "wav", size: 20_000_000) }
+        music.room = { [unowned music] _ in 50_000_000 - Int64(music.index.count) * 20_000_000 }
+        #expect(music.shortage(for: songs) == SpaceShortage(needed: 60_000_000, room: 50_000_000))
+        #expect(music.shortage(for: Array(songs.prefix(2))) == nil)
+        music.keep(album, songs: songs)
+        #expect(music.running == ["s0", "s1"])
+        #expect(music.isFull)
+        #expect(await eventually { music.index.count == 2 })
+        #expect(music.missing.map(\.id) == ["s2"])
+        #expect(music.isFull)
+        music.room = { _ in 90_000_000 }
+        music.tryAgain()
+        #expect(await eventually { music.missing.isEmpty })
+        #expect(!music.isFull)
+    }
+
     @Test func asksForAFewSongsAtATime() async throws {
         let server = try await FakeServer()
         defer { withExtendedLifetime(server) {} }

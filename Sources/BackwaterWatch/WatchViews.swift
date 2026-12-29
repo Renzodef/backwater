@@ -221,6 +221,7 @@ private struct AddRow: View {
     let item: WatchItem
     @State private var isAsking = false
     @State private var failed = false
+    @State private var shortage: SpaceShortage?
 
     var body: some View {
         let isHere = model.music.contains(item)
@@ -228,7 +229,7 @@ private struct AddRow: View {
             if isHere { return model.remove(item) }
             isAsking = true
             Task {
-                failed = !(await model.keep(item))
+                failed = !(await model.keep(item) { shortage = $0 })
                 isAsking = false
             }
         } label: {
@@ -238,6 +239,12 @@ private struct AddRow: View {
         }
         .disabled(isAsking)
         .accessibilityHint(isHere ? Text("Removes it from this watch") : Text("Downloads it to this watch"))
+        .alert("Not enough space", isPresented: Binding { shortage != nil } set: { if !$0 { shortage = nil } }, presenting: shortage) { _ in
+            Button("Download anyway") { Task { failed = !(await model.keep(item)) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { shortage in
+            Text(verbatim: shortage.text)
+        }
     }
 }
 
@@ -266,7 +273,9 @@ private struct ItemDetail: View {
     var body: some View {
         let progress = model.music.progress(of: item)
         Group {
-            if progress.ready < progress.all {
+            if progress.ready < progress.all, model.music.isFull {
+                Text("Not enough space").foregroundStyle(Look.accent)
+            } else if progress.ready < progress.all {
                 Text("\(progress.ready) of \(progress.all)").foregroundStyle(Look.accent).monospacedDigit()
             } else if let artist = item.artist {
                 Text(verbatim: artist).foregroundStyle(Look.soft)

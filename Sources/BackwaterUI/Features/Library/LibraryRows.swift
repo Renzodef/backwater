@@ -310,7 +310,7 @@ struct DownloadsStatus: View {
             VStack(alignment: .leading, spacing: Theme.Space.small) {
                 if isManaging {
                     HStack {
-                        Text("\(downloads.index.count) songs, \(downloads.index.totalBytes.formatted(.byteCount(style: .file)))")
+                        Text("\(downloads.index.count) songs, \(downloads.index.totalBytes.inBytes)")
                         Spacer()
                         Button("Remove all", role: .destructive) { confirmsRemoval = true }
                             .fontWeight(.semibold)
@@ -319,7 +319,9 @@ struct DownloadsStatus: View {
                 }
                 if downloads.activeCount > 0 {
                     opensList {
-                        if model.isWaitingForWiFi {
+                        if downloads.missingSpace > 0 {
+                            Label("Not enough space for all downloads", systemImage: "exclamationmark.circle")
+                        } else if model.isWaitingForWiFi {
                             Label("Waiting for Wi-Fi. You can allow mobile data in Settings.", systemImage: "wifi")
                         } else {
                             Label("\(downloads.activeCount) downloads in progress", systemImage: "arrow.down.circle")

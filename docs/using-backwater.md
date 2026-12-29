@@ -218,6 +218,12 @@ app, it hands the next 48 to iOS: twelve begin at once and the others one after 
 server breaks off, the line stands still for a few seconds, longer each time, and then goes on by
 itself.
 
+When a download does not fit on the device, Backwater says so before it begins, with the space it needs
+and the space there is. You can leave it, or tap **Download anyway**: what fits arrives, and the rest
+waits in the line until there is room. While something waits for that, the ring shows an exclamation mark
+and the list says how much is missing. Backwater keeps 300 MB free for the system. The size of songs that
+your server converts is an estimate.
+
 Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the
 song. When you take the heart away, the
@@ -298,7 +304,7 @@ of large files can take a few hundred megabytes.
 
 Tap an album or a playlist to play it, then choose your headphones. Playlists and
 favorites follow the changes you make elsewhere. **Remove from this watch**
-frees the space.
+frees the space. If something does not fit, the watch asks before it begins.
 
 Songs played from the watch count in your [play history](#play-history), unless you turned
 it off on the iPhone. Away from the server, the watch remembers what you played and

@@ -48,8 +48,12 @@ public final class WatchMusic {
     public private(set) var index = DownloadIndex()
     /// Songs that are still to come, first come first served.
     public private(set) var missing: [Song] = []
+    /// True while the next song waits because the watch has no room for it.
+    public private(set) var isFull = false
 
     @ObservationIgnored var source: (Song) -> URL? = { _ in nil }
+    /// How many bytes of music fit on the watch, asked with the number that is wanted.
+    @ObservationIgnored var room: (Int64) -> Int64? = DeviceSpace.room
     @ObservationIgnored private var folder: URL
     @ObservationIgnored private var indexStore: JSONFileStore<DownloadIndex>
     @ObservationIgnored private var missingStore: JSONFileStore<[Song]>
@@ -128,6 +132,17 @@ public final class WatchMusic {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    // MARK: Space
+
+    /// Not nil when the watch has no room for these songs next to what is still to come.
+    func shortage(for songs: [Song]) -> SpaceShortage? {
+        var known = Set(missing.map(\.id))
+        let needed = songs.filter { !index.contains($0.id) && known.insert($0.id).inserted }.reduce(0) { $0 + ($1.size ?? 0) }
+        let line = missing.reduce(0) { $0 + ($1.size ?? 0) }
+        guard needed > 0 else { return nil }
+        return SpaceShortage(needed: needed, room: room(needed + line), line: line)
+    }
+
     // MARK: Changes
 
     /// Keeps it on the watch, or brings it up to date with the server.
@@ -185,8 +200,20 @@ public final class WatchMusic {
 
     /// Hands the next songs that are missing to the system, which goes on while the app sleeps.
     func resume() {
+        isFull = false
+        guard !missing.isEmpty else { return }
+        var free = room(missing.reduce(0) { $0 + ($1.size ?? 0) }).map { room in
+            room - missing.filter { running.contains($0.id) }.reduce(0) { $0 + ($1.size ?? 0) }
+        }
         for song in missing where !running.contains(song.id) && failures[song.id, default: 0] < 3 {
             guard running.count < Self.aheadLimit, let url = source(song) else { return }
+            if let left = free {
+                free = left - (song.size ?? 0)
+                if left < song.size ?? 0 {
+                    isFull = true
+                    return
+                }
+            }
             var begin: Date?
             if running.count >= Self.limit {
                 lastBegin = max(lastBegin, Date()) + song.downloadPace

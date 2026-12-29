@@ -362,6 +362,12 @@ public struct SubsonicClient: Sendable {
         return url("stream", query)
     }
 
+    /// What the song takes on the device. The size of a converted one follows from its length.
+    public func storedSize(of song: Song, quality: StreamQuality) -> Int64 {
+        guard mustConvert(song, quality: quality), let duration = song.duration else { return song.size ?? Song.usualSize }
+        return Int64(duration) * Int64(quality.maxBitRate ?? 320) * 125
+    }
+
     public func storedFileExtension(for song: Song, quality: StreamQuality) -> String {
         if converts(song, quality: quality) { return "mp3" }
         return song.suffix?.lowercased() ?? "mp3"

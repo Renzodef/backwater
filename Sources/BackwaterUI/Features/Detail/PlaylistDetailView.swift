@@ -260,7 +260,18 @@ struct FavoritesDownloadDialog: ViewModifier {
         content.confirmationDialog("Download your favorites?", isPresented: $isPresented, titleVisibility: .visible) {
             Button("Download") { model.setDownloadsFavorites(true) }
         } message: {
-            Text("Favorite songs: \(model.library.starred.songs.count). Make sure there is enough space.")
+            // The body is asked for again when the question comes up. Only then does the answer matter.
+            if isPresented { size }
         }
+    }
+
+    private var size: Text {
+        let songs = model.library.starred.songs
+        let count = Text("Favorite songs: \(songs.count).")
+        if let shortage = model.downloads.shortage(for: songs) {
+            return Text("\(count) \(Text(verbatim: shortage.text)) \(Text("What does not fit waits until there is room."))")
+        }
+        let bytes = model.downloads.size(of: songs)
+        return bytes > 0 ? Text("\(count) \(Text("They take about \(bytes.inBytes)."))") : count
     }
 }

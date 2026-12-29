@@ -14,6 +14,7 @@ advertising, no tracking and no Backwater account.
   too.
 - Copies of your library, covers and lyrics, the music you download, the queue
   and your settings.
+- How much space the device has left. Backwater looks before a download and tells only you.
 
 Signing out removes the account, the token, the downloads and the stored copies
 of your library. Deleting the app removes its files as well.

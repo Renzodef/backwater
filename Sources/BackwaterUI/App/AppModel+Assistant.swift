@@ -123,9 +123,10 @@ extension AppModel {
         return try await client.song(id: id)
     }
 
+    /// Nobody may be there to answer a question. What does not fit waits in the line, and the app shows it.
     func download(_ music: MusicReference) async throws {
         switch music {
-        case .song(let id): await download(songs: [try await song(id: id)])
+        case .song(let id): await download([try await song(id: id)])
         case .album(let id): await download(try await library.albumDetail(id: id))
         case .artist(let id): for album in try await library.artistDetail(id: id).albums { await download(try await library.albumDetail(id: album.id)) }
         case .playlist(let id): await download(try await library.playlistDetail(id: id))
