@@ -6,7 +6,8 @@ struct DownloadsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsCancelling = false
-    /// Everything on its way since the page was opened. What has arrived stays in its place, so that no row moves away under a finger.
+    @Environment(\.scenePhase) private var scenePhase
+    /// What is on its way, and what has arrived of the same albums since the page was opened.
     @State private var listed: [Song] = []
 
     var body: some View {
@@ -41,9 +42,12 @@ struct DownloadsView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .animation(Theme.Motion.settle, value: listed.count)
-            .onChange(of: downloads.arriving.map(\.id), initial: true) { _, ids in
-                let ids = Set(ids), known = Set(listed.map(\.id))
-                listed = listed.filter { ids.contains($0.id) || downloads.index.contains($0.id) } + downloads.arriving.filter { !known.contains($0.id) }
+            .onChange(of: downloads.arriving.map(\.id), initial: true) {
+                listed = listed.listed(arriving: downloads.arriving, isStored: downloads.index.contains)
+            }
+            .onChange(of: scenePhase) {
+                // Whoever comes back sees the page as if it had just been opened.
+                if scenePhase == .active, !downloads.arriving.isEmpty { listed = downloads.arriving }
             }
             .overlay {
                 if listed.isEmpty, downloads.arriving.isEmpty, failed.isEmpty {

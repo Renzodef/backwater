@@ -29,4 +29,21 @@ import Testing
         #expect(Song(id: "a", title: "", size: 900_000_000).downloadPace == 60)
         #expect(Song(id: "a", title: "").downloadPace == 20)
     }
+
+    @Test func aCompleteAlbumMakesRoomInTheListOfDownloads() {
+        let a = [song("a1", album: "a", track: 1), song("a2", album: "a", track: 2)], b = [song("b1", album: "b")], c = [song("c1", album: "c")]
+        var stored: Set<String> = []
+        var listed = [Song]().listed(arriving: a + b, isStored: stored.contains)
+        #expect(listed.map(\.id) == ["a1", "a2", "b1"])
+        stored = ["a1"]
+        listed = listed.listed(arriving: [a[1]] + b, isStored: stored.contains)
+        #expect(listed.map(\.id) == ["a1", "a2", "b1"])
+        stored = ["a1", "a2"]
+        listed = listed.listed(arriving: b + c, isStored: stored.contains)
+        #expect(listed.map(\.id) == ["b1", "c1"])
+        // Cancelled, so it goes. The last one stays and shows that it is there.
+        stored = ["a1", "a2", "b1"]
+        listed = listed.listed(arriving: [], isStored: stored.contains)
+        #expect(listed.map(\.id) == ["b1"])
+    }
 }

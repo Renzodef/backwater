@@ -212,8 +212,9 @@ While something downloads, a ring in the search field shows how far it is, on ev
 to see the songs album by album, to cancel a song, an album or everything, and to try those again
 that failed. The number above the library opens the same list.
 
-Backwater asks your server for three songs at a time, and the others wait in line. When you leave
-the app, it hands the next 48 to iOS: twelve begin at once and the others one after another. When the
+Backwater asks your server for six songs at a time, in the order of the list, so what is loading is
+always at its top. A playlist arrives album by album too. The others wait in line. When you leave the
+app, it hands the next 48 to iOS: twelve begin at once and the others one after another. When the
 server breaks off, the line stands still for a few seconds, longer each time, and then goes on by
 itself.
 

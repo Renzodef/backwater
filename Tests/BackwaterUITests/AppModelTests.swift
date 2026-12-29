@@ -230,6 +230,35 @@ extension AppModelTesting {
         #expect(downloads.activeCount == 0)
     }
 
+    @Test func asksForTheSongsInTheOrderOfTheList() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let downloads = model.downloads
+        server.update { $0.delays = ["stream": 0.6, "download": 0.6] }
+        // A playlist goes from album to album, but the list shows them one after another.
+        func song(_ album: Int, _ track: Int) -> Song {
+            Song(id: "s\(album)-\(track)", title: "Song \(track)", album: "Album \(album)", albumId: "m\(album)", track: track, suffix: "wav")
+        }
+        let playlist = (1...5).flatMap { track in (1...4).map { song($0, track) } }
+        downloads.download(playlist)
+        let listed = (1...4).flatMap { album in (1...5).map { song(album, $0).id } }
+        #expect(downloads.arriving.map(\.id) == listed)
+        #expect(downloads.arriving.byAlbum().flatMap(\.songs).map(\.id) == listed)
+        func asked() -> Set<String> { Set(server.asked("stream") + server.asked("download")).filter { $0.hasPrefix("s") } }
+        #expect(await eventually { asked().count >= DownloadManager.limit })
+        #expect(asked() == Set(listed.prefix(DownloadManager.limit)))
+
+        // A song of an album that is in the line already joins it there.
+        downloads.download([song(2, 6), song(5, 1)])
+        #expect(downloads.arriving.map(\.id).suffix(12) == ["s2-6"] + listed.suffix(10) + ["s5-1"])
+        #expect(downloads.workingCount == DownloadManager.limit)
+        // What comes to the top does not wait for what is loading further down.
+        downloads.download([song(1, 0)])
+        #expect(downloads.arriving.first?.id == "s1-0")
+        #expect(downloads.workingCount == DownloadManager.limit + 1)
+        downloads.cancelAll()
+    }
+
     @Test(arguments: [true, false]) func waitsForAServerThatBrokeOff(isBehindAGate: Bool) async throws {
         let server = try await FakeServer()
         let model = try await signedIn(server)

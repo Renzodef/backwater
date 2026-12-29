@@ -32,7 +32,7 @@ public struct DownloadSource: Sendable {
 public final class DownloadManager {
     /// Songs that are asked for at the same time. The session cannot see to that: over HTTP/2 every request
     /// goes through one connection, so hundreds would reach the server together.
-    static let limit = 3
+    static let limit = 6
     /// The same while the app sleeps.
     static let backgroundLimit = 12
     /// While the app sleeps, nobody hands over the next song before all of these are done, and what it hands over
@@ -45,7 +45,8 @@ public final class DownloadManager {
     public private(set) var index = DownloadIndex() { didSet { sortedLists = nil } }
     public private(set) var progress: [String: Double] = [:]
     public private(set) var failed: Set<String> = []
-    /// What is on its way, in the order it was asked for.
+    /// What is on its way: the line, album by album. The songs are asked for in this order and shown in it,
+    /// so what is loading is always at the top.
     public private(set) var arriving: [Song] = []
     /// How many were asked for since nothing was on its way.
     private var asked = 0
@@ -98,9 +99,6 @@ public final class DownloadManager {
     @ObservationIgnored private var jobs: [String: DownloadJob] = [:]
     /// What the system is working on.
     @ObservationIgnored private var tasks: [String: URLSessionDownloadTask] = [:]
-    /// What comes after that, in order.
-    @ObservationIgnored private var waiting: [String] = []
-    @ObservationIgnored private var nextPlace = 1
     /// Tasks that were stopped on purpose. What they still report is of no interest.
     @ObservationIgnored private var dropped: Set<Int> = []
     @ObservationIgnored private var breaks: [String: Int] = [:]
@@ -123,7 +121,7 @@ public final class DownloadManager {
     public func load() async {
         index = await indexStore.load() ?? DownloadIndex()
         jobs = await jobStore.load() ?? [:]
-        nextPlace = (jobs.values.compactMap(\.place).max() ?? 0) + 1
+        var nextPlace = (jobs.values.compactMap(\.place).max() ?? 0) + 1
         let session = makeSession()
         // The older a task, the lower its number.
         let running = await session.allTasks.sorted { $0.taskIdentifier < $1.taskIdentifier }
@@ -135,20 +133,17 @@ public final class DownloadManager {
             }
             // Earlier versions knew no places and handed over everything at once.
             let isTooMuch = jobs[id]?.place == nil && tasks.count >= Self.limit && download.countOfBytesReceived == 0
-            if jobs[id]?.place == nil { jobs[id]?.place = takePlace() }
+            if jobs[id]?.place == nil {
+                jobs[id]?.place = nextPlace
+                nextPlace += 1
+            }
             if isTooMuch { drop(download) } else { tasks[id] = download }
         }
         let line = jobs.values.filter { $0.place != nil && !index.contains($0.song.id) }.sorted { ($0.place ?? 0) < ($1.place ?? 0) }.map(\.song)
-        waiting = line.map(\.id).filter { tasks[$0] == nil }
         for song in line { progress[song.id] = progress[song.id] ?? 0 }
         expectNothing()
         expect(line)
         for (id, job) in jobs where job.place == nil && !index.contains(id) { failed.insert(id) }
-    }
-
-    private func takePlace() -> Int {
-        defer { nextPlace += 1 }
-        return nextPlace
     }
 
     /// Moves to the music of another server. What is still on its way starts again when its own server comes back.
@@ -180,7 +175,7 @@ public final class DownloadManager {
         } else {
             configuration = .default
         }
-        configuration.httpMaximumConnectionsPerHost = 3
+        configuration.httpMaximumConnectionsPerHost = Self.limit
         configuration.allowsCellularAccess = true
         let created = URLSession(configuration: configuration, delegate: DownloadDelegate(manager: self), delegateQueue: nil)
         session = created
@@ -247,8 +242,10 @@ public final class DownloadManager {
         }
     }
 
+    /// Songs of an album that is in the line already join it there.
     private func expect(_ songs: [Song]) {
-        arriving += songs
+        arriving = (arriving + songs).byAlbum().flatMap(\.songs)
+        for (place, song) in arriving.enumerated() { jobs[song.id]?.place = place + 1 }
         asked += songs.count
     }
 
@@ -275,9 +272,8 @@ public final class DownloadManager {
             }
             failed.remove(song.id)
             breaks[song.id] = nil
-            jobs[song.id] = DownloadJob(song: song, fileExtension: source.fileExtension, isConverted: source.isConverted, place: takePlace())
+            jobs[song.id] = DownloadJob(song: song, fileExtension: source.fileExtension, isConverted: source.isConverted)
             progress[song.id] = 0
-            waiting.append(song.id)
             added.append(song)
         }
         if !added.isEmpty { expect(added) }
@@ -285,20 +281,17 @@ public final class DownloadManager {
         saveJobs()
     }
 
-    /// Gives the system the next songs, but never more than a few that begin together.
+    /// Gives the system the songs at the top of the line, but never more than a few that begin together.
+    /// Something further down may be loading since the app slept. The top does not wait for it.
     private func handOver(beforeSleep: Bool = false) {
         let sleeps = beforeSleep || isInBackground()
         let now = Date()
         // Asleep, the app cannot wait for the end of a pause. The system can.
         guard pauseUntil <= now || sleeps else { return }
         var last = max(now, pauseUntil, tasks.values.compactMap(\.earliestBeginDate).max() ?? now)
-        while tasks.count < (sleeps ? Self.aheadLimit : Self.limit), let id = waiting.first {
-            guard let song = jobs[id]?.song else {
-                waiting.removeFirst()
-                continue
-            }
-            guard let source = requestBuilder(song) else { return }
-            waiting.removeFirst()
+        for song in arriving.prefix(sleeps ? Self.aheadLimit : Self.limit) where tasks[song.id] == nil {
+            guard tasks.count < (sleeps ? Self.aheadLimit : Self.backgroundLimit), let source = requestBuilder(song) else { return }
+            let id = song.id
             jobs[id]?.fileExtension = source.fileExtension
             jobs[id]?.isConverted = source.isConverted
             jobs[id]?.isUnhurried = sleeps
@@ -362,18 +355,16 @@ public final class DownloadManager {
     private func dropAll() {
         tasks.values.forEach(drop)
         tasks = [:]
-        waiting = []
         breaks = [:]
         endPause()
     }
 
-    /// Back into the line, each at its own place.
+    /// They wait again, each at its own place in the line.
     private func putBack(_ ids: [String]) {
         for id in ids {
             if let task = tasks.removeValue(forKey: id) { drop(task) }
             progress[id] = 0
         }
-        waiting = Set(waiting + ids).sorted { (jobs[$0]?.place ?? 0) < (jobs[$1]?.place ?? 0) }
     }
 
     public func download(album: AlbumDetail) {
@@ -405,7 +396,6 @@ public final class DownloadManager {
 
     private func forget(_ songIDs: [String]) {
         let ids = Set(songIDs)
-        waiting.removeAll(where: ids.contains)
         for id in ids {
             if let task = tasks.removeValue(forKey: id) { drop(task) }
             progress[id] = nil
@@ -543,7 +533,6 @@ public final class DownloadManager {
             return
         }
         endPause()
-        waiting.removeAll { $0 == songID }
         breaks[songID] = nil
         let fileName = "\(SafeFileName.make(songID)).\(job.fileExtension)"
         let destination = paths.downloadFiles.appending(path: fileName)
