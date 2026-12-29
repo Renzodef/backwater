@@ -141,6 +141,8 @@ public struct CapsuleActionStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .font(.subheadline.weight(.semibold))
             .labelStyle(.titleAndIcon)
             .padding(.horizontal, Theme.Space.large)
