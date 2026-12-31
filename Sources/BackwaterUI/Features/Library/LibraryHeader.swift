@@ -240,14 +240,14 @@ struct ListingBar: View {
             }
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
-            .lineLimit(1)
+            .shrinksToFit()
             .layoutPriority(1)
             if let order = model.orderTitle(for: listing.kind) {
                 ListingMenu {
                     Text(order)
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkSoft)
-                        .lineLimit(1)
+                        .shrinksToFit()
                         .contentShape(.rect)
                 }
             }

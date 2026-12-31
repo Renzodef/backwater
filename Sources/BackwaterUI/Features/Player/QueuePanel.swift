@@ -162,7 +162,7 @@ private struct QueueEditBar: View {
                     .frame(height: 20)
                 title
                     .font(.caption2.weight(.medium))
-                    .lineLimit(1)
+                    .shrinksToFit()
             }
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(.rect)
@@ -210,12 +210,11 @@ private struct QueueRow: View {
                 Text(item.song.title)
                     .font(.body)
                     .foregroundStyle(isCurrent ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.primary))
-                    .lineLimit(1)
                 Text(item.song.artist ?? "")
                     .font(.subheadline)
                     .opacity(0.6)
-                    .lineLimit(1)
             }
+            .wraps()
             Spacer(minLength: Theme.Space.small)
             if let duration = item.song.duration {
                 Text(verbatim: Formatting.duration(duration))

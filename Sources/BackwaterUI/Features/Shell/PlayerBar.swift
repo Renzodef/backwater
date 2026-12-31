@@ -25,12 +25,13 @@ struct PlayerBar: View {
                             Text(song.title)
                                 .font(.subheadline.weight(.medium))
                                 .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
+                                .shrinksToFit(lines: 2)
                             Text(song.artist ?? "")
                                 .font(.footnote)
                                 .foregroundStyle(Theme.inkSoft)
-                                .lineLimit(1)
+                                .shrinksToFit(lines: 2)
                         }
+                        .multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)

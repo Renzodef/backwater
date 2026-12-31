@@ -180,7 +180,7 @@ private struct HitRow: View {
                             .font(Theme.Typeface.rowDetail)
                             .foregroundStyle(Theme.inkSoft)
                     }
-                    .lineLimit(1)
+                    .wraps()
                     Spacer(minLength: Theme.Space.small)
                     switch hit {
                     case .album(let album): DownloadCountLabel(count: model.downloadCount(of: album))

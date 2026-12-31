@@ -126,6 +126,20 @@ public struct PressableStyle: ButtonStyle {
     }
 }
 
+extension View {
+    /// For words that stand in a bar or a button and cannot push everything else away. They get smaller before anything is cut.
+    func shrinksToFit(lines: Int = 1) -> some View {
+        // Only a lack of width makes them smaller. Any height they need for their lines is theirs.
+        lineLimit(lines).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// For names in lists and on pages. They go on in the next line, however long they are,
+    /// and never give up a line to the picture above them.
+    func wraps(_ alignment: TextAlignment = .leading) -> some View {
+        multilineTextAlignment(alignment).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 public struct CapsuleActionStyle: ButtonStyle {
     public enum Kind {
         case filled
@@ -141,11 +155,10 @@ public struct CapsuleActionStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .shrinksToFit()
             .font(.subheadline.weight(.semibold))
             .labelStyle(.titleAndIcon)
-            .padding(.horizontal, Theme.Space.large)
+            .padding(.horizontal, Theme.Space.standard)
             .frame(maxWidth: .infinity, minHeight: 48)
             .foregroundStyle(kind == .filled ? AnyShapeStyle(Theme.background) : AnyShapeStyle(Theme.ink))
             .background {

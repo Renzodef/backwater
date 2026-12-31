@@ -97,7 +97,7 @@ struct AlbumTile: View {
                         DownloadCountLabel(count: count)
                             .padding(.top, 2)
                     }
-                    .lineLimit(1)
+                    .wraps()
                 }
             }
             .contentShape(.rect)
@@ -127,12 +127,11 @@ struct AlbumListRow: View {
                         Text(album.name)
                             .font(Theme.Typeface.rowTitle)
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
                         Text(album.artist ?? "")
                             .font(Theme.Typeface.rowDetail)
                             .foregroundStyle(Theme.inkSoft)
-                            .lineLimit(1)
                     }
+                    .wraps()
                     Spacer(minLength: Theme.Space.small)
                     DownloadCountLabel(count: model.downloadCount(of: album))
                     if let year = album.year, year > 0 {
@@ -166,7 +165,7 @@ struct ArtistRow: View {
                 Text(artist.name)
                     .font(Theme.Typeface.rowTitle)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .wraps()
                 Spacer(minLength: Theme.Space.small)
                 if let count = artist.albumCount, count > 0 {
                     Text(count, format: .number)
@@ -209,7 +208,7 @@ struct ArtistBubble: View {
                 Text(artist.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .wraps(.center)
             }
             .frame(width: 112)
             .contentShape(.rect)
@@ -234,7 +233,7 @@ struct PlaylistRow: View {
                         Text(playlist.name)
                             .font(Theme.Typeface.subheading)
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
+                            .wraps()
                         Text("\(playlist.songCount ?? 0) songs")
                             .font(Theme.Typeface.rowDetail)
                             .foregroundStyle(Theme.inkSoft)

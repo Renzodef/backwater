@@ -140,7 +140,7 @@ struct MiniPlayer: View {
                         Text(song.title)
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
+                            .shrinksToFit(lines: 3)
                         Group {
                             if let dragTime {
                                 Text(verbatim: "\(Formatting.duration(dragTime)) / \(Formatting.duration(model.player.clock.duration))")
@@ -151,8 +151,9 @@ struct MiniPlayer: View {
                         }
                         .font(.footnote)
                         .foregroundStyle(Theme.inkSoft)
-                        .lineLimit(1)
+                        .shrinksToFit(lines: 2)
                     }
+                    .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)

@@ -138,7 +138,7 @@ public struct NowPlayingView: View {
                     .textCase(.uppercase)
                     .tracking(1.4)
                     .opacity(0.6)
-                LinkedName(name: playlist.name, isLink: true)
+                LinkedName(name: playlist.name, isLink: true, lines: 2)
                     .font(.subheadline.weight(.medium))
             }
             .frame(minHeight: 44)
@@ -164,15 +164,16 @@ public struct NowPlayingView: View {
     }
 
     private func titleRow(_ song: Song) -> some View {
-        HStack(alignment: .center, spacing: Theme.Space.medium) {
+        // The queue has the whole title at its top and needs the room for the songs that follow.
+        let isTight = router.panel == .queue
+        return HStack(alignment: .center, spacing: Theme.Space.medium) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(song.title)
                     .font(Theme.Typeface.heading)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .shrinksToFit(lines: isTight ? 2 : 4)
                     .padding(.bottom, Theme.Space.tight)
-                link(song.album, to: song.albumRoute)
-                link(song.artist, to: song.artistRoute)
+                link(song.album, to: song.albumRoute, lines: isTight ? 2 : 3)
+                link(song.artist, to: song.artistRoute, lines: isTight ? 1 : 3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             FavoriteButton(song: song, size: 44)
@@ -180,10 +181,10 @@ public struct NowPlayingView: View {
         }
     }
 
-    @ViewBuilder private func link(_ name: String?, to route: Route?) -> some View {
+    @ViewBuilder private func link(_ name: String?, to route: Route?, lines: Int) -> some View {
         if let name, !name.isEmpty {
             Button { open(route) } label: {
-                LinkedName(name: name, isLink: route != nil)
+                LinkedName(name: name, isLink: route != nil, lines: lines)
                     .font(.body)
                     .opacity(0.7)
                     // Room for a finger, as there are two of them.
@@ -210,18 +211,14 @@ public struct NowPlayingView: View {
 private struct LinkedName: View {
     let name: String
     let isLink: Bool
+    let lines: Int
 
     var body: some View {
-        HStack(spacing: Theme.Space.tight) {
-            Text(verbatim: name)
-                .lineLimit(1)
-            if isLink {
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
-                    .opacity(0.6)
-                    .accessibilityHidden(true)
-            }
-        }
+        // The arrow is part of the text, so it follows the last word also in a second line.
+        let arrow = Text(Image(systemName: "chevron.right")).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
+        (isLink ? Text("\(Text(verbatim: name))\u{2060} \(arrow)") : Text(verbatim: name))
+            .shrinksToFit(lines: lines)
+            .accessibilityLabel(Text(verbatim: name))
     }
 }
 
@@ -318,7 +315,7 @@ private struct LyricsAligner: View {
             .foregroundStyle(offset == 0 || isOpen ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.accent))
         }
         .font(.subheadline.weight(.medium))
-        .lineLimit(1)
+        .shrinksToFit()
         .chrome(in: .capsule, isInteractive: true, isOnArtwork: true)
         .animation(Theme.Motion.quick, value: offset)
         // What is moved next must not be another song by mistake.

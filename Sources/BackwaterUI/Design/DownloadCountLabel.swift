@@ -67,26 +67,34 @@ struct CountedLine<Name: View>: View {
 /// The same with words, for the page of an album, an artist or a playlist. It explains the symbols too.
 struct DownloadSummary: View {
     let count: DownloadCount
+    var alignment = HorizontalAlignment.leading
+    /// In the list of favorites it goes without saying what they are.
+    var isFavorites = false
 
     var body: some View {
         if count.songs > 0 {
-            HStack(spacing: Theme.Space.medium) {
-                part(count.part.symbols, Text(count.summary), style: count.part.style)
-                if count.staying > 0 {
-                    part([DownloadSymbol.staying], count.repeatsItself ? Text("Protected") : Text("\(count.staying) favorites"), style: Theme.inkSoft)
-                }
+            // Side by side where there is room for all the words, or else one below the other.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.medium) { parts }
+                VStack(alignment: alignment, spacing: 2) { parts }
             }
             .font(.footnote.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
-            .lineLimit(1)
             .transition(.opacity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: count.spoken))
         }
     }
 
+    @ViewBuilder private var parts: some View {
+        part(count.part.symbols, Text(count.summary), style: count.part.style)
+        if count.staying > 0 {
+            part([DownloadSymbol.staying], isFavorites || count.part == .favorites && count.repeatsItself ? Text("Protected") : Text("\(count.staying) favorites"), style: Theme.inkSoft)
+        }
+    }
+
     private func part(_ symbols: [String], _ text: Text, style: ThemeColor) -> some View {
-        HStack(spacing: Theme.Space.tight) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.tight) {
             HStack(spacing: 2) {
                 ForEach(symbols, id: \.self) { Image(systemName: $0) }
             }
@@ -150,7 +158,7 @@ extension DownloadCount.Part {
 
 extension DownloadCount {
     /// The number of favorites that stay would be the same number once more.
-    fileprivate var repeatsItself: Bool { part == .favorites && staying == songs }
+    fileprivate var repeatsItself: Bool { staying == songs }
 
     fileprivate var summary: LocalizedStringResource {
         switch part {

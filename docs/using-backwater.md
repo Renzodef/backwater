@@ -250,7 +250,8 @@ device, however many songs that is. The rest can still be downloaded with the bu
 with many at once, [select them](#select-several).
 
 A lock marks favorites that stay. While **Download favorites** is on, a favorite cannot be removed from the
-device, not even with **Remove all**. The number beside the lock says how many of the downloads those are.
+device, not even with **Remove all**. The number beside the lock says how many of the downloads those are. Without a number
+it is all of them.
 Take the heart away, or turn the setting off, and they can go like any other download. An album with a
 favorite that stays is still in the library [offline](#offline), under its own artist, after you removed
 its other downloads.

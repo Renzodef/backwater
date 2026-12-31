@@ -148,7 +148,7 @@ private struct ArrivingAlbum: View {
                         .foregroundStyle(Theme.inkSoft)
                 }
             }
-            .lineLimit(1)
+            .wraps()
             Spacer(minLength: Theme.Space.small)
             Text(verbatim: "\(arrived)/\(album.songs.count)")
                 .font(.footnote.monospacedDigit())
@@ -199,7 +199,7 @@ private struct ArrivingRow: View {
                         .foregroundStyle(Theme.inkSoft)
                 }
             }
-            .lineLimit(1)
+            .wraps()
             Spacer(minLength: Theme.Space.small)
             DownloadBadge(state: state, side: 20)
                 .font(.title3)

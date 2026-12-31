@@ -22,7 +22,8 @@ struct ContinueRow: View {
                             .font(.subheadline)
                             .foregroundStyle(Theme.ink)
                     }
-                    .lineLimit(1)
+                    .shrinksToFit(lines: 2)
+                    .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)

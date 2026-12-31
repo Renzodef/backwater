@@ -136,23 +136,23 @@ struct PlaylistDetailView: View {
     }
 
     private func header(_ shown: [Song]) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.large) {
+        let side: CGFloat = layoutMode == .compact ? 120 : 180
+        return VStack(alignment: .leading, spacing: Theme.Space.large) {
             HStack(alignment: .bottom, spacing: Theme.Space.standard) {
                 ArtworkView(id: playlist.coverArt, size: .medium, cornerRadius: Theme.Radius.hero)
-                    .frame(width: layoutMode == .compact ? 120 : 180)
+                    .frame(width: side, height: side)
                     .shadow(color: .black.opacity(0.18), radius: 20, y: 10)
                 VStack(alignment: .leading, spacing: Theme.Space.small) {
                     Eyebrow("Playlist")
                     Text(verbatim: name)
                         .font(Theme.Typeface.title)
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
                         .accessibilityAddTraits(.isHeader)
                     Text(verbatim: Meta.line(songs: entries.isEmpty ? playlist.songCount : entries.count,
                                              seconds: entries.isEmpty ? playlist.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Theme.inkSoft)
-                    DownloadSummary(count: downloadCount)
+                    DownloadSummary(count: downloadCount, isFavorites: playlist.isFavorites)
                 }
                 Spacer(minLength: 0)
             }

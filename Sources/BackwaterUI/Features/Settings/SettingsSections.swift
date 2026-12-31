@@ -58,7 +58,6 @@ struct ServerSection: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.inkSoft)
                 }
-                .lineLimit(1)
             }
             ForEach(model.otherServers) { server in
                 Button {
@@ -70,7 +69,7 @@ struct ServerSection: View {
                             .font(.subheadline)
                             .foregroundStyle(Theme.inkSoft)
                     }
-                    .lineLimit(1)
+                    .wraps()
                 }
             }
             HStack {

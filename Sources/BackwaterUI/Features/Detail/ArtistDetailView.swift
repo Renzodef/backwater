@@ -78,12 +78,18 @@ struct ArtistDetailView: View {
             HStack(alignment: .bottom, spacing: Theme.Space.standard) {
                 VStack(alignment: .leading, spacing: Theme.Space.small) {
                     Eyebrow("Artist")
-                    Text(artist.name)
-                        .font(Theme.Typeface.display)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(3)
-                        .minimumScaleFactor(0.7)
-                        .accessibilityAddTraits(.isHeader)
+                    ViewThatFits(in: .horizontal) {
+                        // A single long word gets smaller before it is divided.
+                        if !artist.name.contains(" ") {
+                            Text(artist.name)
+                            Text(artist.name).font(Theme.Typeface.title)
+                            Text(artist.name).font(Theme.Typeface.heading)
+                        }
+                        Text(artist.name)
+                    }
+                    .font(Theme.Typeface.display)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
                     // Keeps its line while the albums load, or everything below would move down when they come.
                     let count = isLoaded ? albums.count : artist.albumCount ?? 0
                     Text("\(count) albums")

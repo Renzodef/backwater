@@ -19,14 +19,13 @@ struct AlbumCard: View {
                     Text(album.name)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
                     CountedLine(count: count) {
                         Text(verbatim: showsArtist ? album.artist ?? "" : album.year.flatMap { $0 > 0 ? String($0) : nil } ?? "")
                             .font(.footnote)
                             .foregroundStyle(Theme.inkSoft)
-                            .lineLimit(1)
                     }
                 }
+                .wraps()
             }
             .contentShape(.rect)
         }
@@ -287,14 +286,15 @@ struct SongRow: View {
                         Text(song.title)
                             .font(Theme.Typeface.rowTitle)
                             .foregroundStyle(isCurrent ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.ink))
-                            .lineLimit(1)
                         if showsArtist, let artist = song.artist, !artist.isEmpty {
                             Text(artist)
                                 .font(Theme.Typeface.rowDetail)
                                 .foregroundStyle(Theme.inkSoft)
-                                .lineLimit(1)
                         }
                     }
+                    .wraps()
+                    // Names of several lines would touch the line below them.
+                    .padding(.vertical, 2)
                     Spacer(minLength: Theme.Space.small)
                     DownloadBadge(state: model.downloads.state(for: song.id), stays: model.stays(song))
                         .font(.footnote)

@@ -23,11 +23,12 @@ struct SelectionBar: View {
                         .foregroundStyle(Theme.ink)
                     DownloadCountLabel(count: count)
                 }
-                .lineLimit(1)
+                .shrinksToFit()
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 Button(selection.hasAll ? "Deselect all" : "Select all") { selection.toggleAll() }
                     .font(.subheadline.weight(.medium))
+                    .shrinksToFit()
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(PressableStyle())
                     .frame(minHeight: 44)
@@ -141,8 +142,7 @@ private struct BarLabel: View {
                 .frame(height: 24)
             Text(title)
                 .font(.caption2.weight(.medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .shrinksToFit()
         }
         .frame(maxWidth: .infinity, minHeight: 56)
         .contentShape(.rect)

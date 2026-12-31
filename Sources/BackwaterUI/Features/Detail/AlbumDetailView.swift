@@ -206,7 +206,7 @@ struct AlbumDetailView: View {
                                      seconds: songs.isEmpty ? current.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
-            DownloadSummary(count: model.downloadCount(of: current))
+            DownloadSummary(count: model.downloadCount(of: current), alignment: alignment)
             Group {
                 switch starSearch {
                 case .finished:
