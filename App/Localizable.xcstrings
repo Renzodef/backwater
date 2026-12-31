@@ -241,6 +241,126 @@
         }
       }
     },
+    "%lld downloaded, only favorites": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, only favorites"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, only favorites"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricata, solo preferiti"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricate, solo preferiti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld downloaded, only stars": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, only stars"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, only stars"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricata, solo stelle"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricate, solo stelle"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld downloaded, stars and favorites": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, stars and favorites"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded, stars and favorites"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricata, stelle e preferiti"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricate, stelle e preferiti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld favorites": {
       "localizations": {
         "en": {
@@ -2531,12 +2651,32 @@
         }
       }
     },
+    "Only favorites": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo i preferiti"
+          }
+        }
+      }
+    },
     "Only for a server behind Cloudflare Access or a similar gate. Headers go to the server address, never to the home network address.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Solo per un server dietro Cloudflare Access o un filtro simile. Le intestazioni vanno all’indirizzo del server, mai a quello della rete di casa."
+          }
+        }
+      }
+    },
+    "Only stars": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo le stelle"
           }
         }
       }
@@ -2943,6 +3083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Informativa sulla privacy"
+          }
+        }
+      }
+    },
+    "Protected": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protetti"
           }
         }
       }
@@ -4259,6 +4409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quando la coda finisce, seguono canzoni simili"
+          }
+        }
+      }
+    },
+    "Whole album": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutto l’album"
           }
         }
       }

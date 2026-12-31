@@ -23,6 +23,8 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public private(set) var playlistSongs: [String: [String]] = [:]
     /// What the server says about albums that are here with some songs only. A song alone does not know whose album it is on.
     private var partialAlbums: [String: Album] = [:]
+    /// Songs with a star, by album, where the user wanted only those. A star may move later, but these stay the chosen ones.
+    public private(set) var starSongs: [String: Set<String>] = [:]
 
     public init() {}
 
@@ -33,6 +35,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedPlaylists = try container.decodeIfPresent([String: Playlist].self, forKey: .pinnedPlaylists) ?? [:]
         playlistSongs = try container.decodeIfPresent([String: [String]].self, forKey: .playlistSongs) ?? [:]
         partialAlbums = try container.decodeIfPresent([String: Album].self, forKey: .partialAlbums) ?? [:]
+        starSongs = try container.decodeIfPresent([String: Set<String>].self, forKey: .starSongs) ?? [:]
     }
 
     public var totalBytes: Int64 { songs.values.reduce(0) { $0 + $1.bytes } }
@@ -55,6 +58,24 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public mutating func pin(_ album: Album) {
         pinnedAlbums[album.id] = album
         partialAlbums[album.id] = nil
+        starSongs[album.id] = nil
+    }
+
+    /// From now on only the songs with a star are wanted. Those that had one before stay with them.
+    public mutating func choose(stars: Set<String>, ofAlbum id: String) {
+        let before = (starSongs[id] ?? []).intersection(songs.keys)
+        unpinAlbum(id)
+        starSongs[id] = before.union(stars)
+    }
+
+    /// The user no longer wants these songs. Returns whether any had been chosen for its star.
+    public mutating func forgetStars(_ songIDs: Set<String>) -> Bool {
+        let changed = starSongs.filter { !$0.value.isDisjoint(with: songIDs) }
+        for (id, stars) in changed {
+            let left = stars.subtracting(songIDs)
+            starSongs[id] = left.isEmpty ? nil : left
+        }
+        return !changed.isEmpty
     }
 
     public mutating func pin(_ playlist: Playlist, songIDs: [String]) {
@@ -72,9 +93,9 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         return ids.allSatisfy { songs[$0] != nil }
     }
 
-    /// True when a downloaded album or playlist still needs this song.
+    /// True when a downloaded album or playlist still needs this song, or when it was chosen for its star.
     public func isKept(songID: String, albumID: String) -> Bool {
-        pinnedAlbums[albumID] != nil || playlistSongs.values.contains { $0.contains(songID) }
+        pinnedAlbums[albumID] != nil || starSongs[albumID]?.contains(songID) == true || playlistSongs.values.contains { $0.contains(songID) }
     }
 
     /// Albums of which every song is here, no matter how they came.
@@ -106,8 +127,9 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         Set(songs.values.compactMap(\.song.coverArt)).union(pinnedAlbums.values.compactMap(\.coverArt))
     }
 
-    /// The album is no longer wanted as a whole. For as long as a song of it stays, it is listed as before.
+    /// The album is no longer wanted, neither as a whole nor for its stars. For as long as a song of it stays, it is listed as before.
     public mutating func unpinAlbum(_ id: String) {
+        starSongs[id] = nil
         guard var album = pinnedAlbums.removeValue(forKey: id) else { return }
         album.created = songs.values.filter { $0.song.albumId == id }.map(\.addedAt).max()
         partialAlbums[id] = album
@@ -157,6 +179,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
 
     public mutating func unpinAll() {
         for id in pinnedAlbums.keys { unpinAlbum(id) }
+        starSongs.removeAll()
         pinnedPlaylists.removeAll()
         playlistSongs.removeAll()
     }
@@ -165,6 +188,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         songs.removeAll()
         pinnedAlbums.removeAll()
         partialAlbums.removeAll()
+        starSongs.removeAll()
         pinnedPlaylists.removeAll()
         playlistSongs.removeAll()
     }

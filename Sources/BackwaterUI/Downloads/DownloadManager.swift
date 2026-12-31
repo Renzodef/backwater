@@ -439,6 +439,14 @@ public final class DownloadManager {
         download(album.songs)
     }
 
+    /// Only these songs of the album, because they have a star.
+    func download(stars songs: [Song], of album: Album) {
+        index.choose(stars: Set(songs.map(\.id)), ofAlbum: album.id)
+        saveIndex()
+        if let cover = album.coverArt { pinArtwork(cover) }
+        download(songs)
+    }
+
     public func download(playlist: PlaylistDetail) {
         index.pin(playlist.playlist, songIDs: playlist.songs.map(\.id))
         saveIndex()
@@ -477,6 +485,7 @@ public final class DownloadManager {
             failed.remove(id)
             settle(id, isCancelled: true)
         }
+        if index.forgetStars(ids) { saveIndex() }
     }
 
     public func remove(songIDs: [String]) {

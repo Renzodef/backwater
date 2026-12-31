@@ -296,4 +296,84 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(await library.hasKeptListens(albumID: "a"))
         #expect(transport.calls == 0)
     }
+
+    // MARK: Downloading only some songs of an album
+
+    private func onDevice(_ model: AppModel) -> Set<String> { Set(model.downloads.index.songs.keys) }
+
+    @Test func downloadsOnlyTheSongsWithAStar() async throws {
+        let server = try await taggedServer()
+        server.update { $0.starredSongs = ["a13"] }
+        let model = try await signedIn(server)
+        let album = Album(id: "a1", name: "Album a1")
+        #expect(model.downloadChoices(of: album) == [.everything, .favorites])
+        model.preferences.popularSongs = true
+        #expect(model.downloadChoices(of: album) == [.everything, .stars, .favorites])
+        #expect(model.downloadChoices(of: album, stars: []) == [.everything, .favorites])
+
+        await model.download(.stars, of: album)
+        await waitForDownload(model, songs: 1)
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12"], staying: [], part: .stars))
+        #expect(model.downloadChoices(of: album) == [.everything, .favorites])
+        #expect(model.downloadChoices(of: album, stars: ["a12"]) == [.everything, .favorites])
+        #expect(model.downloadChoices(of: album, stars: ["a14"]) == [.everything, .stars, .favorites])
+        #expect(await model.library.hasKeptListens(albumID: "a1"))
+
+        // A favorite that comes by itself changes nothing about it.
+        await model.download(playlist: model.library.favorites)
+        await waitForDownload(model, songs: 2)
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: ["a13"], part: .stars))
+        #expect(model.downloadChoices(of: album) == [.everything])
+
+        await model.download(.everything, of: album)
+        await waitForDownload(model, songs: 5)
+        #expect(model.downloadCount(of: album).part == .everything)
+        #expect(model.downloadChoices(of: album).isEmpty)
+        #expect(model.downloads.index.starSongs.isEmpty)
+    }
+
+    @Test func aSongWithAStarStaysWithoutItsHeart() async throws {
+        let server = try await taggedServer()
+        server.update { $0.starredSongs = ["a12", "a13"] }
+        let model = try await signedIn(server)
+        model.preferences.popularSongs = true
+        let album = Album(id: "a1", name: "Album a1")
+        await model.download(playlist: model.library.favorites)
+        await waitForDownload(model, songs: 2)
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: ["a12", "a13"], part: .favorites))
+        // It is here already, but now the user wants it for its star.
+        await model.download(.stars, of: album)
+        #expect(model.downloadCount(of: album).part == .stars)
+        model.library.unstar(model.library.starred.songs)
+        #expect(await eventually { server.count("unstar") > 0 })
+        await model.sync(.automatic)
+        #expect(await eventually { onDevice(model) == ["a12"] })
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12"], staying: [], part: .stars))
+        model.removeDownloads(of: album)
+        #expect(onDevice(model).isEmpty && model.downloads.index.starSongs.isEmpty)
+    }
+
+    @Test func downloadsOnlyTheFavoritesOfAnAlbum() async throws {
+        let server = try await taggedServer()
+        server.update { $0.starredSongs = ["a11", "a13", "a21"] }
+        let model = try await signedIn(server)
+        let album = Album(id: "a1", name: "Album a1")
+        await model.download(.favorites, of: album)
+        await waitForDownload(model, songs: 2)
+        #expect(onDevice(model) == ["a11", "a13"])
+        #expect(model.downloadCount(of: album).part == .favorites)
+        #expect(model.downloadChoices(of: album) == [.everything])
+        #expect(!model.preferences.downloadFavorites)
+    }
+
+    @Test func saysWhyThereIsNoStarToDownload() async throws {
+        let server = try await taggedServer()
+        defer { withExtendedLifetime(server) {} }
+        let model = try await signedIn(server)
+        model.preferences.popularSongs = true
+        transport.isUnplayed = true
+        await model.download(.stars, of: Album(id: "a1", name: "Album a1"))
+        #expect(model.library.notice == String(localized: AlbumStars.Obstacle.tooFewPlays.message))
+        #expect(model.downloads.arriving.isEmpty && model.downloads.index.starSongs.isEmpty)
+    }
 }

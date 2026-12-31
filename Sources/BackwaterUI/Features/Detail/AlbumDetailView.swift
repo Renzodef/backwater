@@ -125,6 +125,12 @@ struct AlbumDetailView: View {
         }
     }
 
+    /// Nil while nobody knows yet.
+    private var knownStars: Set<String>? {
+        if case .stopped = starSearch { return popular }
+        return popular.isEmpty ? nil : popular
+    }
+
     /// What to compare the songs by. Nil while the stars are turned off.
     private var comparable: PopularSongs.Comparison? {
         model.preferences.popularSongs ? PopularSongs.comparison(of: songs, on: current) : nil
@@ -212,8 +218,12 @@ struct AlbumDetailView: View {
                     }
                     .accessibilityElement(children: .combine)
                 case .stopped(let obstacle):
-                    Label(popular.isEmpty ? obstacle.message : "Stars not updated: the service does not answer", systemImage: "star.slash")
-                        .multilineTextAlignment(alignment == .center ? .center : .leading)
+                    Label {
+                        Text(popular.isEmpty ? obstacle.message : "Stars not updated: the service does not answer")
+                    } icon: {
+                        Image(systemName: "star.slash")
+                    }
+                    .multilineTextAlignment(alignment == .center ? .center : .leading)
                 }
             }
             .font(.footnote)
@@ -275,8 +285,9 @@ struct AlbumDetailView: View {
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("Cancel download")
         } else if !isOnDevice || !(songs.isEmpty || model.isOffline || model.downloads.isComplete(songs)) {
-            Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: current) } }
+            AlbumDownloadButton(album: current, songs: songs, stars: knownStars)
                 .buttonStyle(IconButtonStyle())
+                .menuIndicator(.hidden)
                 .foregroundStyle(Theme.inkSoft)
                 .disabled(model.isOffline || songs.isEmpty)
         }

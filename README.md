@@ -57,8 +57,8 @@ with no account, no analytics and no service in the middle.
   headphones or your car run late.
 - **Stars for popular songs.** If you like, a small star marks the songs of an
   album that people play most, with open data from ListenBrainz.
-- **Offline when you need it.** Download albums, playlists or single songs, or
-  keep your favorites on the device automatically.
+- **Offline when you need it.** Download albums, only their popular songs,
+  playlists or single songs, or keep your favorites on the device automatically.
   When the server is out of reach the app shows what is on the device.
 - **Playlists and favorites live on the server.** Songs with a heart are always the
   first playlist. Every device and every other Navidrome client sees the same

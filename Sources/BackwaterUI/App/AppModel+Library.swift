@@ -88,7 +88,7 @@ enum AlbumStars: Equatable {
     enum Obstacle {
         case unrecognized, tooFewPlays, offline, unanswered
 
-        var message: LocalizedStringKey {
+        var message: LocalizedStringResource {
             switch self {
             case .unrecognized: "Stars not calculated: songs not recognized"
             case .tooFewPlays: "Stars not calculated: few plays on ListenBrainz"
@@ -126,7 +126,8 @@ extension AppModel {
         defer { isKeepingPopularSongs = false }
         // Names are looked up at other addresses than recordings. The one that does not answer waits for the next sync.
         var silent: Set<Bool> = []
-        for id in downloads.index.pinnedAlbums.keys.sorted() where silent.count < 2 {
+        let albums = Set(downloads.index.pinnedAlbums.keys).union(downloads.index.starSongs.keys)
+        for id in albums.sorted() where silent.count < 2 {
             guard preferences.popularSongs, phase == .ready, !isOffline else { return }
             guard await !library.hasKeptListens(albumID: id), let detail = try? await library.albumDetail(id: id) else { continue }
             let isByName = PopularSongs.comparison(of: detail.songs, on: detail.album)?.isByName ?? false

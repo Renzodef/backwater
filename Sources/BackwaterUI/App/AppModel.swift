@@ -85,6 +85,8 @@ public final class AppModel {
     @ObservationIgnored var push = PushAccess()
     @ObservationIgnored var needsAnotherSync = false
     @ObservationIgnored var isKeepingPopularSongs = false
+    /// Albums whose stars someone waits for, to download the songs that have one.
+    var starSearches = 0
     @ObservationIgnored var lastSyncAttempt = Date.distantPast
     @ObservationIgnored var syncFailures = 0
     @ObservationIgnored var isInBackground = false

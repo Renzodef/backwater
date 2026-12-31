@@ -14,7 +14,8 @@ extension AppModel {
 
     func downloadCount(of album: Album) -> DownloadCount {
         let lists = downloads.lists
-        return DownloadCount(lists.songIDsByAlbum[album.id] ?? [], staying: stayingSongs, isComplete: lists.completeAlbumIDs.contains(album.id))
+        return DownloadCount(album: lists.songIDsByAlbum[album.id] ?? [], isComplete: lists.completeAlbumIDs.contains(album.id),
+                             stars: downloads.index.starSongs[album.id] ?? [], favorites: library.starredSongs, staying: stayingSongs)
     }
 
     func downloadCount(of albums: [Album]) -> DownloadCount {
@@ -32,13 +33,13 @@ extension AppModel {
         if playlist.isFavorites { return downloadCount(ofPlaylistWith: library.starred.songs) }
         let songIDs = downloads.index.playlistSongs[playlist.id] ?? []
         let here = songIDs.filter(downloads.lists.songIDs.contains)
-        return DownloadCount(here, staying: stayingSongs, isComplete: here.count >= max(songIDs.count, playlist.songCount ?? 0))
+        return DownloadCount(here, staying: stayingSongs, part: here.count >= max(songIDs.count, playlist.songCount ?? 0) ? .everything : .some)
     }
 
     /// Pass all songs of the playlist.
     func downloadCount(ofPlaylistWith songs: [Song]) -> DownloadCount {
         var count = downloadCount(of: songs)
-        count.isComplete = downloads.isComplete(songs)
+        if downloads.isComplete(songs) { count.part = .everything }
         return count
     }
 

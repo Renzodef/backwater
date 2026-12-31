@@ -105,11 +105,8 @@ struct AlbumMenuItems: View {
         Button("Add to playlist…", systemImage: "text.badge.plus") {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
         }
-        let count = model.downloadCount(of: album)
-        if !model.isOffline, !count.isComplete {
-            Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: album) } }
-        }
-        if count.songs > 0 {
+        if !model.isOffline, !model.downloadCount(of: album).isComplete { AlbumDownloadButton(album: album) }
+        if model.downloadCount(of: album).songs > 0 {
             Button("Remove downloads", systemImage: "trash", role: .destructive) { model.askToRemoveDownloads(of: album) }
         }
         if let artistID = album.artistId {
@@ -118,6 +115,49 @@ struct AlbumMenuItems: View {
                 router.open(.artist(Artist(id: artistID, name: album.artist ?? "")))
             }
         }
+    }
+}
+
+/// Downloads the album at once, or asks which part of it where there is a choice.
+struct AlbumDownloadButton: View {
+    let album: Album
+    /// All songs of the album, where they are known. Then every choice says what it brings.
+    var songs: [Song] = []
+    /// Nil while nobody knows which songs have one.
+    var stars: Set<String>?
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let choices = model.downloadChoices(of: album, stars: stars)
+        if choices.count > 1 {
+            Menu("Download", systemImage: "arrow.down.circle") {
+                ForEach(choices, id: \.self) { part in
+                    Button { download(part) } label: {
+                        Text(part.title)
+                        if let missing = missing(part) { Text("\(missing.count) songs, \(model.downloads.size(of: missing).inBytes)") }
+                        Image(systemName: part.menuSymbol)
+                    }
+                }
+            }
+        } else {
+            Button("Download", systemImage: "arrow.down.circle") { download(.everything) }
+        }
+    }
+
+    private func download(_ part: DownloadCount.Part) {
+        Task { await model.download(part, of: album) }
+    }
+
+    /// What would arrive. Nil when that is not known.
+    private func missing(_ part: DownloadCount.Part) -> [Song]? {
+        let wanted: [Song] = switch part {
+        case .everything, .some: songs
+        case .stars: songs.filter { stars?.contains($0.id) == true }
+        case .favorites: songs.filter { model.library.starredSongs.contains($0.id) }
+        }
+        let missing = wanted.filter { !model.downloads.lists.songIDs.contains($0.id) }
+        return missing.isEmpty ? nil : missing
     }
 }
 

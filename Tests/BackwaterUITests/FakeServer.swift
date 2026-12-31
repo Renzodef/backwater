@@ -187,7 +187,8 @@ final class FakeServer: @unchecked Sendable {
     }
 
     private func album(_ id: String) -> [String: Any] {
-        var album: [String: Any] = ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)", "songCount": 2]
+        var album: [String: Any] = ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)",
+                                    "songCount": lock.withLock { state.songsPerAlbum }]
         if let played = lock.withLock({ state.played[id] }) { album["played"] = played }
         return album
     }

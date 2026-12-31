@@ -152,9 +152,14 @@ private struct PlaylistPickerPresenter: ViewModifier {
 struct NoticeBanner: View {
     @Environment(AppModel.self) private var model
 
+    /// A search for stars is mentioned for as long as it takes.
+    private var notice: String? {
+        model.library.notice ?? model.player.failure ?? (model.starSearches > 0 ? String(localized: "Finding the stars…") : nil)
+    }
+
     var body: some View {
         ZStack {
-            if let notice = model.library.notice ?? model.player.failure {
+            if let notice {
                 Text(verbatim: notice)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.ink)
@@ -174,7 +179,7 @@ struct NoticeBanner: View {
                     .accessibilityAddTraits(.isStaticText)
             }
         }
-        .animation(Theme.Motion.settle, value: model.library.notice ?? model.player.failure)
+        .animation(Theme.Motion.settle, value: notice)
     }
 }
 

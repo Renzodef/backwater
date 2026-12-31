@@ -215,14 +215,36 @@ up in Navidrome keep working. You can turn this off with [Play history](#play-hi
 Tap the download button on an album or a playlist, or choose **Download** from
 a song menu. Downloads continue while the app is in the background.
 
+An album need not come whole. Its download button, and **Download** in its menu, ask what you want:
+
+- **Whole album**
+- **Only stars**: the songs with a [star](#popular-songs), while the stars are on. If nobody has opened the
+  album yet, Backwater finds its stars first. When there are none, it says why.
+- **Only favorites**: the songs of it with a heart. Not offered while **Download favorites** is on, because
+  then they come by themselves.
+
+On the page of the album each choice says how many songs it brings and how much space they take. Where there
+is nothing to choose, the download begins at once.
+
 Choose the **Downloaded** filter to see them. The top of the list shows how much
 space they use, and **Remove all** deletes the downloads from the device. The
 music stays on your server.
 
 Every album shows how many of its songs are on the device, in the library, in search and on the page of
 the artist, with or without a connection. The pages of an album, an artist and a playlist show the number
-too. When a whole album or playlist is on the device, the symbol beside the number is a check mark instead
-of an arrow. As soon as one song of it is there, its page has a trash button that removes what is on the
+too. The symbol beside it says which songs they are:
+
+| Symbol | What is on the device |
+| --- | --- |
+| Check mark | The whole album or playlist. |
+| Star | Of an album, only the songs with a star, as you chose. Favorites that came by themselves may be there too. |
+| Heart | Of an album, nothing but favorites. |
+| Arrow | Any other part of it. |
+
+An album without a symbol has no song on the device. The songs you chose for their stars stay when the stars
+move later. Choose **Only stars** again to add the new ones.
+
+As soon as one song of it is there, its page has a trash button that removes what is on the
 device, however many songs that is. The rest can still be downloaded with the button beside it. To do that
 with many at once, [select them](#select-several).
 
@@ -251,7 +273,7 @@ your server converts is an estimate.
 Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the
 song. When you take the heart away, the
-download is removed at the next sync, unless you downloaded it yourself, a
+download is removed at the next sync, unless you downloaded it yourself, for example for its star, a
 downloaded playlist needs it, or its album is complete on the device. An album
 with a check mark stays whole. A favorite whose download you cancel while it is on its way does
 not come back on its own. Tap the download button in Favorites to get it again. The trash button in

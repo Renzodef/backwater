@@ -5,6 +5,10 @@ enum DownloadSymbol {
     static let downloaded = "arrow.down.circle.fill"
     /// Every song of an album or a playlist is here.
     static let complete = "checkmark.circle.fill"
+    /// Of an album, only the songs with a star.
+    static let stars = "star.fill"
+    /// Of an album, nothing but favorites.
+    static let favorites = "heart.fill"
     /// A favorite that no button removes while favorites are downloaded by themselves.
     static let staying = "lock.circle.fill"
 }
@@ -16,8 +20,8 @@ struct DownloadCountLabel: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: 5) {
-                part(count.symbol, count.songs, style: count.symbolStyle)
-                if count.staying > 0 { part(DownloadSymbol.staying, count.staying, style: Theme.inkSoft) }
+                part(count.part.symbol, count.songs, style: count.part.style)
+                if count.staying > 0 { part(DownloadSymbol.staying, count.repeatsItself ? nil : count.staying, style: Theme.inkSoft) }
             }
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
@@ -27,11 +31,11 @@ struct DownloadCountLabel: View {
         }
     }
 
-    private func part(_ symbol: String, _ number: Int, style: ThemeColor) -> some View {
+    private func part(_ symbol: String, _ number: Int?, style: ThemeColor) -> some View {
         HStack(spacing: 2) {
             Image(systemName: symbol)
                 .foregroundStyle(style)
-            Text(number, format: .number)
+            if let number { Text(number, format: .number) }
         }
     }
 }
@@ -67,8 +71,10 @@ struct DownloadSummary: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: Theme.Space.medium) {
-                part(count.symbol, Text("\(count.songs) downloaded"), style: count.symbolStyle)
-                if count.staying > 0 { part(DownloadSymbol.staying, Text("\(count.staying) favorites"), style: Theme.inkSoft) }
+                part(count.part.symbol, Text(count.summary), style: count.part.style)
+                if count.staying > 0 {
+                    part(DownloadSymbol.staying, count.repeatsItself ? Text("Protected") : Text("\(count.staying) favorites"), style: Theme.inkSoft)
+                }
             }
             .font(.footnote.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
@@ -95,7 +101,7 @@ struct DownloadCountOverlay: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: 2) {
-                Image(systemName: count.symbol)
+                Image(systemName: count.part.symbol)
                 Text(count.songs, format: .number)
             }
             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -108,14 +114,54 @@ struct DownloadCountOverlay: View {
     }
 }
 
+extension DownloadCount.Part {
+    var symbol: String {
+        switch self {
+        case .everything: DownloadSymbol.complete
+        case .stars: DownloadSymbol.stars
+        case .favorites: DownloadSymbol.favorites
+        case .some: DownloadSymbol.downloaded
+        }
+    }
+
+    /// Green when it is just what one of the choices brings.
+    var style: ThemeColor { self == .some ? Theme.inkSoft : Theme.accent }
+
+    /// As a choice in a menu.
+    var title: LocalizedStringKey {
+        switch self {
+        case .everything, .some: "Whole album"
+        case .stars: "Only stars"
+        case .favorites: "Only favorites"
+        }
+    }
+
+    var menuSymbol: String {
+        switch self {
+        case .everything, .some: "square.stack"
+        case .stars: "star"
+        case .favorites: "heart"
+        }
+    }
+}
+
 extension DownloadCount {
-    var symbol: String { isComplete ? DownloadSymbol.complete : DownloadSymbol.downloaded }
-    var symbolStyle: ThemeColor { isComplete ? Theme.accent : Theme.inkSoft }
+    /// The number of favorites that stay would be the same number once more.
+    fileprivate var repeatsItself: Bool { part == .favorites && staying == songs }
+
+    fileprivate var summary: LocalizedStringResource {
+        switch part {
+        case .everything, .some: "\(songs) downloaded"
+        case .stars where staying > 0: "\(songs) downloaded, stars and favorites"
+        case .stars: "\(songs) downloaded, only stars"
+        case .favorites: "\(songs) downloaded, only favorites"
+        }
+    }
 
     /// For VoiceOver. Empty without downloads.
     var spoken: String {
         guard songs > 0 else { return "" }
-        let downloaded = isComplete ? String(localized: "Everything downloaded, \(songs) songs") : String(localized: "\(songs) downloaded")
+        let downloaded = String(localized: isComplete ? "Everything downloaded, \(songs) songs" : summary)
         return staying > 0 ? downloaded + ", " + String(localized: "\(staying) favorites that stay") : downloaded
     }
 }
