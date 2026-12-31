@@ -12,7 +12,10 @@ extension AppModel {
 
     var downloadCount: DownloadCount { DownloadCount(downloads.lists.songIDs, staying: stayingSongs) }
 
-    func downloadCount(of album: Album) -> DownloadCount { downloadCount(of: [album]) }
+    func downloadCount(of album: Album) -> DownloadCount {
+        let lists = downloads.lists
+        return DownloadCount(lists.songIDsByAlbum[album.id] ?? [], staying: stayingSongs, isComplete: lists.completeAlbumIDs.contains(album.id))
+    }
 
     func downloadCount(of albums: [Album]) -> DownloadCount {
         let lists = downloads.lists
@@ -26,9 +29,17 @@ extension AppModel {
 
     /// Without asking the server only favorites and downloaded playlists are known. For any other this is zero.
     func downloadCount(of playlist: Playlist) -> DownloadCount {
-        if playlist.isFavorites { return downloadCount(of: library.starred.songs) }
-        let ids = downloads.lists.songIDs
-        return DownloadCount((downloads.index.playlistSongs[playlist.id] ?? []).filter(ids.contains), staying: stayingSongs)
+        if playlist.isFavorites { return downloadCount(ofPlaylistWith: library.starred.songs) }
+        let songIDs = downloads.index.playlistSongs[playlist.id] ?? []
+        let here = songIDs.filter(downloads.lists.songIDs.contains)
+        return DownloadCount(here, staying: stayingSongs, isComplete: here.count >= max(songIDs.count, playlist.songCount ?? 0))
+    }
+
+    /// Pass all songs of the playlist.
+    func downloadCount(ofPlaylistWith songs: [Song]) -> DownloadCount {
+        var count = downloadCount(of: songs)
+        count.isComplete = downloads.isComplete(songs)
+        return count
     }
 
     // MARK: Removing

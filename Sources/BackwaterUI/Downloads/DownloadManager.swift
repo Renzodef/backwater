@@ -83,6 +83,7 @@ public final class DownloadManager {
         var songIDs: Set<String>
         var songIDsByAlbum: [String: [String]]
         var albumIDs: Set<String>
+        var completeAlbumIDs: Set<String>
         var artistIDs: Set<String>
 
         init(_ index: DownloadIndex) {
@@ -92,6 +93,7 @@ public final class DownloadManager {
             songIDs = Set(index.songs.keys)
             songIDsByAlbum = index.songIDsByAlbum
             albumIDs = Set(albums.map(\.id))
+            completeAlbumIDs = index.completeAlbums
             artistIDs = Set(artists.map(\.id))
         }
     }
@@ -218,13 +220,6 @@ public final class DownloadManager {
         guard let name = index.fileName(for: song.id) else { return nil }
         let url = paths.downloadFiles.appending(path: name)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-
-    public func isDownloaded(album: Album) -> Bool {
-        guard let pinned = index.pinnedAlbums[album.id] else { return false }
-        let stored = index.songs(inAlbum: album.id)
-        guard !stored.isEmpty, !stored.contains(where: { progress[$0.id] != nil }) else { return false }
-        return stored.count >= (pinned.songCount ?? album.songCount ?? 1) && !jobs.values.contains { $0.song.albumId == album.id }
     }
 
     public func isDownloaded(playlist: Playlist) -> Bool {
@@ -527,6 +522,11 @@ public final class DownloadManager {
         let plan = favorites.plan(for: starred, index: index, removing: removing)
         if !plan.removedSongs.isEmpty { remove(songIDs: plan.removedSongs) }
         return plan
+    }
+
+    /// Removes what the hearts have brought.
+    func withdraw(_ favorites: inout FavoriteDownloads) {
+        remove(songIDs: favorites.withdraw(from: index))
     }
 
     /// True when the song is neither on the device nor waiting to be downloaded.

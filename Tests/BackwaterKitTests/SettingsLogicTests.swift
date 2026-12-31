@@ -116,6 +116,24 @@ import Testing
         #expect(favorites.plan(for: Starred(), index: index, removing: true).removedSongs.isEmpty)
     }
 
+    @Test func leavesACompleteAlbumWhole() {
+        var favorites = FavoriteDownloads()
+        var index = DownloadIndex()
+        _ = favorites.plan(for: Starred(songs: [one, two]), index: index, removing: true)
+        favorites.own([one, two])
+        index.add(stored(one))
+        index.add(stored(two))
+        _ = index.describe([Album(id: "a1", name: "Album", artistId: "x", songCount: 1), Album(id: "a2", name: "Other", artistId: "x", songCount: 2)])
+        index.pin(Album(id: "a1", name: "Album", songCount: 1))
+        index.unpinAlbum("a1")
+        var withdrawn = favorites
+        #expect(favorites.plan(for: Starred(), index: index, removing: true).removedSongs == ["s2"])
+        // The song belongs to the album now.
+        #expect(favorites.withdraw(from: index).isEmpty)
+        // Asked for in so many words, everything that a heart brought goes.
+        #expect(withdrawn.withdraw(from: index) == ["s1", "s2"])
+    }
+
     @Test func removingEverythingIsFinal() {
         var favorites = FavoriteDownloads()
         let starred = Starred(songs: [two])

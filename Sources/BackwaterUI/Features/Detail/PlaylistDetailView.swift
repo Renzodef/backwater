@@ -28,7 +28,7 @@ struct PlaylistDetailView: View {
     }
 
     private var downloadCount: DownloadCount {
-        entries.isEmpty ? model.downloadCount(of: playlist) : model.downloadCount(of: songs)
+        entries.isEmpty ? model.downloadCount(of: playlist) : model.downloadCount(ofPlaylistWith: songs)
     }
 
     /// As the server has them. A line is removed by its place there, whatever the order on the screen.

@@ -137,7 +137,7 @@ extension AppModel {
     /// Removes what the hearts have brought. What the user downloaded stays.
     public func removeFavoriteDownloads() {
         preferences.downloadFavorites = false
-        _ = downloads.apply(Starred(), to: &favoriteDownloads, removing: true)
+        downloads.withdraw(&favoriteDownloads)
         let updated = favoriteDownloads
         Task { try? await favoritesStore.save(updated) }
     }

@@ -221,9 +221,10 @@ music stays on your server.
 
 Every album shows how many of its songs are on the device, in the library, in search and on the page of
 the artist, with or without a connection. The pages of an album, an artist and a playlist show the number
-too. As soon as one song of an album or a playlist is on the device, its page has a trash button that
-removes what is there, however many songs that is. The rest can still be downloaded with the button beside
-it. To do that with many at once, [select them](#select-several).
+too. When a whole album or playlist is on the device, the symbol beside the number is a check mark instead
+of an arrow. As soon as one song of it is there, its page has a trash button that removes what is on the
+device, however many songs that is. The rest can still be downloaded with the button beside it. To do that
+with many at once, [select them](#select-several).
 
 A lock marks favorites that stay. While **Download favorites** is on, a favorite cannot be removed from the
 device, not even with **Remove all**. The number beside the lock says how many of the downloads those are.
@@ -250,8 +251,9 @@ your server converts is an estimate.
 Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the
 song. When you take the heart away, the
-download is removed at the next sync, unless you downloaded it yourself or a
-downloaded playlist needs it. A favorite whose download you cancel while it is on its way does
+download is removed at the next sync, unless you downloaded it yourself, a
+downloaded playlist needs it, or its album is complete on the device. An album
+with a check mark stays whole. A favorite whose download you cancel while it is on its way does
 not come back on its own. Tap the download button in Favorites to get it again. The trash button in
 Favorites turns the setting off and removes what it brought. Songs that you downloaded yourself stay.
 

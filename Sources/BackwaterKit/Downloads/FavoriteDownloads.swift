@@ -37,14 +37,17 @@ public struct FavoriteDownloads: Codable, Equatable, Sendable {
     }
 
     /// Records the changes and returns what to do. Pass `removing` only with a list that came from the server.
+    /// An album that is complete on the device stays complete, also when a heart on it goes.
     public mutating func plan(for starred: Starred, index: DownloadIndex, removing: Bool) -> Plan {
         var plan = Plan()
         if removing {
             let ids = Set(starred.songs.map(\.id))
             songs.formIntersection(ids)
-            for (id, albumID) in owned where !ids.contains(id) {
+            let gone = owned.filter { !ids.contains($0.key) }
+            let complete = gone.isEmpty ? [] : index.completeAlbums
+            for (id, albumID) in gone {
                 owned[id] = nil
-                if !index.isKept(songID: id, albumID: albumID) { plan.removedSongs.append(id) }
+                if !complete.contains(albumID), !index.isKept(songID: id, albumID: albumID) { plan.removedSongs.append(id) }
             }
             plan.removedSongs.sort()
         }
@@ -52,6 +55,14 @@ public struct FavoriteDownloads: Codable, Equatable, Sendable {
             plan.songs.append(song)
         }
         return plan
+    }
+
+    /// The user wants none of what the hearts brought. Returns the songs that go, also from albums that are complete.
+    public mutating func withdraw(from index: DownloadIndex) -> [String] {
+        let removed = owned.filter { !index.isKept(songID: $0.key, albumID: $0.value) }.keys.sorted()
+        songs.removeAll()
+        owned.removeAll()
+        return removed
     }
 
     /// For songs that nobody had asked for before the heart.

@@ -106,7 +106,7 @@ struct AlbumMenuItems: View {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
         }
         let count = model.downloadCount(of: album)
-        if !model.isOffline, !model.downloads.isDownloaded(album: album), count.songs < album.songCount ?? .max {
+        if !model.isOffline, !count.isComplete {
             Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: album) } }
         }
         if count.songs > 0 {

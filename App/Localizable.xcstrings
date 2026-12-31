@@ -1563,6 +1563,46 @@
         }
       }
     },
+    "Everything downloaded, %lld songs": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Everything downloaded, %lld song"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Everything downloaded, %lld songs"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Tutto scaricato, %lld canzone"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Tutto scaricato, %lld canzoni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Extra large": {
       "localizations": {
         "it": {

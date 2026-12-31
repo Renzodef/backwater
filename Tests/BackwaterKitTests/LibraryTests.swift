@@ -107,7 +107,7 @@ import Testing
         hasChanged = corrected.describe([Album(id: "al1", name: "Kelp Forest", artistId: "a1", songCount: 9), Album(id: "al2", name: "Foam", artistId: "a2")])
         #expect(hasChanged)
         #expect(corrected.albums.map(\.name) == ["Kelp Forest", "Foam"])
-        #expect(corrected.pinnedAlbums["al1"]?.songCount == nil)
+        #expect(corrected.pinnedAlbums["al1"]?.songCount == 9)
         hasChanged = corrected.describe([Album(id: "al1", name: "Something else", artistId: "x")])
         #expect(!hasChanged)
 
@@ -126,6 +126,25 @@ import Testing
         #expect(index.albums.map(\.id) == ["al2"])
         index.add(entry("s1", album: "al1", at: 40))
         #expect(index.unknownAlbums == ["al1"])
+    }
+
+    @Test func anAlbumIsCompleteWhenEverySongIsHere() {
+        var index = DownloadIndex()
+        for id in ["s1", "s2"] { index.add(DownloadedSong(song: Song(id: id, title: id, album: "Kelp", albumId: "al1"), fileName: id, bytes: 1)) }
+        // How many songs it has is not known yet.
+        #expect(index.completeAlbums.isEmpty)
+        _ = index.describe([Album(id: "al1", name: "Kelp", songCount: 2)])
+        #expect(index.completeAlbums == ["al1"])
+        index.pin(Album(id: "al1", name: "Kelp", songCount: 2))
+        #expect(index.completeAlbums == ["al1"])
+        // Later the server has one more.
+        _ = index.describe([Album(id: "al1", name: "Kelp", songCount: 3)])
+        #expect(index.completeAlbums.isEmpty)
+        index.unpinAlbum("al1")
+        index.add(DownloadedSong(song: Song(id: "s3", title: "s3", album: "Kelp", albumId: "al1"), fileName: "s3", bytes: 1))
+        #expect(index.completeAlbums == ["al1"])
+        index.remove(songID: "s1")
+        #expect(index.completeAlbums.isEmpty)
     }
 
     @Test func downloadedPlaylistsKeepTheirSongOrderOffline() throws {

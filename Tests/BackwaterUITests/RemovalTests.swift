@@ -25,7 +25,7 @@ import Testing
         #expect(model.downloadCount(of: album("a2")).staying == 0)
         #expect(model.downloadCount(of: [album("a1"), album("a2")]).songs == 2)
         #expect(model.downloadCount(of: [song("a11"), song("a12")]).songs == 1)
-        #expect(model.downloadCount(of: model.library.favorites) == DownloadCount(["a11"], staying: ["a11"]))
+        #expect(model.downloadCount(of: model.library.favorites) == DownloadCount(["a11"], staying: ["a11"], isComplete: true))
         #expect(model.downloadCount.removable == 1)
     }
 
@@ -56,6 +56,32 @@ import Testing
         #expect(await eventually { model.downloads.index.count == 0 })
     }
 
+    @Test func aCompleteAlbumStaysWholeWithoutTheHeart() async throws {
+        let server = try await FakeServer()
+        server.update { $0.starredSongs = ["a11", "a21"] }
+        let model = try await signedIn(server)
+        await model.download(playlist: model.library.favorites)
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(!model.downloadCount(of: album("a1")).isComplete)
+        // Nobody downloaded the album as such, but now all of it is here.
+        await model.download(songs: [song("a12")])
+        #expect(await eventually { model.downloads.index.count == 3 })
+        #expect(model.downloadCount(of: album("a1")) == DownloadCount(["a11", "a12"], staying: ["a11"], isComplete: true))
+        #expect(!model.downloadCount(of: album("a2")).isComplete)
+
+        model.library.toggleStar(song: song("a11"))
+        model.library.toggleStar(song: song("a21"))
+        #expect(await eventually { server.count("unstar") == 2 })
+        await model.sync(.automatic)
+        #expect(await eventually { onDevice(model) == ["a11", "a12"] })
+        #expect(model.downloadCount(of: album("a1")) == DownloadCount(["a11", "a12"], staying: [], isComplete: true))
+        model.preferences.offlineMode = true
+        #expect(model.downloadCount(of: album("a1")).isComplete)
+        // Without a heart the song is a download like any other.
+        model.removeDownloads(of: album("a1"))
+        #expect(onDevice(model).isEmpty)
+    }
+
     @Test func removesFavoritesLikeOthersWithoutTheSetting() async throws {
         let server = try await FakeServer()
         server.update { $0.starredSongs = ["a11"] }
@@ -64,7 +90,7 @@ import Testing
         #expect(await eventually { model.downloads.index.count == 2 })
         model.removeDownloads(of: album("a1"))
         #expect(onDevice(model).isEmpty)
-        #expect(!model.downloads.isDownloaded(album: album("a1")))
+        #expect(!model.downloadCount(of: album("a1")).isComplete)
     }
 
     @Test func removesWhatThereIsOfAnAlbum() async throws {

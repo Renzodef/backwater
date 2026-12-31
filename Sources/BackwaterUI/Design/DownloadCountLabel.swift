@@ -3,6 +3,8 @@ import SwiftUI
 
 enum DownloadSymbol {
     static let downloaded = "arrow.down.circle.fill"
+    /// Every song of an album or a playlist is here.
+    static let complete = "checkmark.circle.fill"
     /// A favorite that no button removes while favorites are downloaded by themselves.
     static let staying = "lock.circle.fill"
 }
@@ -14,8 +16,8 @@ struct DownloadCountLabel: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: 5) {
-                part(DownloadSymbol.downloaded, count.songs)
-                if count.staying > 0 { part(DownloadSymbol.staying, count.staying) }
+                part(count.symbol, count.songs, style: count.symbolStyle)
+                if count.staying > 0 { part(DownloadSymbol.staying, count.staying, style: Theme.inkSoft) }
             }
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
@@ -25,9 +27,10 @@ struct DownloadCountLabel: View {
         }
     }
 
-    private func part(_ symbol: String, _ number: Int) -> some View {
+    private func part(_ symbol: String, _ number: Int, style: ThemeColor) -> some View {
         HStack(spacing: 2) {
             Image(systemName: symbol)
+                .foregroundStyle(style)
             Text(number, format: .number)
         }
     }
@@ -64,8 +67,8 @@ struct DownloadSummary: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: Theme.Space.medium) {
-                part(DownloadSymbol.downloaded, Text("\(count.songs) downloaded"))
-                if count.staying > 0 { part(DownloadSymbol.staying, Text("\(count.staying) favorites")) }
+                part(count.symbol, Text("\(count.songs) downloaded"), style: count.symbolStyle)
+                if count.staying > 0 { part(DownloadSymbol.staying, Text("\(count.staying) favorites"), style: Theme.inkSoft) }
             }
             .font(.footnote.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
@@ -76,9 +79,10 @@ struct DownloadSummary: View {
         }
     }
 
-    private func part(_ symbol: String, _ text: Text) -> some View {
+    private func part(_ symbol: String, _ text: Text, style: ThemeColor) -> some View {
         HStack(spacing: Theme.Space.tight) {
             Image(systemName: symbol)
+                .foregroundStyle(style)
             text
         }
     }
@@ -90,22 +94,28 @@ struct DownloadCountOverlay: View {
 
     var body: some View {
         if count.songs > 0 {
-            Text(count.songs, format: .number)
-                .font(.caption2.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(.black.opacity(0.55), in: .capsule)
-                .padding(3)
+            HStack(spacing: 2) {
+                Image(systemName: count.symbol)
+                Text(count.songs, format: .number)
+            }
+            .font(.caption2.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.black.opacity(0.55), in: .capsule)
+            .padding(3)
         }
     }
 }
 
 extension DownloadCount {
+    var symbol: String { isComplete ? DownloadSymbol.complete : DownloadSymbol.downloaded }
+    var symbolStyle: ThemeColor { isComplete ? Theme.accent : Theme.inkSoft }
+
     /// For VoiceOver. Empty without downloads.
     var spoken: String {
         guard songs > 0 else { return "" }
-        let downloaded = String(localized: "\(songs) downloaded")
+        let downloaded = isComplete ? String(localized: "Everything downloaded, \(songs) songs") : String(localized: "\(songs) downloaded")
         return staying > 0 ? downloaded + ", " + String(localized: "\(staying) favorites that stay") : downloaded
     }
 }

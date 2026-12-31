@@ -206,7 +206,7 @@ import Testing
         let model = try await signedIn(server)
         #expect(await eventually { model.hasAssistant && !model.isReadingRequests })
         await look(model)
-        #expect(await eventually { model.downloads.isDownloaded(album: Album(id: "a1", name: "Album a1", songCount: 2)) })
+        #expect(await eventually { model.downloadCount(of: Album(id: "a1", name: "Album a1")).isComplete })
         model.downloads.remove(album: Album(id: "a1", name: "Album a1"))
         await look(model)
         #expect(model.downloads.index.count == 0)

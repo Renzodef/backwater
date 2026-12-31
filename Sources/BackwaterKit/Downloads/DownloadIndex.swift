@@ -77,6 +77,14 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedAlbums[albumID] != nil || playlistSongs.values.contains { $0.contains(songID) }
     }
 
+    /// Albums of which every song is here, no matter how they came.
+    public var completeAlbums: Set<String> {
+        Set(songIDsByAlbum.lazy.filter { id, songs in
+            guard let total = (pinnedAlbums[id] ?? partialAlbums[id])?.songCount else { return false }
+            return songs.count >= total
+        }.map(\.key))
+    }
+
     /// Fills in the loudness and the MusicBrainz recording of songs downloaded before they were stored. Returns whether anything changed.
     public mutating func adoptTags(from fresh: [Song]) -> Bool {
         var changed = false
@@ -121,8 +129,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
             guard album.name == known?.name || album.name == song.album
                 || album.artistId.map({ $0 == known?.artistId || $0 == song.artistId }) == true else { continue }
             if let pinned = pinnedAlbums[album.id] {
-                // It was downloaded with this many. More that came later are not on the device.
-                album.songCount = pinned.songCount
+                album.songCount = album.songCount ?? pinned.songCount
                 guard album != pinned else { continue }
                 pinnedAlbums[album.id] = album
             } else {
