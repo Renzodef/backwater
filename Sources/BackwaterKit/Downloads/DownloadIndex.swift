@@ -93,6 +93,11 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         return !changed.isEmpty
     }
 
+    /// The server has another file for a song that was chosen for its star.
+    public mutating func renewStar(_ old: String, as new: String) {
+        for (id, stars) in starSongs where stars.contains(old) { starSongs[id] = stars.subtracting([old]).union([new]) }
+    }
+
     public mutating func pin(_ playlist: Playlist, songIDs: [String]) {
         pinnedPlaylists[playlist.id] = playlist
         playlistSongs[playlist.id] = songIDs

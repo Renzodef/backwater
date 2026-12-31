@@ -76,6 +76,7 @@ extension AppModel {
             Task {
                 await lookIntoUnclearAlbums()
                 await updateFavoriteDownloads(removing: removing)
+                await renewFailedDownloads()
                 await keepPopularSongs()
             }
             #if os(iOS)
@@ -132,6 +133,23 @@ extension AppModel {
             guard phase == .ready, !isOffline else { return }
             _ = try? await library.albumDetail(id: id)
         }
+    }
+
+    /// A file that was replaced on the server has another number there, and the old one fails for ever.
+    /// The new one comes in its place.
+    private func renewFailedDownloads() async {
+        guard !isPreview else { return }
+        for (id, songs) in Dictionary(grouping: downloads.failedSongs, by: \.albumId) {
+            guard phase == .ready, !isOffline else { return }
+            guard let id, let current = try? await library.albumDetail(id: id).songs else { continue }
+            let known = Set(current.map(\.id))
+            downloads.renewFailed(songs.filter { !known.contains($0.id) }.compactMap { old in current.successor(of: old).map { (old, $0) } })
+        }
+    }
+
+    public func retryFailedDownloads() async {
+        await renewFailedDownloads()
+        downloads.retryFailed()
     }
 
     // MARK: Favorites on the device

@@ -191,6 +191,39 @@ extension AppModelTesting {
         #expect(Set(model.downloads.index.songs.keys) == ["a21", "a22"])
     }
 
+    @Test func downloadsTheFilesThatReplacedThoseThatFailed() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let album = Album(id: "a1", name: "Album a1")
+        // The files are replaced between the wish and the download.
+        let old = try await model.library.albumDetail(id: "a1")
+        server.update { $0.renewedAlbums = ["a1"] }
+        model.downloads.download(album: old)
+        #expect(await eventually { model.downloads.failedSongs.map(\.id) == ["a11", "a12"] })
+        model.downloads.retryFailed()
+        #expect(await eventually { model.downloads.failedSongs.count == 2 && model.downloads.arriving.isEmpty })
+
+        await model.retryFailedDownloads()
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(Set(model.downloads.index.songs.keys) == ["a11-new", "a12-new"])
+        #expect(model.downloads.failedSongs.isEmpty && model.downloads.arriving.isEmpty)
+        #expect(model.downloadCount(of: album).part == .everything)
+    }
+
+    @Test func aSyncFindsTheFilesThatReplacedThoseThatFailed() async throws {
+        let server = try await FakeServer()
+        let model = try await signedIn(server)
+        let old = try await model.library.albumDetail(id: "a1")
+        server.update { $0.renewedAlbums = ["a1"] }
+        // One of them is there already under its new number.
+        await model.download(songs: [try await model.library.albumDetail(id: "a1").songs[0]])
+        model.downloads.download(stars: old.songs, of: old.album)
+        #expect(await eventually { model.downloads.failedSongs.count == 2 && model.downloads.index.count == 1 })
+        await model.sync(.automatic)
+        #expect(await eventually { model.downloads.index.count == 2 && model.downloads.failedSongs.isEmpty })
+        #expect(model.downloads.index.starSongs["a1"] == ["a11-new", "a12-new"])
+    }
+
     private func manySongs(_ count: Int) -> [Song] {
         (0..<count).map { Song(id: "s\($0)", title: "Song \($0)", albumId: "a1", suffix: "wav") }
     }

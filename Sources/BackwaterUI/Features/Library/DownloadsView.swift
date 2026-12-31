@@ -40,7 +40,7 @@ struct DownloadsView: View {
                 }
                 if !failed.isEmpty {
                     summary("\(failed.count) downloads failed") {
-                        Button("Retry") { downloads.retryFailed() }
+                        Button("Retry") { Task { await model.retryFailedDownloads() } }
                     }
                     ForEach(failed.byAlbum()) { ArrivingAlbum(album: $0) }
                 }

@@ -17,6 +17,8 @@ final class FakeServer: @unchecked Sendable {
         var songsPerAlbum = 2
         /// How many the list of albums counts beside them, as Navidrome does with files that were replaced.
         var replacedSongs = 0
+        /// Albums whose files were replaced. Their songs have other numbers, and the old ones are refused.
+        var renewedAlbums: Set<String> = []
         /// Sent for every song instead of silence.
         var songFile: Data?
         /// Like a server that converts while it sends: no length, and always from the start.
@@ -203,6 +205,9 @@ final class FakeServer: @unchecked Sendable {
         if state.cannotConvert, endpoint == "stream", query["format"] == "mp3" {
             return json(["status": "failed", "error": ["code": 0, "message": "Internal Server Error: invalid argument"]])
         }
+        if endpoint == "stream" || endpoint == "download", state.renewedAlbums.contains(String(id.prefix(2))), !id.hasSuffix("-new") {
+            return json(["status": "failed", "error": ["code": 0, "message": "Internal Server Error"]])
+        }
         switch endpoint {
         case "stream", "download": return state.songFile.map { ("audio/flac", $0) } ?? ("audio/wav", Self.silence(seconds: state.songSeconds))
         case "getCoverArt": return ("image/png", Self.cover(shade: state.coverShade))
@@ -214,6 +219,7 @@ final class FakeServer: @unchecked Sendable {
         case "getAlbumList2": return json(["albumList2": ["album": query["offset"] == "0" ? state.albums.map(album) : []]])
         case "getAlbum": return json(["album": album(id).merging(["song": (1...state.songsPerAlbum).map { number in
                 song(id + "\(number)", seconds: state.songSeconds)
+                    .merging(state.renewedAlbums.contains(id) ? ["id": id + "\(number)-new"] : [:]) { $1 }
                     .merging(["musicBrainzId": state.isTagged && !state.untagged.contains(id) ? "00000000-0000-4000-8000-0000000000\(id.suffix(1))\(number)" : ""]) { $1 }
                     .merging(state.played[id].map { ["played": $0, "playCount": 3] } ?? [:]) { $1 }
             }]) { $1 }])

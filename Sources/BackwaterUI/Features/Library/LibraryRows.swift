@@ -355,7 +355,7 @@ struct DownloadsStatus: View {
                 if !downloads.failed.isEmpty {
                     HStack {
                         opensList { Label("\(downloads.failed.count) downloads failed", systemImage: "exclamationmark.circle") }
-                        Button("Retry") { downloads.retryFailed() }
+                        Button("Retry") { Task { await model.retryFailedDownloads() } }
                             .fontWeight(.semibold)
                             .foregroundStyle(Theme.accent)
                     }

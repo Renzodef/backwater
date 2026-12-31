@@ -291,7 +291,7 @@ public final class AppModel {
         async let connection: Void = refreshConnection()
         async let firstSync: Void = syncAgain(.launch)
         _ = await (connection, firstSync)
-        if !isOffline { downloads.retryFailed() }
+        if !isOffline { await retryFailedDownloads() }
         if !isInBackground { downloads.hurry() }
         await lookForQueueElsewhere()
     }

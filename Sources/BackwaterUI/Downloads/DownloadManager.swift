@@ -613,6 +613,16 @@ public final class DownloadManager {
         download(songs)
     }
 
+    /// Asks for the files that took the place of those that failed.
+    func renewFailed(_ successors: [(old: Song, new: Song)]) {
+        let successors = successors.filter { failed.contains($0.old.id) }
+        guard !successors.isEmpty else { return }
+        for (old, new) in successors { index.renewStar(old.id, as: new.id) }
+        forget(successors.map(\.old.id))
+        saveIndex()
+        download(successors.map(\.new))
+    }
+
     // MARK: Delegate callbacks
 
     fileprivate func updateProgress(_ songID: String, _ value: Double) {

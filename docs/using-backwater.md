@@ -257,7 +257,8 @@ its other downloads.
 
 While something downloads, a ring in the search field shows how far it is, on every page. Tap it
 to see the songs album by album, to cancel a song, an album or everything, and to try those again
-that failed. The number above the library opens the same list.
+that failed. The number above the library opens the same list. When a better file has replaced a song on
+the server in the meantime, Backwater downloads the new one instead.
 
 Backwater asks your server for six songs at a time, in the order of the list, so what is loading is
 always at its top. A playlist arrives album by album too. The others wait in line. When you leave the
