@@ -42,6 +42,7 @@ public final class LibraryStore {
     @ObservationIgnored private var seeded: [String: Any] = [:]
     @ObservationIgnored var onStarsChanged: () -> Void = {}
     @ObservationIgnored var onSongsLoaded: ([Song]) -> Void = { _ in }
+    @ObservationIgnored var onAlbumsLoaded: ([Album]) -> Void = { _ in }
     @ObservationIgnored private var shownKeys: Set<String> = []
     @ObservationIgnored private var starChanges = 0
     @ObservationIgnored private var starsInFlight = 0
@@ -180,7 +181,12 @@ public final class LibraryStore {
         }
         return await withTaskGroup(of: Bool.self) { group in
             group.addTask { await self.load("artists", quietly: quietly, apply: { self.artists = $0 }) { try await $0.artists() } }
-            group.addTask { await self.load("albums", quietly: quietly, apply: { self.albums = $0 }) { try await $0.allAlbums() } }
+            group.addTask {
+                await self.load("albums", quietly: quietly, apply: {
+                    self.albums = $0
+                    self.onAlbumsLoaded($0)
+                }) { try await $0.allAlbums() }
+            }
             return await group.reduce(true) { $0 && $1 }
         }
     }
@@ -514,6 +520,14 @@ public final class LibraryStore {
         } + updated.songs
         // The server dates each heart when it arrives, so the first song goes last.
         commitStar(updated, missing.reversed().map(\.id), true)
+    }
+
+    func unstar(_ songs: [Song]) {
+        let ids = Set(songs.map(\.id)).intersection(starredSongs)
+        guard !ids.isEmpty else { return }
+        var updated = starred
+        updated.songs.removeAll { ids.contains($0.id) }
+        commitStar(updated, ids.sorted(), false)
     }
 
     private func commitStar(_ updated: Starred, _ songIDs: [String], _ value: Bool) {

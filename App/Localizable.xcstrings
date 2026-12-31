@@ -81,6 +81,46 @@
         }
       }
     },
+    "%lld artists": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld artist"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld artists"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld artista"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld artisti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld downloaded": {
       "localizations": {
         "en": {
@@ -2215,6 +2255,16 @@
         }
       }
     },
+    "Not everything could be loaded from the server.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile caricare tutto dal server."
+          }
+        }
+      }
+    },
     "Not heard lately": {
       "localizations": {
         "it": {
@@ -2291,6 +2341,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Coda vuota. Usa «Riproduci come prossimo» o «Riproduci come ultimo» su una canzone."
+          }
+        }
+      }
+    },
+    "Nothing selected": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna selezione"
           }
         }
       }
@@ -3037,6 +3097,16 @@
         }
       }
     },
+    "Remove from playlist": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Togli dalla playlist"
+          }
+        }
+      }
+    },
     "Remove header": {
       "localizations": {
         "it": {
@@ -3175,6 +3245,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seleziona tutto"
+          }
+        }
+      }
+    },
+    "Select songs": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona canzoni"
           }
         }
       }

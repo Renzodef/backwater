@@ -128,6 +128,8 @@ public final class AppModel {
             Task { await self?.updateFavoriteDownloads(removing: false) }
         }
         library.onSongsLoaded = { [weak self] in self?.downloads.adoptTags(from: $0) }
+        library.onAlbumsLoaded = { [weak self] in self?.downloads.describe($0) }
+        downloads.album = { [weak self] id in self?.library.albums.first { $0.id == id } }
         player.hooks.volume = { [weak self] song in
             guard let self, preferences.evenVolume else { return 1 }
             return EvenVolume.volume(for: song, inAlbum: player.queue.isPlayingAlbum)
@@ -429,11 +431,18 @@ public final class AppModel {
         await askIfFull(for: detail.songs) { await $0.download(detail) }
     }
 
-    func download(_ detail: AlbumDetail) async {
-        releaseFavorites(songs: detail.songs)
-        downloads.download(album: detail)
-        if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, on: detail.album) }
-        await library.cacheLyrics(for: detail.songs)
+    func download(_ detail: AlbumDetail) async { await download([detail]) }
+
+    func download(_ details: [AlbumDetail]) async {
+        for detail in details {
+            releaseFavorites(songs: detail.songs)
+            downloads.download(album: detail)
+        }
+        // The music does not wait for what goes with it.
+        for detail in details {
+            if preferences.popularSongs { _ = await library.keepListens(of: detail.songs, on: detail.album) }
+            await library.cacheLyrics(for: detail.songs)
+        }
     }
 
     public func download(playlist: Playlist) async {
@@ -456,7 +465,7 @@ public final class AppModel {
     }
 
     /// Someone who asks for more than fits on the device hears it before anything begins.
-    private func askIfFull(for songs: [Song], download: @escaping (AppModel) async -> Void) async {
+    func askIfFull(for songs: [Song], download: @escaping (AppModel) async -> Void) async {
         guard let shortage = downloads.shortage(for: songs) else { return await download(self) }
         spaceQuestion = SpaceQuestion(shortage: shortage) { [weak self] in
             if let self { await download(self) }

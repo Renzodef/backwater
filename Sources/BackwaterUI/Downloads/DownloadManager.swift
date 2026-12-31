@@ -70,6 +70,8 @@ public final class DownloadManager {
     @ObservationIgnored var isInBackground: () -> Bool = { false }
     /// False while the app starts and does not know its server yet.
     @ObservationIgnored var isReady: () -> Bool = { true }
+    /// What the server says about an album, for songs that arrive without it.
+    @ObservationIgnored var album: (String) -> Album? = { _ in nil }
     /// How long the line stands still after a connection broke. Every further time doubles it.
     @ObservationIgnored var firstPause: TimeInterval = 5
 
@@ -491,6 +493,7 @@ public final class DownloadManager {
                 unpinArtwork(cover)
             }
         }
+        index.forgetEmptyAlbums()
         saveIndex()
         // Now there may be room again.
         if isFull { endPause() }
@@ -501,9 +504,12 @@ public final class DownloadManager {
     /// Every song that is on the device, on its way or failed.
     var known: [Song] { index.songs.values.map(\.song) + jobs.values.map(\.song) }
 
-    public func remove(album: Album, keeping staying: Set<String> = []) {
-        index.unpinAlbum(album.id)
-        remove(songIDs: known.filter { $0.albumId == album.id && !staying.contains($0.id) }.map(\.id))
+    public func remove(album: Album, keeping staying: Set<String> = []) { remove(albums: [album], keeping: staying) }
+
+    func remove(albums: [Album], keeping staying: Set<String> = []) {
+        let ids = Set(albums.map(\.id))
+        for id in ids { index.unpinAlbum(id) }
+        remove(songIDs: known.filter { song in song.albumId.map(ids.contains) == true && !staying.contains(song.id) }.map(\.id))
     }
 
     public func remove(playlist: PlaylistDetail, keeping staying: Set<String> = []) {
@@ -546,6 +552,20 @@ public final class DownloadManager {
         }
         if let first = idle.first, requestBuilder(first) != nil { putBack(idle.map(\.id)) }
         connectionReturned()
+    }
+
+    /// Songs that came on their own learn whose album they belong to. Without that it would be listed under another artist.
+    private func describeUnknownAlbums() {
+        let albums = index.unknownAlbums.compactMap(album)
+        if !albums.isEmpty { describe(albums) }
+    }
+
+    /// Offline an album has the same name and the same artist as with a connection, also when they were corrected since.
+    func describe(_ albums: [Album]) {
+        var updated = index
+        guard updated.describe(albums) else { return }
+        index = updated
+        saveIndex()
     }
 
     func adoptTags(from songs: [Song]) {
@@ -633,6 +653,7 @@ public final class DownloadManager {
             try? mutable.setResourceValues(values)
             let bytes = Int64((try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             index.add(DownloadedSong(song: job.song, fileName: fileName, bytes: bytes))
+            describeUnknownAlbums()
             jobs[songID] = nil
             failed.remove(songID)
             progress[songID] = nil

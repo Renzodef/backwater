@@ -81,6 +81,53 @@ import Testing
         #expect(index.albums.map(\.id) == ["al1"])
     }
 
+    @Test func whatIsLeftOfAnAlbumIsStillThatAlbum() throws {
+        func entry(_ id: String, album: String, at seconds: Double) -> DownloadedSong {
+            DownloadedSong(song: Song(id: id, title: id, album: "As on the song", albumId: album, artist: "Guest", artistId: "g1"), fileName: id, bytes: 1,
+                           addedAt: Date(timeIntervalSince1970: seconds))
+        }
+        var index = DownloadIndex()
+        index.add(entry("s1", album: "al1", at: 10))
+        index.add(entry("s2", album: "al1", at: 30))
+        index.add(entry("s3", album: "al2", at: 20))
+        #expect(index.unknownAlbums == ["al1", "al2"])
+        index.pin(Album(id: "al1", name: "Kelp", artist: "Ardesia", artistId: "a1", sortName: "kelp"))
+        let foam = Album(id: "al2", name: "As on the song", artist: "Bölge", artistId: "a2", created: Date(timeIntervalSince1970: 99))
+        var hasChanged = index.describe([foam, Album(id: "al3", name: "Not here")])
+        #expect(hasChanged)
+        hasChanged = index.describe([foam])
+        #expect(!hasChanged)
+        #expect(index.unknownAlbums.isEmpty)
+        let before = index.albums
+        #expect(before.map(\.id) == ["al1", "al2"])
+        #expect(before[1].artist == "Bölge" && before[1].created == Date(timeIntervalSince1970: 20))
+
+        // Names that are corrected on the server change here too. The same number on another server means nothing.
+        var corrected = index
+        hasChanged = corrected.describe([Album(id: "al1", name: "Kelp Forest", artistId: "a1", songCount: 9), Album(id: "al2", name: "Foam", artistId: "a2")])
+        #expect(hasChanged)
+        #expect(corrected.albums.map(\.name) == ["Kelp Forest", "Foam"])
+        #expect(corrected.pinnedAlbums["al1"]?.songCount == nil)
+        hasChanged = corrected.describe([Album(id: "al1", name: "Something else", artistId: "x")])
+        #expect(!hasChanged)
+
+        index.unpinAlbum("al1")
+        index.remove(songID: "s2")
+        index.forgetEmptyAlbums()
+        let data = try BackwaterCoding.encoder().encode(index)
+        #expect(try BackwaterCoding.decoder().decode(DownloadIndex.self, from: data) == index)
+        var left = before[0]
+        left.songCount = 1
+        #expect(index.albums == [left, before[1]])
+
+        // Once it is all gone, it does not come back with its old date.
+        index.remove(songID: "s1")
+        index.forgetEmptyAlbums()
+        #expect(index.albums.map(\.id) == ["al2"])
+        index.add(entry("s1", album: "al1", at: 40))
+        #expect(index.unknownAlbums == ["al1"])
+    }
+
     @Test func downloadedPlaylistsKeepTheirSongOrderOffline() throws {
         var index = DownloadIndex()
         index.pin(Playlist(id: "p1", name: "Low tide"), songIDs: ["s2", "s1", "s9"])

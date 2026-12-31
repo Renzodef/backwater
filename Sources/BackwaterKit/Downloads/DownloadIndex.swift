@@ -21,6 +21,8 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public private(set) var pinnedAlbums: [String: Album] = [:]
     public private(set) var pinnedPlaylists: [String: Playlist] = [:]
     public private(set) var playlistSongs: [String: [String]] = [:]
+    /// What the server says about albums that are here with some songs only. A song alone does not know whose album it is on.
+    private var partialAlbums: [String: Album] = [:]
 
     public init() {}
 
@@ -30,6 +32,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedAlbums = try container.decodeIfPresent([String: Album].self, forKey: .pinnedAlbums) ?? [:]
         pinnedPlaylists = try container.decodeIfPresent([String: Playlist].self, forKey: .pinnedPlaylists) ?? [:]
         playlistSongs = try container.decodeIfPresent([String: [String]].self, forKey: .playlistSongs) ?? [:]
+        partialAlbums = try container.decodeIfPresent([String: Album].self, forKey: .partialAlbums) ?? [:]
     }
 
     public var totalBytes: Int64 { songs.values.reduce(0) { $0 + $1.bytes } }
@@ -51,6 +54,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
 
     public mutating func pin(_ album: Album) {
         pinnedAlbums[album.id] = album
+        partialAlbums[album.id] = nil
     }
 
     public mutating func pin(_ playlist: Playlist, songIDs: [String]) {
@@ -94,8 +98,49 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         Set(songs.values.compactMap(\.song.coverArt)).union(pinnedAlbums.values.compactMap(\.coverArt))
     }
 
+    /// The album is no longer wanted as a whole. For as long as a song of it stays, it is listed as before.
     public mutating func unpinAlbum(_ id: String) {
-        pinnedAlbums.removeValue(forKey: id)
+        guard var album = pinnedAlbums.removeValue(forKey: id) else { return }
+        album.created = songs.values.filter { $0.song.albumId == id }.map(\.addedAt).max()
+        partialAlbums[id] = album
+    }
+
+    /// Albums of which nothing is known here but their songs.
+    public var unknownAlbums: Set<String> {
+        Set(songs.values.compactMap(\.song.albumId)).subtracting(pinnedAlbums.keys).subtracting(partialAlbums.keys)
+    }
+
+    /// Takes over what the server says about the albums that are here. Returns whether anything changed.
+    public mutating func describe(_ albums: [Album]) -> Bool {
+        let songs = Dictionary(songs.values.map { ($0.song.albumId ?? "", $0.song) }) { first, _ in first }
+        var changed = false
+        for var album in albums {
+            guard let song = songs[album.id] else { continue }
+            let known = pinnedAlbums[album.id] ?? partialAlbums[album.id]
+            // Another server may use the same number for something else.
+            guard album.name == known?.name || album.name == song.album
+                || album.artistId.map({ $0 == known?.artistId || $0 == song.artistId }) == true else { continue }
+            if let pinned = pinnedAlbums[album.id] {
+                // It was downloaded with this many. More that came later are not on the device.
+                album.songCount = pinned.songCount
+                guard album != pinned else { continue }
+                pinnedAlbums[album.id] = album
+            } else {
+                // The date is the one of the download.
+                album.created = partialAlbums[album.id]?.created
+                guard album != partialAlbums[album.id] else { continue }
+                partialAlbums[album.id] = album
+            }
+            changed = true
+        }
+        return changed
+    }
+
+    /// Forgets the albums that have no song left.
+    public mutating func forgetEmptyAlbums() {
+        guard !partialAlbums.isEmpty else { return }
+        let ids = Set(songs.values.compactMap(\.song.albumId))
+        partialAlbums = partialAlbums.filter { ids.contains($0.key) }
     }
 
     public mutating func unpinPlaylist(_ id: String) {
@@ -104,7 +149,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     }
 
     public mutating func unpinAll() {
-        pinnedAlbums.removeAll()
+        for id in pinnedAlbums.keys { unpinAlbum(id) }
         pinnedPlaylists.removeAll()
         playlistSongs.removeAll()
     }
@@ -112,6 +157,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public mutating func removeAll() {
         songs.removeAll()
         pinnedAlbums.removeAll()
+        partialAlbums.removeAll()
         pinnedPlaylists.removeAll()
         playlistSongs.removeAll()
     }
@@ -136,11 +182,12 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         let grouped = Dictionary(grouping: songs.values.filter { $0.song.albumId != nil }) { $0.song.albumId! }
         return grouped.map { id, entries in
             let first = entries[0].song
-            var album = pinnedAlbums[id] ?? Album(id: id, name: first.album ?? "", artist: first.artist, artistId: first.artistId,
-                                                  coverArt: first.coverArt, year: first.year, genre: first.genre)
+            let partial = partialAlbums[id]
+            var album = pinnedAlbums[id] ?? partial ?? Album(id: id, name: first.album ?? "", artist: first.artist, artistId: first.artistId,
+                                                             coverArt: first.coverArt, year: first.year, genre: first.genre)
             album.songCount = entries.count
             album.duration = entries.reduce(0) { $0 + ($1.song.duration ?? 0) }
-            album.created = entries.map(\.addedAt).max()
+            album.created = (entries.map(\.addedAt) + [partial?.created].compactMap(\.self)).max()
             return album
         }.sorted(by: SortChoice(key: .dateAdded, ascending: false))
     }

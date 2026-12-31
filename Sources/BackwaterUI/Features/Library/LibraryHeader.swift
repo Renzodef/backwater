@@ -171,6 +171,7 @@ struct KindPivot: View {
 /// How many, in which order, and one tap for those who do not want to choose.
 struct ListingControls: View {
     let listing: Listing
+    let selection: Selection
 
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -203,8 +204,11 @@ struct ListingControls: View {
                         .buttonStyle(IconButtonStyle(size: 40))
                         .foregroundStyle(Theme.inkSoft)
                 }
+                if listing.kind != .playlists { SelectButton(selection: selection) }
             }
-            .padding(.horizontal, Theme.Space.screen)
+            .padding(.leading, Theme.Space.screen)
+            // The symbol, not the room around it, ends where the covers end.
+            .padding(.trailing, Theme.Space.small)
             ActiveFilters()
             DownloadsStatus()
         }

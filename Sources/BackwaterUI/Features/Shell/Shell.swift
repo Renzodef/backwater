@@ -55,6 +55,7 @@ struct Dock: View {
     @Environment(\.layoutMode) private var layoutMode
 
     var body: some View {
+        let selection = router.selection
         let isTyping = router.isSearchFocused
         // On a phone the keyboard needs the room.
         let isTight = isTyping && layoutMode == .compact
@@ -66,7 +67,10 @@ struct Dock: View {
                     .transition(.opacity)
             }
             VStack(spacing: 0) {
-                if let offer {
+                if let selection {
+                    SelectionBar(selection: selection)
+                        .transition(.opacity)
+                } else if let offer {
                     ContinueRow(offer: offer)
                         .transition(.opacity)
                 } else if showsPlayer {
@@ -80,7 +84,10 @@ struct Dock: View {
                             .padding(.horizontal, Theme.Space.screen)
                     }
                 }
-                SearchField()
+                if selection == nil {
+                    SearchField()
+                        .transition(.opacity)
+                }
             }
             .chrome(in: .rect(cornerRadius: Theme.Radius.dock))
             .padding(.horizontal, Theme.Space.medium)
@@ -90,6 +97,7 @@ struct Dock: View {
         .padding(.bottom, layoutMode == .regular ? Theme.Space.medium : isTyping ? Theme.Space.small : Theme.Space.tight)
         .animation(Theme.Motion.settle, value: showsPlayer)
         .animation(Theme.Motion.settle, value: offer)
+        .animation(Theme.Motion.settle, value: selection == nil)
         .animation(Theme.Motion.settle, value: isTyping)
     }
 }

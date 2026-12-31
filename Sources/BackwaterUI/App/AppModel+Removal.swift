@@ -49,9 +49,12 @@ extension AppModel {
         removalQuestion = RemovalQuestion(scope: .everything, count: downloadCount) { model in Task { await model.removeAllDownloads() } }
     }
 
-    func removeDownloads(of album: Album) {
-        downloads.remove(album: album, keeping: stayingSongs)
-        ownStaying(downloads.known.filter { $0.albumId == album.id })
+    func removeDownloads(of album: Album) { removeDownloads(of: [album]) }
+
+    func removeDownloads(of albums: [Album]) {
+        downloads.remove(albums: albums, keeping: stayingSongs)
+        let ids = Set(albums.map(\.id))
+        ownStaying(downloads.known.filter { song in song.albumId.map(ids.contains) == true })
     }
 
     func removeDownloads(of playlist: PlaylistDetail) {

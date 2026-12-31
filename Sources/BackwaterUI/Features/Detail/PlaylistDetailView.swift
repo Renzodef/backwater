@@ -17,6 +17,7 @@ struct PlaylistDetailView: View {
     @State private var isLoaded = false
     @State private var didFail = false
     @State private var confirmsDownload = false
+    @State private var selection = Selection(.songs([]))
     #if os(iOS)
     @State private var editMode = EditMode.inactive
     #endif
@@ -70,6 +71,15 @@ struct PlaylistDetailView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.background)
+        .environment(selection)
+        .onChange(of: shown, initial: true) { selection.offer(.songs($1.map(\.song))) }
+        .onChange(of: canRemove && !playlist.isFavorites, initial: true) { _, canTakeOut in
+            // Favorites have their heart for that.
+            selection.takeOut = canTakeOut ? { songs in
+                let ids = Set(songs.map(\.id))
+                delete(entries.filter { ids.contains($0.song.id) })
+            } : nil
+        }
         .screenTitle(verbatim: name)
         .refreshable {
             if playlist.isFavorites { await model.library.refreshStarred() } else { await load() }
@@ -157,6 +167,7 @@ struct PlaylistDetailView: View {
             HStack(spacing: Theme.Space.small) {
                 if entries.count > 1 { orderLine }
                 Spacer(minLength: 0)
+                SelectButton(selection: selection)
                 downloadControl
             }
             .frame(maxWidth: 520)

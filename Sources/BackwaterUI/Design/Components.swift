@@ -6,12 +6,14 @@ struct AlbumCard: View {
     var showsArtist = true
 
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
 
     var body: some View {
         let count = model.downloadCount(of: album)
-        NavigationLink(value: Route.album(album)) {
+        ChoiceButton(id: album.id) { router.open(.album(album)) } label: {
             VStack(alignment: .leading, spacing: Theme.Space.small) {
                 ArtworkView(id: album.coverArt, size: .medium)
+                    .tick(album.id, in: .rect(cornerRadius: Theme.Radius.artwork), alignment: .topTrailing)
                     .shadow(color: .black.opacity(0.12), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: Theme.Space.hair) {
                     Text(album.name)
@@ -94,6 +96,7 @@ struct AlbumMenuItems: View {
     @Environment(Router.self) private var router
 
     var body: some View {
+        SelectMenuItem(item: .albums([album]))
         Button("Play", systemImage: "play") { Task { await model.play(album: album) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(album: album, shuffled: true) } }
         QueueButtons { await model.songs(of: album) }
@@ -127,6 +130,7 @@ struct SongMenuItems: View {
     @Environment(Router.self) private var router
 
     var body: some View {
+        SelectMenuItem(item: .songs([song]))
         Group {
             QueueButtons { [song] }
             RadioButton { model.startRadio(from: song) }
@@ -228,13 +232,15 @@ struct SongRow: View {
     let action: () -> Void
 
     @Environment(AppModel.self) private var model
+    @Environment(Selection.self) private var selection: Selection?
 
+    private var isChoosing: Bool { selection?.isChoosing(song.id) == true }
     private var isCurrent: Bool { model.player.currentSong?.id == song.id }
     private var isPlayable: Bool { model.isPlayable(song) }
 
     var body: some View {
         HStack(spacing: Theme.Space.small) {
-            Button(action: action) {
+            ChoiceButton(id: song.id, action: action) {
                 HStack(spacing: Theme.Space.medium) {
                     leadingView
                     VStack(alignment: .leading, spacing: Theme.Space.hair) {
@@ -262,7 +268,7 @@ struct SongRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(PressableStyle(scale: 0.99))
-            .disabled(!isPlayable)
+            .disabled(!isPlayable && !isChoosing)
             .opacity(isPlayable ? 1 : 0.38)
             Menu {
                 SongMenuItems(song: song, showsAlbumLink: showsAlbumLink, extra: extraMenu)
@@ -272,6 +278,8 @@ struct SongRow: View {
             }
             .buttonStyle(IconButtonStyle(size: 36))
             .menuIndicator(.hidden)
+            .disabled(isChoosing)
+            .opacity(isChoosing ? 0 : 1)
         }
         .contextMenu { SongMenuItems(song: song, showsAlbumLink: showsAlbumLink, extra: extraMenu) }
         .swipeToQueue(song)
@@ -281,7 +289,9 @@ struct SongRow: View {
         switch leading {
         case .number(let number):
             ZStack {
-                if isCurrent {
+                if isChoosing {
+                    Tick(isOn: selection?.contains(song.id) == true)
+                } else if isCurrent {
                     PlayingBars(isAnimating: model.player.isPlaying)
                 } else {
                     Text(verbatim: number.map(String.init) ?? "–")
@@ -304,8 +314,9 @@ struct SongRow: View {
         case .artwork:
             ArtworkView(id: song.coverArt, size: .thumbnail, cornerRadius: 4)
                 .frame(width: 44, height: 44)
+                .tick(song.id, in: .rect(cornerRadius: 4))
                 .overlay {
-                    if isCurrent {
+                    if isCurrent, !isChoosing {
                         ZStack {
                             RoundedRectangle(cornerRadius: 4).fill(.black.opacity(0.55))
                             PlayingBars(isAnimating: model.player.isPlaying)

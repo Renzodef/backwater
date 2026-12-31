@@ -79,9 +79,10 @@ struct AlbumTile: View {
 
     var body: some View {
         let count = model.downloadCount(of: album)
-        Button(action: action) {
+        ChoiceButton(id: album.id, action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 ArtworkView(id: album.coverArt, size: artwork, cornerRadius: cornerRadius)
+                    .tick(album.id, in: .rect(cornerRadius: cornerRadius), alignment: .topTrailing)
                     .overlay(alignment: .bottomTrailing) {
                         if !showsName { DownloadCountOverlay(count: count) }
                     }
@@ -113,12 +114,14 @@ struct AlbumListRow: View {
     let album: Album
 
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
 
     var body: some View {
-        NavigationLink(value: Route.album(album)) {
+        ChoiceButton(id: album.id) { router.open(.album(album)) } label: {
             VStack(spacing: 0) {
                 HStack(spacing: Theme.Space.medium) {
                     ArtworkView(id: album.coverArt, size: .thumbnail, cornerRadius: 4)
+                        .tick(album.id, in: .rect(cornerRadius: 4))
                         .frame(width: 60, height: 60)
                     VStack(alignment: .leading, spacing: Theme.Space.hair) {
                         Text(album.name)
@@ -152,11 +155,13 @@ struct ArtistRow: View {
     let artist: Artist
 
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
 
     var body: some View {
-        NavigationLink(value: Route.artist(artist)) {
+        ChoiceButton(id: artist.id) { router.open(.artist(artist)) } label: {
             HStack(spacing: Theme.Space.medium) {
                 ArtworkView(id: model.library.cover(of: artist), size: .thumbnail, isCircle: true)
+                    .tick(artist.id, in: .circle)
                     .frame(width: 48, height: 48)
                 Text(artist.name)
                     .font(Theme.Typeface.rowTitle)
@@ -184,6 +189,7 @@ struct ArtistMenuItems: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        SelectMenuItem(item: .artists([artist]))
         Button("Play", systemImage: "play") { Task { await model.play(artist: artist) } }
         Button("Shuffle", systemImage: "shuffle") { Task { await model.play(artist: artist, shuffled: true) } }
         QueueButtons { await model.songs(of: artist) }

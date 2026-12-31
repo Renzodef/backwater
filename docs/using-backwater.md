@@ -71,6 +71,17 @@ above the search field when you tap it. Each shows up only when there is somethi
 find with it. Together they narrow each other down. Active filters stay visible above the
 list. Tap one to remove it.
 
+### Select several
+
+Hold an album, an artist or a song and choose **Select**, or tap the tick above the list. In an album,
+**Select songs** is in the menu with the three dots. Then tap everything you want, or **Select all**.
+
+What you can do with it takes the place of the player: download, remove the downloads, add to a playlist and,
+with songs, the heart. **More** plays the selection or puts it in the queue, and takes songs out of a playlist
+of yours. Before downloads are removed, Backwater asks once for all of them and says how many songs go and
+which favorites stay. The cross ends the selection without changing anything. On the Mac, so does Esc, and ⌘A
+selects everything.
+
 ### Favorites
 
 Tap the heart on a song and it goes into **Favorites**, which is always the first
@@ -212,11 +223,13 @@ Every album shows how many of its songs are on the device, in the library, in se
 the artist, with or without a connection. The pages of an album, an artist and a playlist show the number
 too. As soon as one song of an album or a playlist is on the device, its page has a trash button that
 removes what is there, however many songs that is. The rest can still be downloaded with the button beside
-it.
+it. To do that with many at once, [select them](#select-several).
 
 A lock marks favorites that stay. While **Download favorites** is on, a favorite cannot be removed from the
 device, not even with **Remove all**. The number beside the lock says how many of the downloads those are.
-Take the heart away, or turn the setting off, and they can go like any other download.
+Take the heart away, or turn the setting off, and they can go like any other download. An album with a
+favorite that stays is still in the library [offline](#offline), under its own artist, after you removed
+its other downloads.
 
 While something downloads, a ring in the search field shows how far it is, on every page. Tap it
 to see the songs album by album, to cancel a song, an album or everything, and to try those again

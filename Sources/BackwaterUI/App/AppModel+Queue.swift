@@ -52,7 +52,12 @@ extension AppModel {
     }
 
     public func songs(of artist: Artist) async -> [Song] {
-        isOffline ? downloads.index.allSongs.filter { $0.artistId == artist.id } : await library.songs(forArtist: artist)
+        guard isOffline else { return await library.songs(forArtist: artist) }
+        let songs = downloads.lists.albums.filter { $0.isBy(artist) }.sorted(by: SortChoice(key: .year, ascending: true))
+            .flatMap { downloads.index.songs(inAlbum: $0.id) }
+        // Someone may also be a guest on the albums of others.
+        let known = Set(songs.map(\.id))
+        return songs + downloads.lists.songs.filter { $0.artistId == artist.id && !known.contains($0.id) }
     }
 
     public func songs(of playlist: Playlist) async -> [Song] {

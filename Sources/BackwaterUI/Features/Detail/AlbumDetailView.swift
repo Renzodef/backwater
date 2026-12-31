@@ -56,6 +56,7 @@ struct AlbumDetailView: View {
     /// Goes up when the stars are asked for from the menu.
     @State private var recalculations = 0
     @State private var isRecalculating = false
+    @State private var selection = Selection(.songs([]))
 
     private enum StarSearch: Equatable {
         case finished
@@ -87,6 +88,8 @@ struct AlbumDetailView: View {
             .padding(.top, Theme.Space.standard)
             .background(alignment: .top) { TintedBackdrop(artworkID: current.coverArt) }
         }
+        .environment(selection)
+        .onChange(of: songs, initial: true) { selection.offer(.songs($1)) }
         .screenTitle(verbatim: current.name)
         .task(id: album.id) { await load() }
         .task(id: StarRequest(songs: detail?.songs.map(\.id), comparison: comparable, isOffline: model.isOffline,
@@ -235,6 +238,11 @@ struct AlbumDetailView: View {
                 RateYourMusicLink(subject: .album(current.name, artist: current.artist, id: current.musicBrainzId))
                     .frame(maxWidth: .infinity)
                 Menu {
+                    Button("Select songs", systemImage: "checkmark.circle") {
+                        withAnimation(Theme.Motion.settle) { router.select(in: selection) }
+                    }
+                    .disabled(songs.isEmpty)
+                    Divider()
                     AlbumMenuItems(album: current)
                     if model.preferences.popularSongs {
                         Divider()

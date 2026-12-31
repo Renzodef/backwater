@@ -86,7 +86,9 @@ public enum NowPlayingPanel: Hashable, Sendable {
 @Observable
 public final class Router {
     public let browser = Browser()
-    public var path: [Route] = []
+    public var path: [Route] = [] { didSet { if path != oldValue { endSelection() } } }
+    /// The list that things are being chosen from. It ends when another page comes.
+    var selection: Selection?
     /// Where the main screen starts, for pictures of a page that is already scrolled.
     public var startOffset: CGFloat = 0
     /// How much of the end of a page the player and the search field cover.
@@ -123,6 +125,7 @@ public final class Router {
 
     /// Another part of the library with the same filters.
     public func show(_ kind: LibraryKind) {
+        if kind != browser.kind { endSelection() }
         browser.kind = kind
     }
 
@@ -142,6 +145,7 @@ public final class Router {
 
     /// Results take the place of whatever is open. Coming back to the field also comes back to them.
     func beginSearch() {
+        endSelection()
         if !browser.isSearching {
             beforeSearch = (path, browser.filters)
             browser.isSearching = true
@@ -172,6 +176,7 @@ public final class Router {
 
     /// Nothing of one account may show up in the next.
     func reset(kind: LibraryKind) {
+        endSelection()
         path = []
         finishSearch()
         browser.filters = []

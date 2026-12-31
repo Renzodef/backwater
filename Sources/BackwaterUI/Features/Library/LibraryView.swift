@@ -60,6 +60,7 @@ struct LibraryView: View {
     /// Goes back to false also when the system takes the touches away, which never reaches `onEnded`.
     @GestureState private var isPinching = false
     @State private var editor = PlaylistEditor()
+    @State private var selection = Selection()
 
     @ScaledMetric(relativeTo: .title2) private var barHeight: CGFloat = 48
 
@@ -93,6 +94,7 @@ struct LibraryView: View {
         .onChange(of: isPinching) { _, value in if !value { endPinch() } }
         .modifier(PlaylistDialogs(editor: editor))
         .environment(editor)
+        .environment(selection)
         .screenTitle("Library")
         #if os(iOS)
         .toolbarVisibility(layoutMode == .compact ? .hidden : .automatic, for: .navigationBar)
@@ -108,7 +110,7 @@ struct LibraryView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
                 KindPivot()
                     .padding(.top, model.historyRows.isEmpty ? 0 : Theme.Space.standard)
-                ListingControls(listing: listing)
+                ListingControls(listing: listing, selection: selection)
                     .padding(.bottom, Theme.Space.medium)
                 ListingPlaceholder(listing: listing, isReady: hasListing && !isBuilding)
                     .frame(maxWidth: .infinity)
@@ -162,6 +164,7 @@ struct LibraryView: View {
         // The covers may have changed size while the list was being made.
         listing.arrange(arrangement)
         hasListing = true
+        selection.offer(fresh.kind == .artists ? .artists(fresh.artists) : .albums(fresh.albums))
         router.browser.suggestions = fresh.suggestions
         // Something else to look at starts from its beginning, with the choices still in view.
         if isAnother, isPastTop { scroll.scrollTo(y: topHeight) }
@@ -244,14 +247,22 @@ struct ShelfView: View {
     let row: HistoryRow
 
     @Environment(AppModel.self) private var model
+    @State private var selection = Selection()
+
+    init(row: HistoryRow) {
+        self.row = row
+    }
 
     var body: some View {
+        let albums = model.albums(in: row)
         ScreenScroll {
             VStack(alignment: .leading, spacing: Theme.Space.large) {
-                LargeHeading(row.title)
-                AlbumGrid(albums: model.albums(in: row))
+                LargeHeading(row.title) { SelectButton(selection: selection) }
+                AlbumGrid(albums: albums)
             }
         }
+        .environment(selection)
+        .onChange(of: albums, initial: true) { selection.offer(.albums($1)) }
         .screenTitle(row.title)
     }
 }

@@ -117,4 +117,38 @@ import Testing
         model.cancelDownloads(of: album("a1"))
         #expect(model.downloads.arriving.isEmpty)
     }
+
+    @Test func anAlbumWithAFavoriteStaysInItsPlaceOffline() async throws {
+        let server = try await FakeServer()
+        server.update {
+            $0.starredSongs = ["a11"]
+            $0.hasGuests = true
+        }
+        let model = try await signedIn(server)
+        await model.download(playlist: model.library.favorites)
+        #expect(await eventually { model.downloads.index.count == 1 })
+        // Also a heart alone brings the album with its own artist, not with the guest of the song.
+        #expect(model.downloads.lists.albums.map(\.artistId) == ["ar1"])
+
+        await model.download(album: album("a1"))
+        await model.download(album: album("a2"))
+        #expect(await eventually { model.downloads.index.count == 4 })
+        model.preferences.offlineMode = true
+        let before = model.visibleAlbums
+        #expect(Set(before.map(\.id)) == ["a1", "a2"])
+
+        model.removeDownloads(of: album("a1"))
+        #expect(onDevice(model) == ["a11", "a21", "a22"])
+        #expect(model.visibleAlbums.map(\.id) == before.map(\.id))
+        let left = try #require(model.visibleAlbums.first { $0.id == "a1" })
+        #expect(left.artist == "Artist" && left.artistId == "ar1" && left.songCount == 1)
+        #expect(model.visibleArtists.map(\.id) == ["ar1"])
+        #expect(model.visibleArtists.first?.albumCount == 2)
+        #expect(await model.songs(of: model.visibleArtists[0]).count == 3)
+
+        // Without any song of it left there is nothing to show.
+        model.preferences.downloadFavorites = false
+        model.removeDownloads(of: album("a1"))
+        #expect(model.visibleAlbums.map(\.id) == ["a2"])
+    }
 }

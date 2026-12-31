@@ -44,6 +44,10 @@ public struct Album: Codable, Identifiable, Hashable, Sendable {
     /// The edition from the tags of the files.
     public var musicBrainzId: String?
 
+    public func isBy(_ artist: Artist) -> Bool {
+        artistId == artist.id || artists?.contains { $0.id == artist.id } == true
+    }
+
     public struct ArtistReference: Codable, Hashable, Sendable {
         public var id: String
 

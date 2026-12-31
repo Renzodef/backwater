@@ -12,6 +12,7 @@ struct ArtistDetailView: View {
     @State private var showsFullBiography = false
     /// From the server, because a song in the player leads here with the name only.
     @State private var musicBrainzId: String?
+    @State private var selection = Selection()
 
     init(artist: Artist) {
         self.artist = artist
@@ -21,7 +22,7 @@ struct ArtistDetailView: View {
 
     /// Counts what the page shows. Until that is there, what the device knows of the artist.
     private var downloadCount: DownloadCount {
-        model.downloadCount(of: isLoaded ? albums : model.downloads.lists.albums.filter { $0.artistId == artist.id })
+        model.downloadCount(of: isLoaded ? albums : model.downloads.lists.albums.filter { $0.isBy(artist) })
     }
 
     private var biography: String? {
@@ -41,6 +42,8 @@ struct ArtistDetailView: View {
             .padding(.top, Theme.Space.standard)
             .background(alignment: .top) { TintedBackdrop(artworkID: cover) }
         }
+        .environment(selection)
+        .onChange(of: albums, initial: true) { selection.offer(.albums($1)) }
         .screenTitle(verbatim: artist.name)
         .task(id: artist.id) { await load() }
     }
@@ -56,7 +59,7 @@ struct ArtistDetailView: View {
 
     private func load() async {
         if model.isOffline {
-            albums = model.downloads.index.albums.filter { $0.artistId == artist.id }
+            albums = model.downloads.lists.albums.filter { $0.isBy(artist) }
             isLoaded = true
             return
         }
@@ -64,7 +67,7 @@ struct ArtistDetailView: View {
             albums = detail.albums.sorted(by: SortChoice(key: .year, ascending: false))
             musicBrainzId = detail.artist.musicBrainzId
         } else {
-            albums = model.visibleAlbums.filter { $0.artistId == artist.id }
+            albums = model.visibleAlbums.filter { $0.isBy(artist) }
         }
         isLoaded = true
         info = await model.library.artistInfo(id: artist.id)
@@ -113,7 +116,10 @@ struct ArtistDetailView: View {
     @ViewBuilder private var discography: some View {
         if !albums.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.standard) {
-                SectionHeader("Albums")
+                SectionHeader("Albums") {
+                    // The symbol, not the room around it, ends where the covers end.
+                    SelectButton(selection: selection).padding(.trailing, -Theme.Space.medium)
+                }
                 AlbumGrid(albums: albums, showsArtist: false)
             }
         } else if isLoaded {

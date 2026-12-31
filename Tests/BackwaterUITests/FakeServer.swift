@@ -63,6 +63,8 @@ final class FakeServer: @unchecked Sendable {
         var savedQueue: (ids: [String], current: String, position: Int, client: String)?
         var bookmarkComments: [String] = []
         var randomSongs = ["a11"]
+        /// Someone else sings on every song, as on a compilation.
+        var hasGuests = false
         /// Bookmarks that the app made, by song.
         var savedBookmarks: [String: String] = [:]
     }
@@ -178,8 +180,10 @@ final class FakeServer: @unchecked Sendable {
     }
 
     private func song(_ id: String, seconds: Double = 2) -> [String: Any] {
-        ["id": id, "title": "Song \(id)", "albumId": String(id.prefix(2)), "artistId": "ar1", "artist": "Artist", "coverArt": "cover-\(id.prefix(2))",
-         "duration": Int(seconds), "suffix": "wav", "replayGain": ["trackGain": -6.0, "albumGain": -6.0]]
+        let hasGuests = lock.withLock { state.hasGuests }
+        return ["id": id, "title": "Song \(id)", "album": "Album \(id.prefix(2))", "albumId": String(id.prefix(2)), "artistId": hasGuests ? "guest-\(id)" : "ar1",
+                "artist": hasGuests ? "Guest \(id)" : "Artist", "coverArt": "cover-\(id.prefix(2))",
+                "duration": Int(seconds), "suffix": "wav", "replayGain": ["trackGain": -6.0, "albumGain": -6.0]]
     }
 
     private func album(_ id: String) -> [String: Any] {

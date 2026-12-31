@@ -450,7 +450,7 @@ public final class CarPlayController: NSObject, CPNowPlayingTemplateObserver, CP
 
     private func showArtist(_ artist: Artist) async {
         var albums = model.isOffline ? [] : (try? await model.library.artistDetail(id: artist.id))?.albums ?? []
-        if albums.isEmpty { albums = model.visibleAlbums.filter { $0.artistId == artist.id } }
+        if albums.isEmpty { albums = model.visibleAlbums.filter { $0.isBy(artist) } }
         let items = albums.sorted(by: SortChoice(key: .year, ascending: false)).prefix(CPListTemplate.maximumItemCount).map { albumItem($0) }
         let template = CPListTemplate(title: artist.name, sections: [])
         let actions = items.isEmpty ? [] : playActions { [model] in await model.songs(of: artist) }
