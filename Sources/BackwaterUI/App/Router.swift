@@ -150,7 +150,10 @@ public final class Router {
             beforeSearch = (path, browser.filters)
             browser.isSearching = true
         }
-        path.removeAll()
+        // A page that slides away while the keyboard comes would leave the field below the keyboard.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { path.removeAll() }
     }
 
     /// The keyboard went away. Without any text the library is simply back.
