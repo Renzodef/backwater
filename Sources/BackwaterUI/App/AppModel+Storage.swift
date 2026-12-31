@@ -41,13 +41,4 @@ extension AppModel {
         await DiskCache(directory: place.apiCache).removeAll()
         await sync(.automatic)
     }
-
-    public func removeAllDownloads() async {
-        downloads.removeAll()
-        if preferences.downloadFavorites {
-            favoriteDownloads.removedAll(library.starred)
-            try? await favoritesStore.save(favoriteDownloads)
-        }
-        await library.removeKept()
-    }
 }

@@ -19,6 +19,11 @@ struct ArtistDetailView: View {
 
     private var cover: String? { model.library.cover(of: artist) ?? albums.first?.coverArt }
 
+    /// Counts what the page shows. Until that is there, what the device knows of the artist.
+    private var downloadCount: DownloadCount {
+        model.downloadCount(of: isLoaded ? albums : model.downloads.lists.albums.filter { $0.artistId == artist.id })
+    }
+
     private var biography: String? {
         guard let text = info?.biography else { return nil }
         let plain = text.replacing(#/<[^>]+>/#, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,6 +88,7 @@ struct ArtistDetailView: View {
                         .foregroundStyle(Theme.inkSoft)
                         .opacity(count == 0 ? 0 : 1)
                         .accessibilityHidden(count == 0)
+                    DownloadSummary(count: downloadCount)
                 }
                 Spacer(minLength: 0)
                 picture

@@ -93,6 +93,7 @@ struct ShellHost: View {
                 .navigationTransition(.zoom(sourceID: "nowPlaying", in: namespace))
                 .modifier(PlaylistPickerPresenter(isActive: true))
                 .modifier(SpaceAlert(isActive: true))
+                .modifier(RemovalAlert(isActive: true))
                 .overlay(alignment: .top) { NoticeBanner() }
                 .environment(model)
                 .environment(router)
@@ -100,6 +101,7 @@ struct ShellHost: View {
         }
         .modifier(PlaylistPickerPresenter(isActive: !router.isNowPlayingPresented))
         .modifier(SpaceAlert(isActive: !router.isNowPlayingPresented))
+        .modifier(RemovalAlert(isActive: !router.isNowPlayingPresented && !router.isSettingsPresented))
         #else
         .overlay {
             if router.isNowPlayingPresented {
@@ -110,9 +112,11 @@ struct ShellHost: View {
         .animation(Theme.Motion.settle, value: router.isNowPlayingPresented)
         .modifier(PlaylistPickerPresenter(isActive: true))
         .modifier(SpaceAlert(isActive: true))
+        .modifier(RemovalAlert(isActive: !router.isSettingsPresented))
         #endif
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsView()
+                .modifier(RemovalAlert(isActive: true))
                 .environment(model)
                 .environment(router)
         }

@@ -118,7 +118,10 @@ extension AppModelTesting {
         #expect(await eventually { !model.downloads.index.contains("a11") })
         #expect(model.downloads.index.contains("a21"))
 
-        // What was removed by hand does not come back.
+        // While the setting is on nothing else removes it, and what was removed without it does not come back.
+        await model.removeAllDownloads()
+        #expect(model.downloads.index.contains("a21"))
+        model.setDownloadsFavorites(false)
         await model.removeAllDownloads()
         await model.sync(.automatic)
         try await Task.sleep(for: .milliseconds(400))
@@ -446,13 +449,15 @@ extension AppModelTesting {
         #expect(model.downloads.index.count == 3)
     }
 
-    @Test func removingEverythingStopsFavoritesThatAreStillWaiting() async throws {
+    @Test func onlyCancellingStopsFavoritesThatAreStillWaiting() async throws {
         let server = try await FakeServer()
         server.update { $0.starredSongs = ["a11", "a21"]; $0.delays = ["stream": 0.8, "download": 0.8] }
         let model = try await signedIn(server)
         model.setDownloadsFavorites(true)
         #expect(await eventually { model.downloads.activeCount == 2 })
         await model.removeAllDownloads()
+        #expect(model.downloads.activeCount == 2)
+        model.downloads.cancelAll()
         try await Task.sleep(for: .milliseconds(900))
         await model.sync(.automatic)
         try await Task.sleep(for: .milliseconds(500))

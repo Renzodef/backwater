@@ -182,6 +182,11 @@ private struct HitRow: View {
                     }
                     .lineLimit(1)
                     Spacer(minLength: Theme.Space.small)
+                    switch hit {
+                    case .album(let album): DownloadCountLabel(count: model.downloadCount(of: album))
+                    case .playlist(let playlist): DownloadCountLabel(count: model.downloadCount(of: playlist))
+                    case .artist, .song: EmptyView()
+                    }
                 }
                 .padding(.vertical, 6)
                 .contentShape(.rect)

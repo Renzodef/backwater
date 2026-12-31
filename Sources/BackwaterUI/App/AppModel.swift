@@ -37,6 +37,8 @@ public final class AppModel {
     public internal(set) var queueElsewhere: QueueElsewhere?
     /// Something that was asked for does not fit on the device.
     var spaceQuestion: SpaceQuestion?
+    /// Several downloads are about to be removed.
+    var removalQuestion: RemovalQuestion?
     @ObservationIgnored var hasQueueToShare = false
     @ObservationIgnored var shareTask: Task<Void, Never>?
     @ObservationIgnored var lastQueueCheck = Date.distantPast

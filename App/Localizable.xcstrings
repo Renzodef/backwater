@@ -81,6 +81,46 @@
         }
       }
     },
+    "%lld downloaded": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld downloaded"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricata"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scaricate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld downloads failed": {
       "localizations": {
         "en": {
@@ -154,6 +194,126 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld download in corso"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld favorites": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorite"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorites"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferita"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferite"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld favorites stay, because Download favorites is on.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorite stays, because Download favorites is on."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorites stay, because Download favorites is on."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferita resta, perché “Scarica i preferiti” è attivo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferite restano, perché “Scarica i preferiti” è attivo."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld favorites that stay": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorite that stays"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld favorites that stay"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferita che resta"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld preferite che restano"
                 }
               }
             }
@@ -254,6 +414,46 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld canzoni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld songs leave the device.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld song leaves the device."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld songs leave the device."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld canzone sarà tolta dal dispositivo."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld canzoni saranno tolte dal dispositivo."
                 }
               }
             }
@@ -1183,6 +1383,16 @@
         }
       }
     },
+    "Download favorites is on. Take the heart away, or turn it off in Settings.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Scarica i preferiti” è attivo. Togli il cuore, oppure disattivalo nelle impostazioni."
+          }
+        }
+      }
+    },
     "Download music": {
       "localizations": {
         "it": {
@@ -1333,12 +1543,32 @@
         }
       }
     },
+    "Favorite, stays on the device": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferita, resta sul dispositivo"
+          }
+        }
+      }
+    },
     "Favorites": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Preferiti"
+          }
+        }
+      }
+    },
+    "Favorites stay on the device": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I preferiti restano sul dispositivo"
           }
         }
       }
@@ -2767,6 +2997,26 @@
         }
       }
     },
+    "Remove downloads": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi i download"
+          }
+        }
+      }
+    },
+    "Remove downloads?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere i download?"
+          }
+        }
+      }
+    },
     "Remove every download?": {
       "localizations": {
         "it": {
@@ -3531,6 +3781,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questo indirizzo non risponde come un server Navidrome. Se davanti c’è una pagina di accesso, aggiungi un’intestazione per il proxy."
+          }
+        }
+      }
+    },
+    "This also turns off Download favorites. Songs that you downloaded yourself stay.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva anche “Scarica i preferiti”. Le canzoni che hai scaricato tu restano."
           }
         }
       }

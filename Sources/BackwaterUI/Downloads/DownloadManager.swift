@@ -79,6 +79,7 @@ public final class DownloadManager {
         var artists: [Artist]
         var songs: [Song]
         var songIDs: Set<String>
+        var songIDsByAlbum: [String: [String]]
         var albumIDs: Set<String>
         var artistIDs: Set<String>
 
@@ -87,6 +88,7 @@ public final class DownloadManager {
             artists = index.artists
             songs = index.allSongs
             songIDs = Set(index.songs.keys)
+            songIDsByAlbum = index.songIDsByAlbum
             albumIDs = Set(albums.map(\.id))
             artistIDs = Set(artists.map(\.id))
         }
@@ -454,6 +456,13 @@ public final class DownloadManager {
         saveJobs()
     }
 
+    /// The album is no longer wanted as a whole. Songs that have arrived are downloads of their own from now on.
+    func cancel(album: Album, songIDs: [String]) {
+        index.unpinAlbum(album.id)
+        saveIndex()
+        cancel(songIDs: songIDs)
+    }
+
     /// Only what is on its way. What failed can still be tried again.
     func cancelAll() {
         forget(arriving.map(\.id))
@@ -489,15 +498,22 @@ public final class DownloadManager {
         saveJobs()
     }
 
-    public func remove(album: Album) {
+    /// Every song that is on the device, on its way or failed.
+    var known: [Song] { index.songs.values.map(\.song) + jobs.values.map(\.song) }
+
+    public func remove(album: Album, keeping staying: Set<String> = []) {
         index.unpinAlbum(album.id)
-        let ids = index.songs(inAlbum: album.id).map(\.id) + jobs.values.filter { $0.song.albumId == album.id }.map(\.song.id)
-        remove(songIDs: ids)
+        remove(songIDs: known.filter { $0.albumId == album.id && !staying.contains($0.id) }.map(\.id))
     }
 
-    public func remove(playlist: PlaylistDetail) {
+    public func remove(playlist: PlaylistDetail, keeping staying: Set<String> = []) {
         index.unpinPlaylist(playlist.playlist.id)
-        remove(songIDs: playlist.songs.map(\.id))
+        remove(songIDs: playlist.songs.map(\.id).filter { !staying.contains($0) })
+    }
+
+    func removeAll(keeping staying: Set<String>) {
+        index.unpinAll()
+        remove(songIDs: known.map(\.id).filter { !staying.contains($0) })
     }
 
     /// Applies the changes that the list of favorites asks for and returns what is left to download.

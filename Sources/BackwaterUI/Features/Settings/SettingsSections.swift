@@ -198,7 +198,6 @@ struct AppearanceSection: View {
 struct DownloadsSection: View {
     @Environment(AppModel.self) private var model
     @State private var confirmsFavorites = false
-    @State private var confirmsRemoval = false
 
     var body: some View {
         @Bindable var preferences = model.preferences
@@ -216,13 +215,10 @@ struct DownloadsSection: View {
             }
             .modifier(FavoritesDownloadDialog(isPresented: $confirmsFavorites))
             Toggle("Download on mobile data", isOn: $preferences.downloadOverCellular)
-            SettingsAction(title: "Remove all downloads", role: .destructive, bytes: downloads.index.totalBytes) { confirmsRemoval = true }
-                .disabled(downloads.index.count == 0 && downloads.activeCount == 0 && downloads.failed.isEmpty)
-                .confirmationDialog("Remove every download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-                    Button("Remove all downloads", role: .destructive) { Task { await model.removeAllDownloads() } }
-                } message: {
-                    Text("The music stays on your server.")
-                }
+            SettingsAction(title: "Remove all downloads", role: .destructive, bytes: downloads.index.totalBytes) {
+                model.askToRemoveAllDownloads()
+            }
+            .disabled(downloads.index.count == 0 && downloads.activeCount == 0 && downloads.failed.isEmpty)
         }
         .onChange(of: preferences.downloadOverCellular) { _, value in downloads.allowsCellular = value }
     }

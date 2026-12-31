@@ -75,10 +75,16 @@ struct AlbumTile: View {
     var cornerRadius: CGFloat = 5
     let action: () -> Void
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        let count = model.downloadCount(of: album)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 ArtworkView(id: album.coverArt, size: artwork, cornerRadius: cornerRadius)
+                    .overlay(alignment: .bottomTrailing) {
+                        if !showsName { DownloadCountOverlay(count: count) }
+                    }
                 if showsName {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(album.name)
@@ -87,6 +93,8 @@ struct AlbumTile: View {
                         Text(album.artist ?? "")
                             .font(.caption)
                             .foregroundStyle(Theme.inkSoft)
+                        DownloadCountLabel(count: count)
+                            .padding(.top, 2)
                     }
                     .lineLimit(1)
                 }
@@ -97,11 +105,14 @@ struct AlbumTile: View {
         .contextMenu { AlbumMenuItems(album: album) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "\(album.name), \(album.artist ?? "")"))
+        .accessibilityValue(Text(verbatim: count.spoken))
     }
 }
 
 struct AlbumListRow: View {
     let album: Album
+
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         NavigationLink(value: Route.album(album)) {
@@ -120,6 +131,7 @@ struct AlbumListRow: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: Theme.Space.small)
+                    DownloadCountLabel(count: model.downloadCount(of: album))
                     if let year = album.year, year > 0 {
                         Text(verbatim: String(year))
                             .font(Theme.Typeface.numeric)
@@ -222,9 +234,7 @@ struct PlaylistRow: View {
                             .foregroundStyle(Theme.inkSoft)
                     }
                     Spacer(minLength: Theme.Space.small)
-                    if model.isDownloaded(playlist) {
-                        DownloadBadge(state: .downloaded).font(.footnote)
-                    }
+                    DownloadCountLabel(count: model.downloadCount(of: playlist))
                 }
                 .padding(.vertical, Theme.Space.small)
                 Hairline().padding(.leading, 76)
@@ -301,7 +311,6 @@ struct ListingPlaceholder: View {
 struct DownloadsStatus: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
-    @State private var confirmsRemoval = false
 
     var body: some View {
         let downloads = model.downloads
@@ -309,10 +318,19 @@ struct DownloadsStatus: View {
         if isManaging || downloads.activeCount > 0 || !downloads.failed.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.small) {
                 if isManaging {
-                    HStack {
+                    HStack(spacing: Theme.Space.medium) {
                         Text("\(downloads.index.count) songs, \(downloads.index.totalBytes.inBytes)")
-                        Spacer()
-                        Button("Remove all", role: .destructive) { confirmsRemoval = true }
+                        let staying = model.downloadCount.staying
+                        if staying > 0 {
+                            HStack(spacing: Theme.Space.tight) {
+                                Image(systemName: DownloadSymbol.staying)
+                                Text(staying, format: .number)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(staying) favorites that stay")
+                        }
+                        Spacer(minLength: 0)
+                        Button("Remove all", role: .destructive) { model.askToRemoveAllDownloads() }
                             .fontWeight(.semibold)
                             .foregroundStyle(Theme.accent)
                     }
@@ -343,11 +361,6 @@ struct DownloadsStatus: View {
             .padding(Theme.Space.standard)
             .background(Theme.raised, in: .rect(cornerRadius: Theme.Radius.card))
             .padding(.horizontal, Theme.Space.screen)
-            .confirmationDialog("Remove every download?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
-                Button("Remove all downloads", role: .destructive) { Task { await model.removeAllDownloads() } }
-            } message: {
-                Text("The music stays on your server.")
-            }
         }
     }
 

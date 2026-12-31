@@ -205,8 +205,18 @@ Tap the download button on an album or a playlist, or choose **Download** from
 a song menu. Downloads continue while the app is in the background.
 
 Choose the **Downloaded** filter to see them. The top of the list shows how much
-space they use, and **Remove all** deletes every download from the device. The
+space they use, and **Remove all** deletes the downloads from the device. The
 music stays on your server.
+
+Every album shows how many of its songs are on the device, in the library, in search and on the page of
+the artist, with or without a connection. The pages of an album, an artist and a playlist show the number
+too. As soon as one song of an album or a playlist is on the device, its page has a trash button that
+removes what is there, however many songs that is. The rest can still be downloaded with the button beside
+it.
+
+A lock marks favorites that stay. While **Download favorites** is on, a favorite cannot be removed from the
+device, not even with **Remove all**. The number beside the lock says how many of the downloads those are.
+Take the heart away, or turn the setting off, and they can go like any other download.
 
 While something downloads, a ring in the search field shows how far it is, on every page. Tap it
 to see the songs album by album, to cancel a song, an album or everything, and to try those again
@@ -228,8 +238,9 @@ Tap the download button in **Favorites**, or turn on **Download favorites** in
 Settings, to keep them on the device: from then on a heart also downloads the
 song. When you take the heart away, the
 download is removed at the next sync, unless you downloaded it yourself or a
-downloaded playlist needs it. A favorite whose download you remove by hand does
-not come back on its own. Tap the download button in Favorites to get it again.
+downloaded playlist needs it. A favorite whose download you cancel while it is on its way does
+not come back on its own. Tap the download button in Favorites to get it again. The trash button in
+Favorites turns the setting off and removes what it brought. Songs that you downloaded yourself stay.
 
 When you change the server address, everything on the device stays, whatever the
 favorites on the new server are.

@@ -103,6 +103,12 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         playlistSongs.removeValue(forKey: id)
     }
 
+    public mutating func unpinAll() {
+        pinnedAlbums.removeAll()
+        pinnedPlaylists.removeAll()
+        playlistSongs.removeAll()
+    }
+
     public mutating func removeAll() {
         songs.removeAll()
         pinnedAlbums.removeAll()
@@ -117,6 +123,12 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     public func songs(inAlbum albumID: String) -> [Song] {
         songs.values.map(\.song).filter { $0.albumId == albumID }.sorted {
             (($0.discNumber ?? 1), ($0.track ?? 0), $0.title) < (($1.discNumber ?? 1), ($1.track ?? 0), $1.title)
+        }
+    }
+
+    public var songIDsByAlbum: [String: [String]] {
+        songs.values.reduce(into: [:]) { result, entry in
+            if let album = entry.song.albumId { result[album, default: []].append(entry.id) }
         }
     }
 

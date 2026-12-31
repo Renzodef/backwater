@@ -26,6 +26,10 @@ struct PlaylistDetailView: View {
         name = playlist.name
     }
 
+    private var downloadCount: DownloadCount {
+        entries.isEmpty ? model.downloadCount(of: playlist) : model.downloadCount(of: songs)
+    }
+
     /// As the server has them. A line is removed by its place there, whatever the order on the screen.
     private var songs: [Song] { entries.map(\.song) }
     private var order: SortChoice<SongSortKey> { model.preferences.order(of: playlist) }
@@ -138,6 +142,7 @@ struct PlaylistDetailView: View {
                                              seconds: entries.isEmpty ? playlist.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(Theme.inkSoft)
+                    DownloadSummary(count: downloadCount)
                 }
                 Spacer(minLength: 0)
             }
@@ -146,11 +151,15 @@ struct PlaylistDetailView: View {
                     .buttonStyle(CapsuleActionStyle(.filled))
                 Button("Shuffle", systemImage: "shuffle") { model.play(songs: shown, shuffled: true, from: playlist) }
                     .buttonStyle(CapsuleActionStyle(.outlined))
-                downloadControl
             }
             .frame(maxWidth: 520)
             .disabled(model.playable(songs).isEmpty)
-            if entries.count > 1 { orderLine }
+            HStack(spacing: Theme.Space.small) {
+                if entries.count > 1 { orderLine }
+                Spacer(minLength: 0)
+                downloadControl
+            }
+            .frame(maxWidth: 520)
         }
         .padding(.horizontal, Theme.Space.screen)
         .padding(.top, Theme.Space.standard)
@@ -212,26 +221,23 @@ struct PlaylistDetailView: View {
                 .frame(width: 22, height: 22)
                 .frame(width: 48, height: 48)
                 .accessibilityLabel("Downloading")
-        } else if model.isDownloaded(playlist), model.downloads.isComplete(songs) {
-            Button("Remove download", systemImage: "arrow.down.circle.fill") {
-                if playlist.isFavorites {
-                    model.removeFavoriteDownloads()
-                } else {
-                    model.downloads.remove(playlist: PlaylistDetail(playlist: playlist, songs: songs))
-                }
-            }
-            .buttonStyle(IconButtonStyle(size: 48))
-            .font(.title3)
-            .foregroundStyle(Theme.accent)
-        } else {
+        } else if downloadCount.songs == 0 || !model.isOffline && !(model.isDownloaded(playlist) && model.downloads.isComplete(songs)) {
             Button("Download", systemImage: "arrow.down.circle") {
                 if playlist.isFavorites { confirmsDownload = true } else { Task { await model.download(playlist: playlist) } }
             }
             .buttonStyle(IconButtonStyle(size: 48))
             .font(.title3)
             .foregroundStyle(Theme.inkSoft)
-            .disabled(model.isOffline)
+            .disabled(model.isOffline || songs.isEmpty)
             .modifier(FavoritesDownloadDialog(isPresented: $confirmsDownload))
+        }
+        if downloadCount.songs > 0 {
+            Button("Remove downloads", systemImage: "trash") {
+                model.askToRemoveDownloads(of: PlaylistDetail(playlist: playlist, songs: songs))
+            }
+            .buttonStyle(IconButtonStyle(size: 48))
+            .font(.title3)
+            .foregroundStyle(Theme.accent)
         }
     }
 

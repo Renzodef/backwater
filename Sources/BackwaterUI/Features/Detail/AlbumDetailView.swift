@@ -197,6 +197,7 @@ struct AlbumDetailView: View {
                                      seconds: songs.isEmpty ? current.duration : songs.reduce(0) { $0 + ($1.duration ?? 0) }))
                 .font(.footnote.monospacedDigit())
                 .foregroundStyle(Theme.inkSoft)
+            DownloadSummary(count: model.downloadCount(of: current))
             Group {
                 switch starSearch {
                 case .finished:
@@ -254,24 +255,27 @@ struct AlbumDetailView: View {
         }
     }
 
+    /// Whatever is on the device can be removed, however little it is. The rest can be downloaded beside it.
     @ViewBuilder private var downloadControl: some View {
+        let isOnDevice = model.downloadCount(of: current).songs > 0
         if let progress = model.downloads.albumProgress(songs) {
             Button {
-                model.downloads.remove(album: current)
+                model.cancelDownloads(of: current)
             } label: {
                 ProgressRing(value: progress).frame(width: 22, height: 22)
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("Cancel download")
-        } else if model.downloads.isComplete(songs) {
-            Button("Remove download", systemImage: "arrow.down.circle.fill") { model.downloads.remove(album: current) }
-                .buttonStyle(IconButtonStyle())
-                .foregroundStyle(Theme.accent)
-        } else {
+        } else if !isOnDevice || !(songs.isEmpty || model.isOffline || model.downloads.isComplete(songs)) {
             Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: current) } }
                 .buttonStyle(IconButtonStyle())
                 .foregroundStyle(Theme.inkSoft)
                 .disabled(model.isOffline || songs.isEmpty)
+        }
+        if isOnDevice {
+            Button("Remove downloads", systemImage: "trash") { model.askToRemoveDownloads(of: current) }
+                .buttonStyle(IconButtonStyle())
+                .foregroundStyle(Theme.accent)
         }
     }
 

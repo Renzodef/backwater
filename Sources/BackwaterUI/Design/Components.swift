@@ -8,6 +8,7 @@ struct AlbumCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let count = model.downloadCount(of: album)
         NavigationLink(value: Route.album(album)) {
             VStack(alignment: .leading, spacing: Theme.Space.small) {
                 ArtworkView(id: album.coverArt, size: .medium)
@@ -17,15 +18,11 @@ struct AlbumCard: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    if showsArtist {
-                        Text(album.artist ?? "")
+                    CountedLine(count: count) {
+                        Text(verbatim: showsArtist ? album.artist ?? "" : album.year.flatMap { $0 > 0 ? String($0) : nil } ?? "")
                             .font(.footnote)
                             .foregroundStyle(Theme.inkSoft)
                             .lineLimit(1)
-                    } else if let year = album.year, year > 0 {
-                        Text(verbatim: String(year))
-                            .font(.footnote)
-                            .foregroundStyle(Theme.inkSoft)
                     }
                 }
             }
@@ -35,6 +32,7 @@ struct AlbumCard: View {
         .contextMenu { AlbumMenuItems(album: album) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "\(album.name), \(album.artist ?? "")"))
+        .accessibilityValue(Text(verbatim: count.spoken))
     }
 }
 
@@ -104,10 +102,12 @@ struct AlbumMenuItems: View {
         Button("Add to playlist…", systemImage: "text.badge.plus") {
             Task { router.playlistPickerSongs = await model.library.songs(forAlbum: album) }
         }
-        if model.downloads.isDownloaded(album: album) {
-            Button("Remove download", systemImage: "trash", role: .destructive) { model.downloads.remove(album: album) }
-        } else if !model.isOffline {
+        let count = model.downloadCount(of: album)
+        if !model.isOffline, !model.downloads.isDownloaded(album: album), count.songs < album.songCount ?? .max {
             Button("Download", systemImage: "arrow.down.circle") { Task { await model.download(album: album) } }
+        }
+        if count.songs > 0 {
+            Button("Remove downloads", systemImage: "trash", role: .destructive) { model.askToRemoveDownloads(of: album) }
         }
         if let artistID = album.artistId {
             Divider()
@@ -139,6 +139,9 @@ struct SongMenuItems: View {
         }
         Button("Add to playlist…", systemImage: "text.badge.plus") { router.playlistPickerSongs = [song] }
         switch model.downloads.state(for: song.id) {
+        case .downloaded where model.stays(song):
+            Button("Favorite, stays on the device", systemImage: "lock") {}
+                .disabled(true)
         case .downloaded:
             Button("Remove download", systemImage: "trash", role: .destructive) { model.downloads.remove(songIDs: [song.id]) }
         case .queued, .downloading:
@@ -166,6 +169,7 @@ struct SongMenuItems: View {
 
 struct DownloadBadge: View {
     let state: DownloadState
+    var stays = false
     var side: CGFloat = 15
 
     var body: some View {
@@ -182,9 +186,9 @@ struct DownloadBadge: View {
                 .accessibilityLabel("Downloading")
                 .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
         case .downloaded:
-            Image(systemName: "arrow.down.circle.fill")
+            Image(systemName: stays ? DownloadSymbol.staying : DownloadSymbol.downloaded)
                 .foregroundStyle(Theme.inkFaint)
-                .accessibilityLabel("Downloaded")
+                .accessibilityLabel(stays ? "Favorite, stays on the device" : "Downloaded")
         case .failed:
             Image(systemName: "exclamationmark.circle")
                 .foregroundStyle(.red)
@@ -246,7 +250,7 @@ struct SongRow: View {
                         }
                     }
                     Spacer(minLength: Theme.Space.small)
-                    DownloadBadge(state: model.downloads.state(for: song.id))
+                    DownloadBadge(state: model.downloads.state(for: song.id), stays: model.stays(song))
                         .font(.footnote)
                     if let duration = song.duration {
                         Text(verbatim: Formatting.duration(duration))
