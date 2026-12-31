@@ -8,6 +8,8 @@ public struct DownloadCount: Equatable, Sendable {
         case everything
         /// Only the songs with a star, as the user chose.
         case stars
+        /// Those with a star, as the user chose, and other favorites.
+        case starsAndFavorites
         /// Nothing but favorites.
         case favorites
         /// Any others.
@@ -31,13 +33,13 @@ public struct DownloadCount: Equatable, Sendable {
         self.part = songs > 0 ? part : .some
     }
 
-    /// For the songs of one album. Favorites that came by themselves do not change what the user chose.
+    /// For the songs of one album. `stars` are those the user chose for it.
     public init(album downloaded: [String], isComplete: Bool, stars: Set<String>, favorites: Set<String>, staying: Set<String>) {
         let ids = Set(downloaded)
         let part: Part = if isComplete {
             .everything
-        } else if !stars.isEmpty, stars.isSubset(of: ids), ids.subtracting(stars).isSubset(of: staying) {
-            .stars
+        } else if !stars.isEmpty, stars.isSubset(of: ids), ids.subtracting(stars).isSubset(of: favorites) {
+            ids == stars ? .stars : .starsAndFavorites
         } else if ids.isSubset(of: favorites) {
             .favorites
         } else {

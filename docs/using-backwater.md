@@ -237,7 +237,8 @@ too. The symbol beside it says which songs they are:
 | Symbol | What is on the device |
 | --- | --- |
 | Check mark | The whole album or playlist. |
-| Star | Of an album, only the songs with a star, as you chose. Favorites that came by themselves may be there too. |
+| Star | Of an album, only the songs with a star, as you chose. |
+| Star and heart | Of an album, those with a star, as you chose, and other favorites. |
 | Heart | Of an album, nothing but favorites. |
 | Arrow | Any other part of it. |
 

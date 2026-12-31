@@ -21,7 +21,7 @@ extension AppModel {
 
     func download(_ part: DownloadCount.Part, of album: Album) async {
         switch part {
-        case .everything, .some: await download(album: album)
+        case .everything, .starsAndFavorites, .some: await download(album: album)
         case .favorites: await download(songs: favorites(of: album))
         case .stars: await downloadStars(of: album)
         }

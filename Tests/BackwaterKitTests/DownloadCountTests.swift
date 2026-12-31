@@ -20,9 +20,10 @@ import Testing
         #expect(part(["a", "b"], stars: ["a", "b"], favorites: ["a", "b"]) == .stars)
         // One of them is still on its way.
         #expect(part(["a"], stars: ["a", "b"]) == .some)
-        // A favorite that came by itself is no choice of the user. Any other song is.
-        #expect(part(["a", "c"], stars: ["a"], favorites: ["c"], staying: ["c"]) == .stars)
-        #expect(part(["a", "c"], stars: ["a"], favorites: ["c"]) == .some)
+        // It makes no difference whether the favorite came by itself.
+        #expect(part(["a", "c"], stars: ["a"], favorites: ["c"], staying: ["c"]) == .starsAndFavorites)
+        #expect(part(["a", "c"], stars: ["a"], favorites: ["a", "c"]) == .starsAndFavorites)
+        #expect(part(["a", "c", "d"], stars: ["a"], favorites: ["c"]) == .some)
         #expect(part(["a", "c"], favorites: ["a", "b", "c"]) == .favorites)
         #expect(part(["a", "c"], favorites: ["a"]) == .some)
         #expect(part([], favorites: ["a"]) == .some)

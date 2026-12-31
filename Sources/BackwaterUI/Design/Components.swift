@@ -152,7 +152,7 @@ struct AlbumDownloadButton: View {
     /// What would arrive. Nil when that is not known.
     private func missing(_ part: DownloadCount.Part) -> [Song]? {
         let wanted: [Song] = switch part {
-        case .everything, .some: songs
+        case .everything, .starsAndFavorites, .some: songs
         case .stars: songs.filter { stars?.contains($0.id) == true }
         case .favorites: songs.filter { model.library.starredSongs.contains($0.id) }
         }

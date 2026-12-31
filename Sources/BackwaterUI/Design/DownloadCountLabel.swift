@@ -20,8 +20,8 @@ struct DownloadCountLabel: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: 5) {
-                part(count.part.symbol, count.songs, style: count.part.style)
-                if count.staying > 0 { part(DownloadSymbol.staying, count.repeatsItself ? nil : count.staying, style: Theme.inkSoft) }
+                part(count.part.symbols, count.songs, style: count.part.style)
+                if count.staying > 0 { part([DownloadSymbol.staying], count.repeatsItself ? nil : count.staying, style: Theme.inkSoft) }
             }
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Theme.inkSoft)
@@ -31,9 +31,9 @@ struct DownloadCountLabel: View {
         }
     }
 
-    private func part(_ symbol: String, _ number: Int?, style: ThemeColor) -> some View {
+    private func part(_ symbols: [String], _ number: Int?, style: ThemeColor) -> some View {
         HStack(spacing: 2) {
-            Image(systemName: symbol)
+            ForEach(symbols, id: \.self) { Image(systemName: $0) }
                 .foregroundStyle(style)
             if let number { Text(number, format: .number) }
         }
@@ -71,9 +71,9 @@ struct DownloadSummary: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: Theme.Space.medium) {
-                part(count.part.symbol, Text(count.summary), style: count.part.style)
+                part(count.part.symbols, Text(count.summary), style: count.part.style)
                 if count.staying > 0 {
-                    part(DownloadSymbol.staying, count.repeatsItself ? Text("Protected") : Text("\(count.staying) favorites"), style: Theme.inkSoft)
+                    part([DownloadSymbol.staying], count.repeatsItself ? Text("Protected") : Text("\(count.staying) favorites"), style: Theme.inkSoft)
                 }
             }
             .font(.footnote.monospacedDigit())
@@ -85,10 +85,12 @@ struct DownloadSummary: View {
         }
     }
 
-    private func part(_ symbol: String, _ text: Text, style: ThemeColor) -> some View {
+    private func part(_ symbols: [String], _ text: Text, style: ThemeColor) -> some View {
         HStack(spacing: Theme.Space.tight) {
-            Image(systemName: symbol)
-                .foregroundStyle(style)
+            HStack(spacing: 2) {
+                ForEach(symbols, id: \.self) { Image(systemName: $0) }
+            }
+            .foregroundStyle(style)
             text
         }
     }
@@ -101,7 +103,7 @@ struct DownloadCountOverlay: View {
     var body: some View {
         if count.songs > 0 {
             HStack(spacing: 2) {
-                Image(systemName: count.part.symbol)
+                ForEach(count.part.symbols, id: \.self) { Image(systemName: $0) }
                 Text(count.songs, format: .number)
             }
             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -115,12 +117,13 @@ struct DownloadCountOverlay: View {
 }
 
 extension DownloadCount.Part {
-    var symbol: String {
+    var symbols: [String] {
         switch self {
-        case .everything: DownloadSymbol.complete
-        case .stars: DownloadSymbol.stars
-        case .favorites: DownloadSymbol.favorites
-        case .some: DownloadSymbol.downloaded
+        case .everything: [DownloadSymbol.complete]
+        case .stars: [DownloadSymbol.stars]
+        case .starsAndFavorites: [DownloadSymbol.stars, DownloadSymbol.favorites]
+        case .favorites: [DownloadSymbol.favorites]
+        case .some: [DownloadSymbol.downloaded]
         }
     }
 
@@ -130,7 +133,7 @@ extension DownloadCount.Part {
     /// As a choice in a menu.
     var title: LocalizedStringKey {
         switch self {
-        case .everything, .some: "Whole album"
+        case .everything, .starsAndFavorites, .some: "Whole album"
         case .stars: "Only stars"
         case .favorites: "Only favorites"
         }
@@ -138,7 +141,7 @@ extension DownloadCount.Part {
 
     var menuSymbol: String {
         switch self {
-        case .everything, .some: "square.stack"
+        case .everything, .starsAndFavorites, .some: "square.stack"
         case .stars: "star"
         case .favorites: "heart"
         }
@@ -152,8 +155,8 @@ extension DownloadCount {
     fileprivate var summary: LocalizedStringResource {
         switch part {
         case .everything, .some: "\(songs) downloaded"
-        case .stars where staying > 0: "\(songs) downloaded, stars and favorites"
         case .stars: "\(songs) downloaded, only stars"
+        case .starsAndFavorites: "\(songs) downloaded, stars and favorites"
         case .favorites: "\(songs) downloaded, only favorites"
         }
     }

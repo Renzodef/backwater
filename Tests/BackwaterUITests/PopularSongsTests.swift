@@ -319,10 +319,10 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(model.downloadChoices(of: album, stars: ["a14"]) == [.everything, .stars, .favorites])
         #expect(await model.library.hasKeptListens(albumID: "a1"))
 
-        // A favorite that comes by itself changes nothing about it.
+        // A favorite that comes by itself stands beside it.
         await model.download(playlist: model.library.favorites)
         await waitForDownload(model, songs: 2)
-        #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: ["a13"], part: .stars))
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: ["a13"], part: .starsAndFavorites))
         #expect(model.downloadChoices(of: album) == [.everything])
 
         await model.download(.everything, of: album)
@@ -343,7 +343,7 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: ["a12", "a13"], part: .favorites))
         // It is here already, but now the user wants it for its star.
         await model.download(.stars, of: album)
-        #expect(model.downloadCount(of: album).part == .stars)
+        #expect(model.downloadCount(of: album).part == .starsAndFavorites)
         model.library.unstar(model.library.starred.songs)
         #expect(await eventually { server.count("unstar") > 0 })
         await model.sync(.automatic)
@@ -364,6 +364,20 @@ private final class ListenTransport: HTTPTransport, @unchecked Sendable {
         #expect(model.downloadCount(of: album).part == .favorites)
         #expect(model.downloadChoices(of: album) == [.everything])
         #expect(!model.preferences.downloadFavorites)
+    }
+
+    @Test func tellsStarsAndFavoritesApartFromOtherSongs() async throws {
+        let server = try await taggedServer()
+        server.update { $0.starredSongs = ["a13"] }
+        let model = try await signedIn(server)
+        model.preferences.popularSongs = true
+        let album = Album(id: "a1", name: "Album a1")
+        await model.download(.stars, of: album)
+        await waitForDownload(model, songs: 1)
+        await model.download(.favorites, of: album)
+        await waitForDownload(model, songs: 2)
+        #expect(model.downloadCount(of: album) == DownloadCount(["a12", "a13"], staying: [], part: .starsAndFavorites))
+        #expect(model.downloadChoices(of: album) == [.everything])
     }
 
     @Test func saysWhyThereIsNoStarToDownload() async throws {
