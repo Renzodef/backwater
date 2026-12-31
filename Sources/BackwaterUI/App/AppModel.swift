@@ -131,6 +131,7 @@ public final class AppModel {
         }
         library.onSongsLoaded = { [weak self] in self?.downloads.adoptTags(from: $0) }
         library.onAlbumsLoaded = { [weak self] in self?.downloads.describe($0) }
+        library.onAlbumOpened = { [weak self] in self?.downloads.learn($0) }
         downloads.album = { [weak self] id in self?.library.albums.first { $0.id == id } }
         player.hooks.volume = { [weak self] song in
             guard let self, preferences.evenVolume else { return 1 }

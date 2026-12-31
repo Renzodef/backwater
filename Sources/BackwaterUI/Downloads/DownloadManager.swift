@@ -433,7 +433,7 @@ public final class DownloadManager {
     }
 
     public func download(album: AlbumDetail) {
-        index.pin(album.album)
+        index.pin(album)
         saveIndex()
         if let cover = album.album.coverArt { pinArtwork(cover) }
         download(album.songs)
@@ -573,6 +573,14 @@ public final class DownloadManager {
     func describe(_ albums: [Album]) {
         var updated = index
         guard updated.describe(albums) else { return }
+        index = updated
+        saveIndex()
+    }
+
+    /// The songs of an album came from the server.
+    func learn(_ detail: AlbumDetail) {
+        var updated = index
+        guard updated.learn(detail) else { return }
         index = updated
         saveIndex()
     }

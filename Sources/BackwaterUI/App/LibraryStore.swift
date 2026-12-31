@@ -43,6 +43,7 @@ public final class LibraryStore {
     @ObservationIgnored var onStarsChanged: () -> Void = {}
     @ObservationIgnored var onSongsLoaded: ([Song]) -> Void = { _ in }
     @ObservationIgnored var onAlbumsLoaded: ([Album]) -> Void = { _ in }
+    @ObservationIgnored var onAlbumOpened: (AlbumDetail) -> Void = { _ in }
     @ObservationIgnored private var shownKeys: Set<String> = []
     @ObservationIgnored private var starChanges = 0
     @ObservationIgnored private var starsInFlight = 0
@@ -268,6 +269,7 @@ public final class LibraryStore {
                 await cache.store(detail, for: key)
                 detailCache[id] = detail
                 onSongsLoaded(detail.songs)
+                onAlbumOpened(detail)
                 return detail
             } catch let error as SubsonicError where error.isConnectivity {}
         }

@@ -147,6 +147,58 @@ import Testing
         #expect(index.completeAlbums.isEmpty)
     }
 
+    @Test func theSongsDecideWhereTheServerCountsReplacedFiles() throws {
+        var index = DownloadIndex()
+        func album(_ count: Int) -> Album { Album(id: "al1", name: "Kelp", songCount: count) }
+        func songs(_ ids: [String]) -> [Song] { ids.map { Song(id: $0, title: $0, album: "Kelp", albumId: "al1") } }
+        func learn(_ count: Int, _ ids: [String], name: String = "Kelp") -> Bool {
+            index.learn(AlbumDetail(album: Album(id: "al1", name: name, songCount: count), songs: songs(ids)))
+        }
+        func add(_ ids: [String]) {
+            for song in songs(ids) { index.add(DownloadedSong(song: song, fileName: song.id, bytes: 1, addedAt: Date(timeIntervalSince1970: 10))) }
+        }
+        // Nothing of it is wanted, so nobody needs to know.
+        #expect(!learn(4, ["s1", "s2"]))
+
+        index.pin(AlbumDetail(album: album(4), songs: songs(["s1", "s2"])))
+        add(["s1"])
+        #expect(index.completeAlbums.isEmpty && index.unclearAlbums.isEmpty)
+        add(["s2"])
+        #expect(index.completeAlbums == ["al1"])
+        #expect(try BackwaterCoding.decoder().decode(DownloadIndex.self, from: BackwaterCoding.encoder().encode(index)) == index)
+
+        // The server has forgotten the old files. The songs are the same.
+        _ = index.describe([album(2)])
+        #expect(index.completeAlbums == ["al1"] && index.unclearAlbums == ["al1"])
+        #expect(learn(2, ["s1", "s2"]))
+        #expect(index.completeAlbums == ["al1"] && index.unclearAlbums.isEmpty)
+
+        // Now the files here are the ones that were replaced.
+        #expect(learn(2, ["s3", "s4"]))
+        #expect(index.completeAlbums.isEmpty)
+        // Something else on another server.
+        #expect(!learn(2, ["s1"], name: "Moss"))
+    }
+
+    @Test func findsDownloadsWhoseNumberLeavesOpenWhetherTheyAreComplete() {
+        var index = DownloadIndex()
+        for id in ["s1", "s2"] { index.add(DownloadedSong(song: Song(id: id, title: id, album: "Kelp", albumId: "al1"), fileName: id, bytes: 1)) }
+        // As an earlier version left it.
+        index.pin(Album(id: "al1", name: "Kelp", songCount: 4))
+        #expect(index.completeAlbums.isEmpty && index.unclearAlbums == ["al1"])
+        _ = index.learn(AlbumDetail(album: Album(id: "al1", name: "Kelp", songCount: 4), songs: index.allSongs))
+        #expect(index.completeAlbums == ["al1"] && index.unclearAlbums.isEmpty)
+        index.pin(Album(id: "al2", name: "Moss", songCount: 3))
+        #expect(index.unclearAlbums.isEmpty)
+
+        // Nobody wanted these as a whole. A single song of many is no reason to ask.
+        for id in ["al3", "al4"] {
+            index.add(DownloadedSong(song: Song(id: id + "s", title: id, album: id, albumId: id), fileName: id, bytes: 1))
+        }
+        _ = index.describe([Album(id: "al3", name: "al3", songCount: 2), Album(id: "al4", name: "al4", songCount: 9)])
+        #expect(index.unclearAlbums == ["al3"])
+    }
+
     @Test func downloadedPlaylistsKeepTheirSongOrderOffline() throws {
         var index = DownloadIndex()
         index.pin(Playlist(id: "p1", name: "Low tide"), songIDs: ["s2", "s1", "s9"])

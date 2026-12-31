@@ -74,6 +74,7 @@ extension AppModel {
             preferences.lastSync = Date()
             let removing = library.hasServerStars
             Task {
+                await lookIntoUnclearAlbums()
                 await updateFavoriteDownloads(removing: removing)
                 await keepPopularSongs()
             }
@@ -122,6 +123,15 @@ extension AppModel {
         }
         lastSyncAttempt = Date()
         await connectAndSync(.automatic)
+    }
+
+    /// Asks for the songs of downloaded albums where their number leaves open whether all of them are here.
+    private func lookIntoUnclearAlbums() async {
+        guard !isPreview else { return }
+        for id in downloads.index.unclearAlbums.sorted() {
+            guard phase == .ready, !isOffline else { return }
+            _ = try? await library.albumDetail(id: id)
+        }
     }
 
     // MARK: Favorites on the device

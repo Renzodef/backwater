@@ -15,6 +15,8 @@ final class FakeServer: @unchecked Sendable {
         var token: String?
         var songSeconds = 2.0
         var songsPerAlbum = 2
+        /// How many the list of albums counts beside them, as Navidrome does with files that were replaced.
+        var replacedSongs = 0
         /// Sent for every song instead of silence.
         var songFile: Data?
         /// Like a server that converts while it sends: no length, and always from the start.
@@ -188,7 +190,7 @@ final class FakeServer: @unchecked Sendable {
 
     private func album(_ id: String) -> [String: Any] {
         var album: [String: Any] = ["id": id, "name": "Album \(id)", "artist": "Artist", "artistId": "ar1", "coverArt": "cover-\(id)",
-                                    "songCount": lock.withLock { state.songsPerAlbum }]
+                                    "songCount": lock.withLock { state.songsPerAlbum + state.replacedSongs }]
         if let played = lock.withLock({ state.played[id] }) { album["played"] = played }
         return album
     }

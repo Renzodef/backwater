@@ -25,6 +25,14 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     private var partialAlbums: [String: Album] = [:]
     /// Songs with a star, by album, where the user wanted only those. A star may move later, but these stay the chosen ones.
     public private(set) var starSongs: [String: Set<String>] = [:]
+    /// The songs of albums that are here, as the server gave them when somebody last looked.
+    private var contents: [String: Contents] = [:]
+
+    private struct Contents: Codable, Equatable, Sendable {
+        var songs: Set<String>
+        /// The number that the list of albums gave then. Once it gives another one, the songs may have changed too.
+        var listed: Int?
+    }
 
     public init() {}
 
@@ -36,6 +44,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         playlistSongs = try container.decodeIfPresent([String: [String]].self, forKey: .playlistSongs) ?? [:]
         partialAlbums = try container.decodeIfPresent([String: Album].self, forKey: .partialAlbums) ?? [:]
         starSongs = try container.decodeIfPresent([String: Set<String>].self, forKey: .starSongs) ?? [:]
+        contents = try container.decodeIfPresent([String: Contents].self, forKey: .contents) ?? [:]
     }
 
     public var totalBytes: Int64 { songs.values.reduce(0) { $0 + $1.bytes } }
@@ -53,6 +62,12 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
     @discardableResult
     public mutating func remove(songID: String) -> DownloadedSong? {
         songs.removeValue(forKey: songID)
+    }
+
+    /// The whole album is wanted.
+    public mutating func pin(_ detail: AlbumDetail) {
+        pin(detail.album)
+        _ = learn(detail)
     }
 
     public mutating func pin(_ album: Album) {
@@ -98,12 +113,44 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         pinnedAlbums[albumID] != nil || starSongs[albumID]?.contains(songID) == true || playlistSongs.values.contains { $0.contains(songID) }
     }
 
-    /// Albums of which every song is here, no matter how they came.
+    /// Albums of which every song is here, no matter how they came. The songs themselves decide where they are known:
+    /// Navidrome also counts files that were replaced, until a full scan forgets them.
     public var completeAlbums: Set<String> {
         Set(songIDsByAlbum.lazy.filter { id, songs in
-            guard let total = (pinnedAlbums[id] ?? partialAlbums[id])?.songCount else { return false }
-            return songs.count >= total
+            let listed = (pinnedAlbums[id] ?? partialAlbums[id])?.songCount
+            if let known = contents[id], known.listed == listed { return known.songs.isSubset(of: songs) }
+            guard let listed else { return false }
+            return songs.count >= listed
         }.map(\.key))
+    }
+
+    /// Albums of which only their songs can tell whether they are complete. One that nobody wanted as a whole is among
+    /// them when half of the number is here. That is all of it where every file was replaced once.
+    public var unclearAlbums: Set<String> {
+        Set(songIDsByAlbum.lazy.filter { id, songs in
+            guard let album = pinnedAlbums[id] ?? partialAlbums[id] else { return false }
+            if let known = contents[id] { return known.listed != album.songCount }
+            guard songs.count != album.songCount else { return false }
+            return pinnedAlbums[id] != nil || songs.count * 2 >= album.songCount ?? .max
+        }.map(\.key))
+    }
+
+    /// Takes over which songs an album has. Returns whether anything changed.
+    public mutating func learn(_ detail: AlbumDetail) -> Bool {
+        let id = detail.album.id
+        let known = pinnedAlbums[id] ?? partialAlbums[id]
+        let song = songs.values.first { $0.song.albumId == id }?.song
+        guard known != nil || song != nil, isSame(detail.album, as: known, with: song) else { return false }
+        let fresh = Contents(songs: Set(detail.songs.map(\.id)), listed: (known ?? detail.album).songCount)
+        guard !fresh.songs.isEmpty, fresh != contents[id] else { return false }
+        contents[id] = fresh
+        return true
+    }
+
+    /// Another server may use the same number for something else.
+    private func isSame(_ album: Album, as known: Album?, with song: Song?) -> Bool {
+        album.name == known?.name || album.name == song?.album
+            || album.artistId.map { $0 == known?.artistId || $0 == song?.artistId } == true
     }
 
     /// Fills in the loudness and the MusicBrainz recording of songs downloaded before they were stored. Returns whether anything changed.
@@ -147,9 +194,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         for var album in albums {
             guard let song = songs[album.id] else { continue }
             let known = pinnedAlbums[album.id] ?? partialAlbums[album.id]
-            // Another server may use the same number for something else.
-            guard album.name == known?.name || album.name == song.album
-                || album.artistId.map({ $0 == known?.artistId || $0 == song.artistId }) == true else { continue }
+            guard isSame(album, as: known, with: song) else { continue }
             if let pinned = pinnedAlbums[album.id] {
                 album.songCount = album.songCount ?? pinned.songCount
                 guard album != pinned else { continue }
@@ -167,9 +212,10 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
 
     /// Forgets the albums that have no song left.
     public mutating func forgetEmptyAlbums() {
-        guard !partialAlbums.isEmpty else { return }
+        guard !partialAlbums.isEmpty || !contents.isEmpty else { return }
         let ids = Set(songs.values.compactMap(\.song.albumId))
         partialAlbums = partialAlbums.filter { ids.contains($0.key) }
+        contents = contents.filter { ids.contains($0.key) || pinnedAlbums[$0.key] != nil }
     }
 
     public mutating func unpinPlaylist(_ id: String) {
@@ -188,6 +234,7 @@ public struct DownloadIndex: Codable, Equatable, Sendable {
         songs.removeAll()
         pinnedAlbums.removeAll()
         partialAlbums.removeAll()
+        contents.removeAll()
         starSongs.removeAll()
         pinnedPlaylists.removeAll()
         playlistSongs.removeAll()

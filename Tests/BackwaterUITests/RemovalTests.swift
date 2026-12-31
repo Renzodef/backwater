@@ -82,6 +82,28 @@ import Testing
         #expect(onDevice(model).isEmpty)
     }
 
+    @Test func anAlbumIsCompleteAlsoWhereTheServerCountsReplacedFiles() async throws {
+        let server = try await FakeServer()
+        server.update { $0.replacedSongs = 2 }
+        let model = try await signedIn(server)
+        await model.download(album: album("a1"))
+        #expect(await eventually { model.downloads.index.count == 2 })
+        #expect(model.downloadCount(of: album("a1")).part == .everything)
+        await model.sync(.automatic)
+        #expect(model.downloadCount(of: album("a1")).part == .everything)
+
+        // The next sync finds out about files that were replaced after the download.
+        server.update { $0.replacedSongs = 3 }
+        await model.sync(.automatic)
+        #expect(await eventually { model.downloadCount(of: album("a1")).part == .everything })
+        let asked = server.count("getAlbum")
+        await model.sync(.automatic)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(server.count("getAlbum") == asked)
+        model.preferences.offlineMode = true
+        #expect(model.downloadCount(of: album("a1")).part == .everything)
+    }
+
     @Test func removesFavoritesLikeOthersWithoutTheSetting() async throws {
         let server = try await FakeServer()
         server.update { $0.starredSongs = ["a11"] }
